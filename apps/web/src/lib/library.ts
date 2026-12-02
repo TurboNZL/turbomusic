@@ -242,7 +242,7 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
     // three or more comparisons: the votes decide. Fewer: a typed-in rating guides it, giving way a third at a time to what the votes say
     const init = 0; // typed-in ratings are gone: the order-by-preference tool replaced them, and any old value is ignored
     const eff = r.comparisons >= 3 && rating > 0.001 ? rating : init ? (rating > 0.001 && r.comparisons > 0 ? (r.comparisons / 3) * rating + (1 - r.comparisons / 3) * init : init) : 0;
-    const genres = t.syncWithAlbumCredits && album ? album.genres : t.genres;
+    const genres = (t.genresFromAlbum ?? t.syncWithAlbumCredits) && album ? album.genres : t.genres;
     // a track that follows its album takes the album's credits (when the album has a lead artist)
     // ...plus the featured artists the track adds itself, so a featuring does not mean giving up the album's credits
     const follows = t.syncWithAlbumCredits && album && hasLead(album.credits ?? []);

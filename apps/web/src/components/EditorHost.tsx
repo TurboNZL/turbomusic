@@ -97,6 +97,7 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
   const albumCredits = selAlbum?.credits ?? [];
   /** a track that follows its album shows the album's credits, read-only */
   const follows = !!albumSel && !!t.syncWithAlbumCredits && hasLead(albumCredits);
+  const genresFromAlbum = !!albumSel && !!(t.genresFromAlbum ?? t.syncWithAlbumCredits);
   const credits = cleanCredits(t.credits ?? []);
   const canSave = follows || hasLead(credits);
 
@@ -104,7 +105,8 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
     const { artistId: _legacy, ...base } = t!;
     // a single has no album to follow
     const d = { ...base, credits, cover: t!.cover || null, syncWithAlbumCredits: albumSel ? base.syncWithAlbumCredits : false };
-    if (!d.syncWithAlbumCredits) ensureGenres(d.genres ?? []);
+    const fromAlbum = !!albumSel && (d.genresFromAlbum ?? d.syncWithAlbumCredits);
+    if (!fromAlbum) ensureGenres(d.genres ?? []);
     ensureRoles(follows ? [] : credits);
     // moving the track to another album (or none): its first album link is the one it shows, and both albums' orders follow
     const moved = albumSel !== (track!.albumId ?? '');
@@ -143,23 +145,28 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
       <Field label="Album" hint="Cover, genres and (if ticked below) credits come from the album. Moving a track puts it last on the new album.">
         <Select value={albumSel} options={albumOptions(lib, 'No album (single)')} onChange={(v) => { setAlbumSel(v); const a = lib.albumById.get(v); if (a) setChoice(defaultChoice(lib, a, !!t.cover)); }} /></Field>
       {albumSel !== (track.albumId ?? '') && albumSel && <ReleaseChoicePicker albumId={albumSel} trackTitle={t.title || track.title} hasOwnCover={!!t.cover} cover={t.cover ?? null} value={choice} onChange={setChoice} />}
-      {albumSel && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!t.syncWithAlbumCredits} onChange={(e) => {
+      {albumSel && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={genresFromAlbum} onChange={(e) => {
+        const on = e.target.checked;
+        // turning it off starts from the album's genres, so nothing disappears
+        setT((p) => ({ ...p!, genresFromAlbum: on, genres: !on && !(p!.genres ?? []).length ? [...(selAlbum?.genres ?? [])] : p!.genres }));
+      }} />Use the album's genres{selAlbum ? ` (${selAlbum.title})` : ''}</label>}
+      {albumSel && <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={!!t.syncWithAlbumCredits} onChange={(e) => {
         const on = e.target.checked;
         // Switching to track-specific credits starts from what the track showed: while it followed its album that was the album's credits
         // (all of a duo's leads), plus anything of its own it stored. A track that already had its own credits keeps them.
         setT((p) => {
           const wasFollowing = !!track.syncWithAlbumCredits && hasLead(albumCredits); // as the record was when opened, not as the box was a moment ago
-          return { ...p!, syncWithAlbumCredits: on,
+          return { ...p!, syncWithAlbumCredits: on, genresFromAlbum: genresFromAlbum,
             credits: !on && (wasFollowing || !hasLead(p!.credits ?? [])) ? ownCreditsFromAlbum(albumCredits, p!.credits ?? []) : p!.credits,
-            genres: !on && wasFollowing && !(p!.genres ?? []).length ? [...(selAlbum?.genres ?? [])] : p!.genres };
+            genres: !on && wasFollowing && !genresFromAlbum && !(p!.genres ?? []).length ? [...(selAlbum?.genres ?? [])] : p!.genres };
         });
-      }} />Use the album's credits and genres{selAlbum ? ` (${selAlbum.title})` : ''}</label>}
+      }} />Credits follow the album's{selAlbum ? ` (${selAlbum.title})` : ''}</label>}
       <Field label={follows ? 'Credits (from the album)' : 'Credits'}>{follows
         ? <CreditsEditor readOnly value={albumCredits} onChange={() => undefined} />
         : <CreditsEditor requireLead value={t.credits ?? []} onChange={(v) => set('credits', v)} />}</Field>
       {follows && <Field label="Featured artists" hint="Added on this track only; the credits above stay the album's."><FeaturedEditor value={t.credits ?? []} onChange={(v) => set('credits', v)} /></Field>}
-      {albumSel && t.syncWithAlbumCredits && <Field label="Genres (from the album)"><div className="flex flex-wrap gap-1.5">{(selAlbum?.genres ?? []).length ? selAlbum!.genres.map((g) => <span key={g} className="chip">{g}</span>) : <span className="text-sm text-muted">The album has no genre yet.</span>}</div></Field>}
-      {(!albumSel || !t.syncWithAlbumCredits) && <Field label="Genres"><TagInput value={t.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>}
+      {albumSel && genresFromAlbum && <Field label="Genres (from the album)"><div className="flex flex-wrap gap-1.5">{(selAlbum?.genres ?? []).length ? selAlbum!.genres.map((g) => <span key={g} className="chip">{g}</span>) : <span className="text-sm text-muted">The album has no genre yet.</span>}</div></Field>}
+      {(!albumSel || !genresFromAlbum) && <Field label="Genres"><TagInput value={t.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>}
       <Field label="Eras" hint={albumSel ? 'Optional. Puts just this track in an era; the album’s own eras apply to all its tracks and are set on the album.' : 'Optional. A single can be in several eras.'}><EraPicker value={eraIds} onChange={setEraIds} /></Field>
       <Field label="Cover" hint={albumSel ? "Optional. Without one the track shows its album's cover. If you add a track that has one to another album, it becomes a release of its own." : 'The single’s artwork.'}>
         <ImagePicker hash={t.cover ?? null} onChange={(h) => set('cover', h)} seed={t.title || 'track'} /></Field>

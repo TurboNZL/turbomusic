@@ -32,7 +32,7 @@ export function parseYtmListing(text: string): ListedTrack[] {
       i++;
     }
     const sp = splitFeaturing(raw);
-    if (artists.length || plays || duration) out.push({ title: sp.title, leads: [...new Set(artists)], featured: sp.featured, plays, duration });
+    if (artists.length || plays || duration) out.push({ title: sp.title, leads: [...new Set([...artists, ...sp.leads])], featured: sp.featured, plays, duration });
   }
   return out;
 }

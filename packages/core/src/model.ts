@@ -127,6 +127,8 @@ export interface TrackData {
   /** how long the song should be, in seconds, according to where it came from (the album's entry on YouTube, or Spotify): lets a download be checked for music-video junk */
   sourceSeconds?: number | null;
   syncWithAlbumCredits: boolean;
+  /** genres come from the album (own box in the editor). Missing = the same as syncWithAlbumCredits, which is how every older track behaves */
+  genresFromAlbum?: boolean;
   queueRules: Record<string, unknown>;
 }
 /** The result of measuring a track's audio file. `cutoffHz`: highest frequency with sound; `looksLike`: the bit rate class that points to. */

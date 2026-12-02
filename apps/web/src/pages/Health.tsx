@@ -22,7 +22,7 @@ import { useLibraryLive } from '../lib/derive.ts';
 import { useEditor } from '../lib/editor.ts';
 import { useStore } from '../lib/store.ts';
 import { cn } from '../lib/cn.ts';
-import { withoutLegacyArtist, FEATURED_ROLE } from '../lib/defaults.ts';
+import { withoutLegacyArtist, FEATURED_ROLE, LEAD_ROLE } from '../lib/defaults.ts';
 import { matchArtist, splitFeaturing } from '../lib/autofill.ts';
 import type { Credit } from '@turbomusic/core';
 
@@ -111,14 +111,14 @@ export function HealthPage() {
       const d = useStore.getState().rows.tracks.get(i.id)?.data as { title: string; credits?: Credit[] } | undefined;
       if (!d) continue;
       const sp = splitFeaturing(d.title);
-      if (!sp.featured.length) continue;
+      if (!sp.featured.length && !sp.leads.length) continue;
       const credits = [...(d.credits ?? [])];
-      for (const n of sp.featured) {
+      for (const [n, role] of [...sp.leads.map((n) => [n, LEAD_ROLE] as const), ...sp.featured.map((n) => [n, FEATURED_ROLE] as const)]) {
         const k = n.toLowerCase();
         let id = made.get(k) ?? matchArtist(lib.artists, n)?.id;
         if (!id) id = put('artists', { name: n, image: null });
         made.set(k, id);
-        if (!credits.some((c) => c.artistId === id)) credits.push({ artistId: id, role: [FEATURED_ROLE] });
+        if (!credits.some((c) => c.artistId === id)) credits.push({ artistId: id, role: [role] });
       }
       patch('tracks', i.id, { title: sp.title, credits });
     }

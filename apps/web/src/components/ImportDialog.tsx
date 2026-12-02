@@ -73,7 +73,7 @@ export function ImportDialog({ onClose, singleFirst = false }: { onClose: () => 
         setLinkCover({ state: 'loading' });
         fetchCoverFromLinks(links).then((hash) => setLinkCover({ state: 'ok', hash }), (e: Error) => setLinkCover({ state: 'failed', error: e.message }));
       } else setLinkCover({ state: 'failed', error: 'YouTube gave no cover image for this link.' });
-      setTitle(cleanAlbumTitle(p.title)); setAsSingle(p.entries.length === 1); setRows(p.entries.map((e) => { const sp = splitFeaturing(e.title); return { id: e.id, title: sp.title, url: e.url, on: true, seconds: e.duration ? Math.round(e.duration) : null, artists: (e.artists ?? []).filter((n) => n && matchArtist([{ name: cleanArtistName(p.artist) }], n) === undefined), feat: sp.featured }; }));
+      setTitle(cleanAlbumTitle(p.title)); setAsSingle(p.entries.length === 1); setRows(p.entries.map((e) => { const sp = splitFeaturing(e.title); return { id: e.id, title: sp.title, url: e.url, on: true, seconds: e.duration ? Math.round(e.duration) : null, artists: [...(e.artists ?? []), ...sp.leads].filter((n) => n && matchArtist([{ name: cleanArtistName(p.artist) }], n) === undefined), feat: sp.featured }; }));
       const hit = matchArtist(lib.artists, p.artist);
       setArtistId(hit?.id ?? ''); setNewArtist(hit ? null : cleanArtistName(p.artist));
       setGenres(hit ? genresFor(lib, hit.id) : []); // a known artist: start from the genres of their other albums

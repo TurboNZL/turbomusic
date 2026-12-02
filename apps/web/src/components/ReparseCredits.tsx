@@ -37,7 +37,7 @@ export function ReparseCreditsDialog({ albumId, onClose }: { albumId: string; on
       const e = pv.entries.find((x) => x.id === m.entry.id)!;
       const track = m.trackId ? lib.trackById.get(m.trackId) : undefined;
       const sp = splitFeaturing(e.title);
-      return { e, track, leads: [...new Set(e.artists ?? [])], featured: sp.featured };
+      return { e, track, leads: [...new Set([...(e.artists ?? []), ...sp.leads])], featured: sp.featured };
     });
   }, [pv, have, lib]);
   const usable = rows.filter((r) => r.track && r.leads.length);
