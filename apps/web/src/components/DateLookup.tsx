@@ -3,7 +3,7 @@ import { CalendarSearch, Loader2 } from 'lucide-react';
 import { api, useStore } from '../lib/store.ts';
 import { parseLooseDate } from '../lib/looseDate.ts';
 
-const SOURCE = { spotify: 'Spotify', itunes: 'iTunes', musicbrainz: 'MusicBrainz' } as const;
+const SOURCE = { spotify: 'Spotify', itunes: 'iTunes', musicbrainz: 'MusicBrainz', wikidata: 'Wikidata' } as const;
 
 /**
  * "Look up" for a single's release date: the server asks Spotify (when signed in), iTunes and MusicBrainz for a single with exactly this

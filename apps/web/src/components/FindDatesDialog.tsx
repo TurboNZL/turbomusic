@@ -8,7 +8,7 @@ import { Modal } from './forms.tsx';
 
 interface Row { releaseId: string; label: string; date: string; source: string; on: boolean }
 const BATCH = 4;
-const SOURCE: Record<DateAnswerRes['source'] | 'album', string> = { spotify: 'Spotify', itunes: 'iTunes', musicbrainz: 'MusicBrainz', album: 'another release of the same album' };
+const SOURCE: Record<DateAnswerRes['source'] | 'album', string> = { spotify: 'Spotify', itunes: 'iTunes', musicbrainz: 'MusicBrainz', wikidata: 'Wikidata', album: 'another release of the same album' };
 
 /**
  * Give the releases that have no date one. First free and certain: another release of the same album that has a date (the Spotify

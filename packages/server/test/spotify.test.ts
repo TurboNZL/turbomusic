@@ -262,7 +262,7 @@ describe('similar artists lookup', () => {
   });
 });
 
-import { cleanDate, lookupAlbumDate, pickItunesDate, pickMusicBrainzDate } from '../src/dates.ts';
+import { cleanDate, lookupAlbumDate, pickItunesDate, pickMusicBrainzDate, pickWikidataDate, pickWikidataItem } from '../src/dates.ts';
 describe('release dates', () => {
   it('only well-formed dates pass', () => {
     expect(cleanDate('2024-06-14T07:00:00Z')).toBe('2024-06-14'); expect(cleanDate('2019-06')).toBe('2019-06'); expect(cleanDate('1999')).toBe('1999');
@@ -278,6 +278,17 @@ describe('release dates', () => {
     const j = { 'release-groups': [{ score: 100, title: 'Nevermind', 'first-release-date': '1991-09-24', 'artist-credit': [{ name: 'Nirvana' }] }, { score: 60, title: 'Nevermind', 'first-release-date': '2011', 'artist-credit': [{ name: 'Nirvana' }] }] };
     expect(pickMusicBrainzDate(j, 'Nevermind', 'Nirvana')).toBe('1991-09-24');
     expect(pickMusicBrainzDate({ 'release-groups': [j['release-groups'][1]] }, 'Nevermind', 'Nirvana')).toBeNull();
+  });
+  it('Wikidata: an exact label whose description names the artist, and the precision of its date', () => {
+    const search = { search: [{ id: 'Q1', label: 'Nevermind', description: '1991 studio album by Nirvana' }, { id: 'Q2', label: 'Nevermind', description: 'song by Someone Else' }] };
+    expect(pickWikidataItem(search, 'Nevermind', 'Nirvana')).toBe('Q1');
+    expect(pickWikidataItem(search, 'Nevermind', 'Nobody')).toBeNull();
+    const claim = (time: string, precision: number) => ({ mainsnak: { datavalue: { value: { time, precision } } } });
+    const ent = (c: unknown[]) => ({ entities: { Q1: { claims: { P577: c } } } });
+    expect(pickWikidataDate(ent([claim('+1991-09-24T00:00:00Z', 11)]), 'Q1')).toBe('1991-09-24');
+    expect(pickWikidataDate(ent([claim('+1991-09-01T00:00:00Z', 10)]), 'Q1')).toBe('1991-09');
+    expect(pickWikidataDate(ent([claim('+1991-01-01T00:00:00Z', 9), claim('+1992-01-01T00:00:00Z', 9)]), 'Q1')).toBe('1991');
+    expect(pickWikidataDate(ent([claim('+1990-01-01T00:00:00Z', 8)]), 'Q1')).toBeNull();
   });
   it('tries Spotify, then iTunes, then MusicBrainz', async () => {
     const calls: string[] = [];

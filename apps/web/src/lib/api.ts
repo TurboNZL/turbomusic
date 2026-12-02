@@ -183,7 +183,7 @@ export interface SpotifyImportTrack { uri: string; id: string; title: string; ar
 export interface SpotifyList { kind: 'playlist' | 'album' | 'track'; name: string; description: string | null; cover: string | null; owner: string | null; tracks: SpotifyImportTrack[]; source: 'embed' | 'api' | 'oembed' | 'file'; note?: string }
 export interface MatchAlbumReq { id: string; title: string; artist: string; trackCount?: number | null }
 export interface MatchCandidate { url: string; title: string; channel: string; count: number | null; score: number; owner?: string; thumbnail?: string; coverHash?: string; edition?: string }
-export interface DateAnswerRes { date: string; source: 'spotify' | 'itunes' | 'musicbrainz' }
+export interface DateAnswerRes { date: string; source: 'spotify' | 'itunes' | 'musicbrainz' | 'wikidata' }
 export interface MatchResultRes { id: string; candidates: MatchCandidate[]; error?: string }
 
 export interface SoloistInfo {
