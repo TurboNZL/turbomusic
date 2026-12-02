@@ -83,9 +83,11 @@ export function viewTrackIds(lib: Library, album: Album, view: AlbumView): strin
  * id, or null when the album is not such a thing.
  */
 export function singleTrackOf(lib: Library, album: Album): string | null {
-  const releases = lib.releases.filter((r) => r.albumId === album.id);
-  if (!releases.length || album.trackIds.length !== 1) return null;
-  const id = album.trackIds[0];
+  // releases marked "single" are not in lib.releases but count here: an album that is only a single release (and has no tracklist of its own) converts too
+  const releases = [...lib.releases, ...(lib.singleReleases ?? [])].filter((r) => r.albumId === album.id);
+  if (!releases.length) return null;
+  const id = album.trackIds.length === 1 ? album.trackIds[0] : album.trackIds.length === 0 ? releases[0].trackIds[0] : null;
+  if (!id) return null;
   return releases.every((r) => r.trackIds.length === 1 && r.trackIds[0] === id) ? id : null;
 }
 
@@ -118,7 +120,7 @@ export function planConvertToSingle(lib: Library, album: Album): SinglePlan | nu
       syncWithAlbumCredits: false,
       releaseDate: t.releaseDate ?? album.releaseDate ?? null, // the single keeps the date its album had
     },
-    removeReleaseIds: lib.releases.filter((r) => r.albumId === album.id).map((r) => r.id),
+    removeReleaseIds: [...lib.releases, ...(lib.singleReleases ?? [])].filter((r) => r.albumId === album.id).map((r) => r.id),
     removeAlbumId: album.id,
     eraIds: album.eraIds,
   };
