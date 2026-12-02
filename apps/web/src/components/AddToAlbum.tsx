@@ -1,5 +1,5 @@
 import { Select, albumOptions } from './Select.tsx';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { newAlbumData } from '../lib/defaults.ts';
@@ -10,6 +10,7 @@ import { useStore } from '../lib/store.ts';
 import { Field, Modal } from './forms.tsx';
 import { plural } from '../lib/cn.ts';
 import { Cover } from './Cover.tsx';
+import { suggestAlbums } from '../lib/albumSuggest.ts';
 
 /** Write what planAddToAlbum worked out: the track's link, the album order and the releases. */
 export function useAddToAlbum() {
@@ -88,6 +89,7 @@ export function AddToAlbumDialog({ trackId, onClose }: { trackId: string; onClos
     nav(`/albums/${albumId}`);
   };
   const hasOwnCover = !!track.cover;
+  const suggestions = useMemo(() => suggestAlbums(lib, track), [lib, track]);
   const pick = (id: string) => {
     setAlbumId(id);
     const a = lib.albumById.get(id);
@@ -105,6 +107,10 @@ export function AddToAlbumDialog({ trackId, onClose }: { trackId: string; onClos
             <p className="text-xs text-muted">The album gets this track’s credits, genres, cover and release date, with the track as its first release. Add the other tracks afterwards.</p>
             <button className="btn btn-ghost" onClick={() => setFresh(null)}>Pick an existing album instead</button></>
         : <>
+            {suggestions.length > 0 && <div className="space-y-1.5"><div className="text-xs font-medium text-muted">Likely albums (same artist, closest in time)</div>
+              <div className="flex flex-wrap gap-2">{suggestions.map((a) => (
+                <button key={a.id} className={`flex items-center gap-2 rounded-theme border px-2 py-1 text-left text-sm ${albumId === a.id ? 'border-accent bg-accent/10' : 'border-line hover:bg-hover'}`} onClick={() => pick(a.id)}>
+                  <Cover hash={a.cover} seed={a.title} className="h-8 w-8 shrink-0" /><span className="min-w-0"><span className="block max-w-[11rem] truncate font-medium">{a.title}</span><span className="block text-xs text-muted">{a.releaseDate ? a.releaseDate.slice(0, 10) : 'no date'}</span></span></button>))}</div></div>}
             <Field label="Album"><Select value={albumId} options={albumOptions(lib, 'Choose an album…')} onChange={pick} /></Field>
             <button className="btn" onClick={() => setFresh(track.title)}><Plus size={15} />New album from this track</button></>}
       {fresh === null && albumId && <ReleaseChoicePicker albumId={albumId} trackTitle={track.title} hasOwnCover={hasOwnCover} cover={track.cover} value={choice} onChange={setChoice} />}
