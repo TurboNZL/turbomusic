@@ -105,7 +105,7 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 .rk-body { position: relative; display: flex; height: 100%; width: 100%; flex-direction: column; align-items: center; padding: 0.25rem; }
 .rk-coverbox { display: flex; min-height: 0; width: 100%; flex: 1; align-items: center; justify-content: center; }
 .rk-cover { aspect-ratio: 1; width: min(100cqw - 0.75rem, 100cqh - var(--band, 3rem) - 0.75rem); }
-.rk-text { display: flex; width: 100%; height: var(--band, 3rem); flex-shrink: 0; align-items: center; gap: 0.5rem; padding: 0 0.25rem; }
+.rk-text { display: flex; width: 100%; height: var(--band, 3rem); flex-shrink: 0; align-items: center; gap: 0.5rem; padding: 0 max(0.25rem, calc(var(--radius, 0.5rem) * 0.5)); }
 @container (min-aspect-ratio: 6/5) {
   .rk-body { flex-direction: row; gap: 0.5rem; }
   .rk-coverbox { width: auto; flex: none; }
