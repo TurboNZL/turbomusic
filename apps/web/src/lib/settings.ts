@@ -36,6 +36,8 @@ export interface DeviceSettings {
   storageLimitMb: number;
   /** when the limit is reached, drop the least recently played offline tracks instead of stopping */
   evictOldest: boolean;
+  /** leave vault songs, singles and albums out of the Albums, Singles and Tracks lists (the Hidden switch there shows them) */
+  hideVault: boolean;
   /** equaliser in the player (lib/eq.ts): on/off, bass shelf in dB, ten band gains in dB (lib/eqPresets.ts), overall level in dB */
   eqOn: boolean;
   eqBass: number;
@@ -129,7 +131,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'auto', ui: 'auto', layout: 'side', themeUpdates: true, themesToken: '', glass: 'regular', wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'auto', ui: 'auto', layout: 'side', themeUpdates: true, themesToken: '', glass: 'regular', wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   s.eqBands = cleanBands(s.eqBands);
   s.eqPreamp = Math.min(12, Math.max(-12, Number(s.eqPreamp) || 0));

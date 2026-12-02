@@ -68,11 +68,17 @@ class LibraryIndex(records: List<Rec>) {
 
     private fun firstAlbumOf(t: JSONObject): String? = t.objs("albums").firstOrNull { it.str("albumId") in albumData }?.str("albumId")
 
+    /** Mirrors the web client's `albumCover` (apps/web/src/lib/covers.ts): the picked cover, else the default release's, else ANY release's, else the album's own pool. */
     private fun albumCover(albumId: String): String? {
         val a = albumData[albumId] ?: return null
-        if (a.optBoolean("coverPicked", true)) a.str("cover")?.let { return it }
-        val rs = releasesOf(albumId)
-        return (rs.firstOrNull { it.first == a.str("defaultReleaseId") } ?: rs.firstOrNull())?.second?.str("cover") ?: a.str("cover")
+        if (a.optBoolean("coverPicked", a.str("cover") != null)) a.str("cover")?.let { return it }
+        // a release holding one song that is marked a single is not an edition of the album
+        val rs = releasesOf(albumId).filterNot { it.second.optBoolean("single", false) && it.second.strings("trackIds").size == 1 }
+        val default = rs.firstOrNull { it.first == a.str("defaultReleaseId") } ?: rs.maxByOrNull { it.second.strings("trackIds").size }
+        return default?.second?.str("cover")
+            ?: rs.firstNotNullOfOrNull { it.second.str("cover") }
+            ?: a.strings("covers").firstOrNull()
+            ?: a.str("cover")
     }
 
     private fun artistIdsOfTrack(t: JSONObject, albumId: String?): List<String> {

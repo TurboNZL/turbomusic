@@ -99,6 +99,8 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
   /** the card that was just chosen (or both, for equal) while its animation plays */
   const [picked, setPicked] = useState<string | 'equal' | null>(null);
   const lastArrow = useRef<{ key: string; pair: string } | null>(null);
+  /** a tap that landed while the last vote's animation was still playing: it previews that side of the NEXT pair as soon as it appears */
+  const pendingTap = useRef<number | null>(null);
   /** both tracks of the pair are loaded as soon as the pair appears, so a preview starts at once */
   const previews = useRef(new Map<string, Promise<Preview | null>>());
   const loadSeq = useRef(0);
@@ -155,6 +157,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
       map.set(id, p);
       void p.then((v) => { if (v && live) setReady((r) => new Set(r).add(id)); });
     }
+    if (pendingTap.current != null) { const t = lib.trackById.get(pair[pendingTap.current]); pendingTap.current = null; if (t) setTimeout(() => previewRef.current(t), 0); }
     return () => { live = false; map.forEach((p) => void p.then(release)); map.clear(); };
   }, [pairKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -244,7 +247,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
       <div className={cn('rk-pair', compact && 'rk-pair-tight')}>
         {[a, b].map((t, i) => t && (
           // the cover is the biggest thing on the card; the text and the button stay small. Swipe it either way to pick it.
-          <RankCard key={t.id} t={t} compact={compact} playing={playing === t.id} onPreview={() => { if (!picked) snippet(t); }}
+          <RankCard key={t.id} t={t} compact={compact} playing={playing === t.id} onPreview={() => { if (!picked) snippet(t); }} onBusyTap={() => { pendingTap.current = i; }}
             fx={picked === t.id ? 'win' : picked === 'equal' ? 'equal' : picked ? 'lose' : null}
             swipe={{ dirs: 'both', right: 'Pick', onSwipe: () => vote(t.id) }}
             badge={<Rating track={t} size="sm" />}

@@ -1,4 +1,5 @@
 import type { Library } from './library.ts';
+import { vaultOf } from './vault.ts';
 
 /** What the library holds that has no source yet: no audio file and no YouTube Music link (from a Spotify import, or made from the listening history). */
 export interface Unimported { tracks: Set<string>; albums: Set<string>; artists: Set<string> }
@@ -33,7 +34,9 @@ export function withoutUnimported(lib: Library): Library {
   return view;
 }
 
-/** What a list's "Hidden" switch holds: things you hid yourself plus everything not imported yet. */
-export const isHiddenAlbum = (lib: Library, a: { id: string }) => !!(a as { hidden?: boolean }).hidden || unimportedOf(lib).albums.has(a.id);
+/** What a list's "Hidden" switch holds: things you hid yourself, everything not imported yet and (when the setting is on) what is from the vault. */
+export const isHiddenAlbum = (lib: Library, a: { id: string }, hideVault = false) => !!(a as { hidden?: boolean }).hidden || unimportedOf(lib).albums.has(a.id) || (hideVault && vaultOf(lib).albums.has(a.id));
 export const isHiddenArtist = (lib: Library, a: { id: string }) => !!(a as { hidden?: boolean }).hidden || unimportedOf(lib).artists.has(a.id);
-export const isHiddenTrack = (lib: Library, id: string) => unimportedOf(lib).tracks.has(id);
+export const isHiddenTrack = (lib: Library, id: string, hideVault = false) => unimportedOf(lib).tracks.has(id) || (hideVault && vaultOf(lib).tracks.has(id));
+/** The ids a track list leaves out. */
+export const hiddenTrackIds = (lib: Library, hideVault: boolean): Set<string> => hideVault ? new Set([...unimportedOf(lib).tracks, ...vaultOf(lib).tracks]) : unimportedOf(lib).tracks;

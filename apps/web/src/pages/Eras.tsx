@@ -9,7 +9,7 @@ import { PlayControls } from '../components/PlayControls.tsx';
 import { Link, useParams } from 'react-router-dom';
 import { idChip, searchHref } from '../lib/searchUrl.ts';
 import { statsPath } from '../lib/entityStats.ts';
-import { BarChart3, Layers, MoreHorizontal, Pencil, Play, Plus, Shuffle } from 'lucide-react';
+import { BarChart3, Layers, Vault, MoreHorizontal, Pencil, Play, Plus, Shuffle } from 'lucide-react';
 import { shuffleWithRules } from '@turbomusic/core';
 import { useLibrary } from '../lib/derive.ts';
 import { useEditor } from '../lib/editor.ts';
@@ -19,6 +19,7 @@ import { PlaylistCover } from '../components/PlaylistCover.tsx';
 import { playlistCount } from '../lib/playlists.ts';
 import { Notes } from '../components/Notes.tsx';
 import { DetailLayout } from '../components/DetailLayout.tsx';
+import { vaultOf, sortVault, yearsLabel } from '../lib/vault.ts';
 import { SingleTile, fmtDate } from '../components/SingleCard.tsx';
 import { useTrackMenuItems } from '../components/TrackMenu.tsx';
 import { ArtistLinks } from '../components/ArtistLinks.tsx';
@@ -87,6 +88,11 @@ export function EraPage() {
     });
     return sortEraItems(lib, shown, page.sort, page.dir);
   }, [lib, era, q, chips, page.sort, page.dir]);
+  // vault items (unreleased, leaked) have a section of their own, ordered by the years they were made in; there is none when the era holds no vault item
+  const vault = vaultOf(lib);
+  const isVault = (i: EraItem) => (i.kind === 'album' ? vault.albums.has(i.album.id) : vault.tracks.has(i.track.id));
+  const released = items.filter((i) => !isVault(i));
+  const vaultItems = sortVault(items.filter(isVault).map((i) => ({ i, title: i.kind === 'album' ? i.album.title : i.track.title, vaultYears: (i.kind === 'album' ? i.album : i.track).vaultYears, releaseDate: i.kind === 'album' ? i.album.releaseDate : i.track.releaseDate })), page.dir === 'desc').map((x) => x.i);
   if (!era) return <div className="text-muted">Era not found.</div>;
   const albums = items.flatMap((i) => (i.kind === 'album' ? [i.album] : []));
   const singles = items.flatMap((i) => (i.kind === 'single' ? [i.track] : []));
@@ -97,6 +103,27 @@ export function EraPage() {
   const ids = items.flatMap((i) => (i.kind === 'album' ? i.album.trackIds : [i.track.id])).filter((t) => canPlay(lib.trackById.get(t)));
   const singleIds = singles.filter(canPlay).map((t) => t.id);
   const cover = era.cover || albums.find((a) => a.cover)?.cover || null;
+  const tile = (i: EraItem) => i.kind === 'album'
+                ? <div key={i.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(i.album), `Actions for ${i.album.title}`, i.id)(e)}>
+                    <Link to={`/albums/${i.album.id}`} className="block"><Cover hash={i.album.cover} seed={i.album.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{i.album.title}</div></Link>
+                    <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={i.album.leads} /></div>
+                    <div className="bt-cap truncate text-xs text-muted">{isVault(i) && i.album.vaultYears ? yearsLabel(i.album.vaultYears) : i.album.releaseDate ? fmtDate(i.album.releaseDate) : 'No date'}</div>
+                  </div>
+                : <SingleTile key={i.id} t={i.track} ids={singleIds} menu={menu} itemsFor={trackMenu} />;
+  const row = (i: EraItem) => {
+                const to = i.kind === 'album' ? `/albums/${i.album.id}` : statsPath('track', i.track.id);
+                const title = i.kind === 'album' ? i.album.title : i.track.title;
+                const cover = i.kind === 'album' ? i.album.cover : i.track.cover;
+                const date = i.kind === 'album' ? i.album.releaseDate : i.track.releaseDate;
+                const artist = i.kind === 'album' ? i.album.artistName : i.track.artistName;
+                return (
+                  <Link key={i.id} to={to} className="bt-row flex items-center gap-3 px-3 py-2 hover:bg-raised/50">
+                    <Cover hash={cover} seed={title} className="w-10 shrink-0" />
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{title}</span><span className="block truncate text-xs text-muted">{artist}</span></span>
+                    <span className="chip">{i.kind === 'album' ? 'Album' : 'Single'}</span>
+                    <span className="w-24 text-right text-xs tabular-nums text-muted">{isVault(i) && (i.kind === 'album' ? i.album : i.track).vaultYears ? yearsLabel((i.kind === 'album' ? i.album : i.track).vaultYears) : date ? fmtDate(date) : ''}</span>
+                  </Link>);
+              };
   return (
     <DetailLayout right={<Notes lib={lib} type="era" id={era.id} />}>
       <div className="flex items-center gap-5">
@@ -116,32 +143,9 @@ export function EraPage() {
       {total.albums + total.singles > 0 && <section className="space-y-3"><h2 className="text-lg font-semibold"><Link to={where('albums')} className="hover:underline" title="Search this era's albums">Albums</Link> and <Link to={where('singles')} className="hover:underline" title="Search this era's singles">singles</Link></h2>
         <ListToolbar scope="albums" chips={chips} onChips={setChips} text={q} onText={setQ} placeholder="Search this era, or filter: artist, genre, before…" sorts={ERA_ITEM_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
         {!items.length && <p className="text-sm text-muted">Nothing here matches.</p>}
-        {page.view === 'grid'
-          ? <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
-              {items.map((i) => i.kind === 'album'
-                ? <div key={i.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(i.album), `Actions for ${i.album.title}`, i.id)(e)}>
-                    <Link to={`/albums/${i.album.id}`} className="block"><Cover hash={i.album.cover} seed={i.album.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{i.album.title}</div></Link>
-                    <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={i.album.leads} /></div>
-                    <div className="bt-cap truncate text-xs text-muted">{i.album.releaseDate ? fmtDate(i.album.releaseDate) : 'No date'}</div>
-                  </div>
-                : <SingleTile key={i.id} t={i.track} ids={singleIds} menu={menu} itemsFor={trackMenu} />)}
-            </div>
-          : <div className="card divide-y divide-line/60 overflow-hidden">
-              {items.map((i) => {
-                const to = i.kind === 'album' ? `/albums/${i.album.id}` : statsPath('track', i.track.id);
-                const title = i.kind === 'album' ? i.album.title : i.track.title;
-                const cover = i.kind === 'album' ? i.album.cover : i.track.cover;
-                const date = i.kind === 'album' ? i.album.releaseDate : i.track.releaseDate;
-                const artist = i.kind === 'album' ? i.album.artistName : i.track.artistName;
-                return (
-                  <Link key={i.id} to={to} className="bt-row flex items-center gap-3 px-3 py-2 hover:bg-raised/50">
-                    <Cover hash={cover} seed={title} className="w-10 shrink-0" />
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{title}</span><span className="block truncate text-xs text-muted">{artist}</span></span>
-                    <span className="chip">{i.kind === 'album' ? 'Album' : 'Single'}</span>
-                    <span className="w-24 text-right text-xs tabular-nums text-muted">{date ? fmtDate(date) : ''}</span>
-                  </Link>);
-              })}
-            </div>}
+        {page.view === 'grid' ? <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>{released.map(tile)}</div> : <div className="card divide-y divide-line/60 overflow-hidden">{released.map(row)}</div>}
+        {vaultItems.length > 0 && <div className="mt-6 space-y-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Vault size={17} className="text-muted" />From the vault</h2>
+          {page.view === 'grid' ? <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>{vaultItems.map(tile)}</div> : <div className="card divide-y divide-line/60 overflow-hidden">{vaultItems.map(row)}</div>}</div>}
       </section>}
       {playlists.length > 0 && <section><h2 className="mb-3 text-lg font-semibold">Playlists</h2>
         <div className="grid gap-3 sm:grid-cols-2">{playlists.map((p) => (

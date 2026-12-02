@@ -16,6 +16,7 @@ import { ArtistLinks } from '../components/ArtistLinks.tsx';
 import { idChip, searchHref } from '../lib/searchUrl.ts';
 import { akaLine } from '../lib/autofill.ts';
 import { Vault } from 'lucide-react';
+import { sortVault, yearsLabel } from '../lib/vault.ts';
 import { useChunks } from '../lib/useChunks.ts';
 import { useMenu } from '../components/Menu.tsx';
 import { useAlbumMenuItems, useArtistMenuItems } from '../components/entityMenus.tsx';
@@ -57,8 +58,8 @@ export function ArtistPage() {
     const vaultAlbum = (a: (typeof allAlbums)[number]) => !!(a as { vault?: boolean }).vault || (() => { const rs = lib.releases.filter((r) => r.albumId === a.id); return rs.length > 0 && rs.every((r) => !!(r as { vault?: boolean }).vault); })();
     const vaultAlbumIds = new Set(allAlbums.filter(vaultAlbum).map((a) => a.id));
     const vaultTrackIds = new Set(inEra.filter((t) => t.vault || (t.albumId != null && vaultAlbumIds.has(t.albumId))).map((t) => t.id));
-    const vaultAlbums = albums.filter((a) => vaultAlbumIds.has(a.id));
-    const vaultSingles = byDate(tracks.filter((t) => !t.albumId && t.vault));
+    const vaultAlbums = sortVault(albums.filter((a) => vaultAlbumIds.has(a.id)), !!newestKey);
+    const vaultSingles = sortVault(tracks.filter((t) => !t.albumId && t.vault), !!newestKey);
     const vaultTracks = [...tracks, ...features].filter((t) => vaultTrackIds.has(t.id));
     const released = { albums: albums.filter((a) => !vaultAlbumIds.has(a.id)), singles: byDate(tracks.filter((t) => !t.albumId && !t.vault)), tracks: tracks.filter((t) => !vaultTrackIds.has(t.id)), features: features.filter((t) => !vaultTrackIds.has(t.id)) };
     return { ...released, vaultAlbums, vaultSingles, vaultTracks, eraIds };
@@ -102,6 +103,7 @@ export function ArtistPage() {
             <div key={a.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}>
               <Link to={`/albums/${a.id}`} className="block"><Cover hash={a.cover} seed={a.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div></Link>
               <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={a.leads} /></div>
+              <div className="bt-cap truncate text-xs text-muted">{yearsLabel(a.vaultYears) || 'No years yet'}</div>
             </div>))}
         </div>{albumChunks.left > 0 && <div ref={albumChunks.sentinel} className="mt-3 text-center"><button className="btn" onClick={albumChunks.more}>Show more ({albumChunks.left} left)</button></div>}</section>}
       {singles.length > 0 && <section><h2 className="mb-3 text-lg font-semibold"><Link to={where('singles')} className="hover:underline" title="Search these singles">Singles</Link></h2><SingleGrid tracks={singles.slice(0, singleChunks.shown)} />{singleChunks.left > 0 && <div ref={singleChunks.sentinel} className="mt-3 text-center"><button className="btn" onClick={singleChunks.more}>Show more ({singleChunks.left} left)</button></div>}</section>}
@@ -111,6 +113,7 @@ export function ArtistPage() {
             <div key={a.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}>
               <Link to={`/albums/${a.id}`} className="block"><Cover hash={a.cover} seed={a.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div></Link>
               <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={a.leads} /></div>
+              <div className="bt-cap truncate text-xs text-muted">{yearsLabel(a.vaultYears) || 'No years yet'}</div>
             </div>))}
         </div>}
         {vaultSingles.length > 0 && <div className={vaultAlbums.length ? 'mt-4' : ''}><SingleGrid tracks={vaultSingles} /></div>}

@@ -1,6 +1,7 @@
 import { PlayControls } from '../components/PlayControls.tsx';
 import { HiddenToggle } from '../components/HiddenToggle.tsx';
-import { unimportedOf } from '../lib/unimported.ts';
+import { hiddenTrackIds } from '../lib/unimported.ts';
+import { useStore } from '../lib/store.ts';
 import { ListToolbar } from '../components/ListToolbar.tsx';
 import { SingleGrid } from '../components/SingleCard.tsx';
 import { usePageState } from '../lib/pageState.ts';
@@ -22,7 +23,8 @@ const PAGE = 100;
 export function TracksPage() {
   const lib = useLibrary(true); // the Hidden switch below decides about what is not imported yet
   const [showHidden, setShowHidden] = useState(false);
-  const hiddenIds = useMemo(() => unimportedOf(lib).tracks, [lib]);
+  const hideVault = useStore((s) => s.settings.hideVault);
+  const hiddenIds = useMemo(() => hiddenTrackIds(lib, hideVault), [lib, hideVault]);
   const play = usePlayer((s) => s.play);
   const [params] = useSearchParams();
   // /tracks?track=<id> (Go to track, for a single) starts with its title typed in, so it is the one on screen

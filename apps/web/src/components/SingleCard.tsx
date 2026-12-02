@@ -27,7 +27,7 @@ export function SingleTile({ t, ids, menu, itemsFor }: { t: Track; ids: string[]
   return (
     <div className="bt-tile group" onContextMenu={(e) => menu.onContextMenu(itemsFor(t, run), `Actions for ${t.title}`, t.id)(e)}>
       <div className="relative">
-        <Link to={statsPath('track', t.id)} aria-label={`Open ${t.title}`} className="block"><Cover hash={t.cover} seed={t.title} className="transition-transform group-hover:scale-[1.02]" /></Link>
+        <Link to={statsPath('track', t.id)} aria-label={`Open ${t.title}`} className="block"><Cover hash={t.singleCover ?? t.cover} seed={t.title} className="transition-transform group-hover:scale-[1.02]" /></Link>
         <button className="btn btn-accent absolute bottom-2 right-2 !rounded-full !p-2.5 opacity-0 shadow-lg transition-opacity focus-visible:opacity-100 group-hover:opacity-100" disabled={!t.file}
           aria-label={`Play ${t.title}`} title={t.file ? 'Play' : 'No audio file yet'} onClick={run}><Play size={16} fill="currentColor" /></button>
       </div>

@@ -11,7 +11,8 @@ import { Download, FileAudio, Play, Plus, Shuffle } from 'lucide-react';
 import { shuffleWithRules } from '@turbomusic/core';
 import { useLibrary } from '../lib/derive.ts';
 import { HiddenToggle } from '../components/HiddenToggle.tsx';
-import { unimportedOf } from '../lib/unimported.ts';
+import { hiddenTrackIds } from '../lib/unimported.ts';
+import { useStore } from '../lib/store.ts';
 import { useEditor } from '../lib/editor.ts';
 import { usePlayer } from '../lib/player.ts';
 import { SingleGrid } from '../components/SingleCard.tsx';
@@ -21,7 +22,8 @@ import { TrackTable } from '../components/TrackTable.tsx';
 export function SinglesPage() {
   const lib = useLibrary(true); // the Hidden switch below decides about what is not imported yet
   const [showHidden, setShowHidden] = useState(false);
-  const hiddenIds = useMemo(() => unimportedOf(lib).tracks, [lib]);
+  const hideVault = useStore((s) => s.settings.hideVault);
+  const hiddenIds = useMemo(() => hiddenTrackIds(lib, hideVault), [lib, hideVault]);
   const edit = useEditor((s) => s.open);
   const play = usePlayer((s) => s.play);
   const [q, setQ] = useState('');
@@ -47,7 +49,7 @@ export function SinglesPage() {
       </div>
       <ListToolbar actions={<><HiddenToggle count={lib.singles.filter((t) => hiddenIds.has(t.id)).length} on={showHidden} onChange={setShowHidden} noun="singles" /><PlayControls ids={playable} source={{ type: 'search', id: 'Singles' }} label="these singles" lineup={false} /></>} scope="singles" chips={chips} onChips={setChips} text={q} onText={setQ} placeholder="Search singles, or filter: artist, era, before…" sorts={TRACK_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
       {!singles.length && <p className="text-sm text-muted">{allSingles.length ? 'No singles match.' : 'No singles. A single is a track that is not on an album: make one with New single, or take a track off its album in the track editor.'}</p>}
-      {page.view === 'grid' ? <SingleGrid tracks={shownSingles} /> : <div className="card overflow-hidden"><TrackTable allowDelete tracks={shownSingles} queue={singles} source="search" sourceId="Singles" covers linkTitles /></div>}
+      {page.view === 'grid' ? <SingleGrid tracks={shownSingles} /> : <div className="card overflow-hidden"><TrackTable allowDelete tracks={shownSingles} queue={singles} source="search" sourceId="Singles" covers singleCovers linkTitles /></div>}
       {CH.left > 0 && <div ref={CH.sentinel} className="mt-4 text-center"><button className="btn" onClick={CH.more}>Show more ({CH.left} left)</button></div>}
     </div>
   );

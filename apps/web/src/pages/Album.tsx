@@ -21,6 +21,7 @@ import { useImportSearching } from '../lib/openImport.ts';
 import { useAlbumMenuItems } from '../components/entityMenus.tsx';
 import { PlayControls } from '../components/PlayControls.tsx';
 import { HideButton } from '../components/HideButton.tsx';
+import { useReleaseMenuItems } from '../components/releaseMenu.tsx';
 
 export function AlbumPage() {
   const { id } = useParams();
@@ -29,6 +30,7 @@ export function AlbumPage() {
   const edit = useEditor((s) => s.open);
   const menu = useMenu();
   const itemsFor = useAlbumMenuItems();
+  const releaseItems = useReleaseMenuItems();
   const searchingImport = useImportSearching((st) => !!id && st.ids.has(id)); // a hook: it stays above the early return for a missing album
   const [params, setParams] = useSearchParams();
   const [arranging, setArranging] = useState(false);
@@ -69,11 +71,15 @@ export function AlbumPage() {
             const reuse = r.title === album.title; // a release called after its album has no name of its own to show
             const isDefault = album.defaultReleaseId ? album.defaultReleaseId === r.id : releases.length > 0 && r.id === [...releases].sort((a, b) => b.trackIds.length - a.trackIds.length)[0].id;
             return (
-              <div key={r.id} data-selected={on || undefined} className="card bt-sel group flex items-center gap-2 py-2 pl-2 pr-1">
+              <div key={r.id} data-selected={on || undefined} className="card bt-sel group flex items-center gap-2 py-2 pl-2 pr-1"
+                onContextMenu={menu.onContextMenu(releaseItems(r, { choose: () => choose({ kind: 'release', id: r.id }), isDefault }), `Actions for ${r.title}`, `release:${r.id}`)}>
                 <button role="radio" aria-checked={on} className="flex min-w-0 flex-1 items-center gap-3 text-left text-sm" onClick={() => choose({ kind: 'release', id: r.id })}>
                   <Cover hash={r.cover || album.cover} seed={r.title} className="h-11 w-11 shrink-0" />
-                  <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 font-medium"><span className="truncate">{reuse ? (r.releaseDate ?? 'Undated') : r.title}</span>{isDefault && <span className="chip shrink-0">default</span>}{(r as { vault?: boolean }).vault && <span className="chip shrink-0">vault</span>}</span>
-                    <span className="block text-xs text-muted">{reuse ? plural(r.trackIds.length, 'track') : `${r.releaseDate ?? 'undated'} · ${plural(r.trackIds.length, 'track')}`}</span></span>
+                  {/* the name has the whole first line; the labels sit on the second line in front of the date, which is what gives way when it is tight */}
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{reuse ? (r.releaseDate ?? 'Undated') : r.title}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-muted">
+                      {isDefault && <span className="chip shrink-0 !py-0">default</span>}{(r as { vault?: boolean }).vault && <span className="chip shrink-0 !py-0">vault</span>}
+                      <span className="min-w-0 truncate">{reuse ? plural(r.trackIds.length, 'track') : `${r.releaseDate ?? 'undated'} · ${plural(r.trackIds.length, 'track')}`}</span></span></span>
                 </button>
                 <button className="-my-2 flex shrink-0 items-center self-stretch px-2.5 text-muted hover:text-fg" aria-label={`Edit ${r.title}`} title="Edit release" onClick={() => edit({ kind: 'release', id: r.id })}><Pencil size={14} /></button>
                 <button className="-my-2 flex shrink-0 items-center self-stretch px-2.5 text-muted hover:text-fg" aria-label={`Add ${r.title} to an album playlist`} title="Add this release to an album playlist" onClick={() => edit({ kind: 'add-album-to-playlist', id: r.id })}><ListPlus size={14} /></button>
