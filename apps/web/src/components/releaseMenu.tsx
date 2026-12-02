@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { ListPlus, Pencil, Star, Vault, FolderOutput, Trash2 } from 'lucide-react';
+import { ListPlus, Pencil, Star, Vault, FolderOutput, Trash2, GitMerge } from 'lucide-react';
 import { newId, type AlbumData } from '@turbomusic/core';
 import { useLibrary } from '../lib/derive.ts';
 import type { Library } from '../lib/library.ts';
@@ -47,6 +47,8 @@ export function useReleaseMenuItems() {
     (r as { vault?: boolean }).vault
       ? { label: 'Not from the vault after all', icon: <Vault size={15} />, run: () => patch('releases', r.id, { vault: false }) }
       : { label: 'Mark as from the vault', icon: <Vault size={15} />, run: () => patch('releases', r.id, { vault: true }) },
+    // a release of one song and a separate loose single of the same song: fold the loose one into this song (its same-titled copies are listed first)
+    ...(r.trackIds.length === 1 ? [{ label: 'Merge a loose single into this song…', icon: <GitMerge size={15} />, run: () => edit({ kind: 'merge-with', id: `track:${r.trackIds[0]}` }) } as MenuItem] : []),
     { label: 'Move into its own new album…', icon: <FolderOutput size={15} />, run: () => move(r) },
     { separator: true },
     { label: 'Delete release…', icon: <Trash2 size={15} />, run: () => { if (confirm(`Delete the release “${r.title}”? Its songs stay in the album.`)) remove('releases', r.id); } },

@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
-import { Check, Link2, Loader2, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Link2, Loader2 } from 'lucide-react';
+import { YtmFinder } from './YtmFinder.tsx';
 import { Modal, Field } from './forms.tsx';
 import { Select } from './Select.tsx';
 import { applyListedCredits } from './PasteCredits.tsx';
 import { useLibrary } from '../lib/derive.ts';
 import { api, useStore } from '../lib/store.ts';
-import type { ImportPreview, MatchCandidate } from '../lib/api.ts';
+import type { ImportPreview } from '../lib/api.ts';
 import { matchEntries } from '../lib/albumMerge.ts';
 import { splitFeaturing } from '../lib/autofill.ts';
 
@@ -27,8 +28,6 @@ export function ReparseCreditsDialog({ albumId, onClose }: { albumId: string; on
   const [typed, setTyped] = useState('');
   const [override, setOverride] = useState('');
   const link = (override || release?.youtubeMusicUrl || single?.youtubeMusicUrl || typed).trim();
-  const [hits, setHits] = useState<MatchCandidate[] | null>(null);
-  const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pv, setPv] = useState<ImportPreview | null>(null);
@@ -60,18 +59,8 @@ export function ReparseCreditsDialog({ albumId, onClose }: { albumId: string; on
     else if (single && !single.youtubeMusicUrl && link) patch('tracks', single.id, { youtubeMusicUrl: link });
     setDone(n);
   }
-  async function search() {
-    const title = album?.title ?? single?.title ?? '';
-    const artist = album ? album.leads[0]?.name ?? album.artistName : single?.leads[0]?.name ?? single?.artistName ?? '';
-    setSearching(true); setError(null); setHits(null);
-    try {
-      const { results } = await api().matchAlbums([{ id: albumId, title, artist, trackCount: single ? 1 : album?.trackIds.length ?? 0 }]);
-      const r = results[0];
-      if (r?.error) setError(r.error);
-      setHits(r?.candidates ?? []);
-    } catch (e) { setError((e as Error).message === 'Failed to fetch' ? 'Cannot reach the server.' : (e as Error).message); }
-    finally { setSearching(false); }
-  }
+  // picking a result (or pasting a link) reads that page straight away
+  useEffect(() => { if (override) void read(); }, [override]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!album && !single) return null;
   return (
     <Modal title={`Re-read credits: ${album?.title ?? single?.title}`} onClose={onClose} wide
@@ -82,16 +71,8 @@ export function ReparseCreditsDialog({ albumId, onClose }: { albumId: string; on
         ? <div className="flex items-center gap-2 text-sm"><Link2 size={14} className="shrink-0 text-muted" /><span className="min-w-0 flex-1 truncate">{override}</span><button className="btn btn-ghost !py-0.5 text-xs" onClick={() => setOverride('')}>Use the saved link</button></div>
         : release?.youtubeMusicUrl || single?.youtubeMusicUrl
         ? <div className="flex items-center gap-2 text-sm"><Link2 size={14} className="shrink-0 text-muted" /><span className="min-w-0 flex-1 truncate text-muted">{release?.youtubeMusicUrl ?? single?.youtubeMusicUrl}</span></div>
-        : <Field label="YouTube Music link" hint="This release has no link yet. Paste the album’s YouTube Music page; it is kept on the release (and can be edited in the release’s editor)."><input className="input" placeholder="https://music.youtube.com/playlist?list=…" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>}
-      <div className="space-y-2">
-        <button className="btn" disabled={searching} onClick={search}>{searching ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}Search YouTube Music</button>
-        {hits && (hits.length
-          ? <div className="max-h-48 divide-y divide-line/60 overflow-y-auto rounded-theme border border-line text-sm">{hits.map((h) => (
-              <button key={h.url} className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-hover" onClick={() => { setOverride(h.url); setHits(null); setPv(null); }}>
-                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{h.title}{h.edition ? ` · ${h.edition}` : ''}</span><span className="block truncate text-xs text-muted">{h.channel}{h.count ? ` · ${h.count} songs` : ''} · {Math.round(Math.min(1, h.score) * 100)}%</span></span></button>))}</div>
-          : <p className="text-sm text-muted">Nothing found. Paste a link instead.</p>)}
-      </div>
-      <button className="btn" disabled={busy || !/^https?:\/\/\S+$/i.test(link)} onClick={read}>{busy ? <Loader2 size={15} className="animate-spin" /> : null}{pv ? 'Read it again' : 'Read the page'}</button>
+        : <YtmFinder cacheId={albumId} title={album?.title ?? single?.title ?? ''} artist={album ? album.leads[0]?.name ?? album.artistName : single?.leads[0]?.name ?? single?.artistName ?? ''} trackCount={single ? 1 : album?.trackIds.length ?? 0} pickLabel="Read it" hint="This release has no link yet. The one you pick is kept on it for next time." onPick={(u) => { setOverride(u); setPv(null); }} />}
+      {link && <button className="btn" disabled={busy || !/^https?:\/\/\S+$/i.test(link)} onClick={read}>{busy ? <Loader2 size={15} className="animate-spin" /> : null}{pv ? 'Read it again' : 'Read the page'}</button>}
       {error && <p className="text-sm text-bad" role="alert">{error}</p>}
       {done !== null && <div className="rounded-theme bg-good/10 p-3 text-sm text-good" role="status">Updated {done} songs.</div>}
       {pv && done === null && <>
