@@ -165,6 +165,7 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
         <ImagePicker hash={t.cover ?? null} onChange={(h) => set('cover', h)} seed={t.title || 'track'} /></Field>
       {!albumSel && <Field half label="Release date" hint="When the single came out. A track on an album uses its album's release date."><input type="date" className="input" value={t.releaseDate ?? ''} onChange={(e) => set('releaseDate', e.target.value || null)} />
         <DateLookup title={t.title} artist={lib.artistById.get(credits.find((c) => c.artistId && (c.role ?? []).some((r) => r.toLowerCase() === LEAD_ROLE.toLowerCase()))?.artistId ?? credits.find((c) => c.artistId)?.artistId ?? '')?.name ?? ''} onFound={(d) => set('releaseDate', d)} /></Field>}
+      {!albumSel && <VaultFields vault={!!t.vault} years={t.vaultYears ?? ''} onChange={(v) => setT((p) => ({ ...p!, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined }))} />}
       <Field half label="Manual rating (0–10)" hint="A floor until votes take over"><input className="input" inputMode="decimal" value={t.initialRating ?? ''} onChange={(e) => set('initialRating', numOrNull(e.target.value))} /></Field>
       <Field label="Audio file" hint="Upload a file from this device, or add a YouTube link below and let the server download it"><AudioPicker hash={t.file} onChange={(file, bitrate) => setT((p) => ({ ...p!, file, bitrate: file ? bitrate ?? p!.bitrate : null }))} /></Field>
       <Field half label="YouTube Music URL" hint="Used to download the audio"><input className="input" value={t.youtubeMusicUrl ?? ''} onChange={(e) => set('youtubeMusicUrl', e.target.value || null)} /></Field>
@@ -254,6 +255,7 @@ function AlbumEditor({ id, onClose }: { id: string; onClose: () => void }) {
       <Field label="Genres" hint="Tracks that use the album's genres follow these"><TagInput value={a.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>
       <Field label="Eras" hint="Optional. An album can be in several eras."><EraPicker value={eraIds} onChange={setEraIds} /></Field>
       <Field label="Credits"><CreditsEditor requireLead value={a.credits ?? []} onChange={(v) => set('credits', v)} /></Field>
+      <VaultFields vault={!!a.vault} years={a.vaultYears ?? ''} onChange={(v) => setA((p) => ({ ...p!, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined }))} />
     </Modal>
   );
 }
@@ -529,6 +531,15 @@ function MergeReleaseInto({ releaseId, onDone }: { releaseId: string; onDone: ()
   );
 }
 
+/** "From the vault" for an album, a release or a single, with the years it was made in (vault items are ordered by those, not by a date). */
+function VaultFields({ vault, years, onChange }: { vault: boolean; years: string; onChange: (v: { vault: boolean; years: string }) => void }) {
+  return (
+    <div className="space-y-2">
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={vault} onChange={(e) => onChange({ vault: e.target.checked, years })} /><span><span className="font-medium">From the vault</span><span className="block text-xs text-muted">Unreleased, leaked or otherwise unofficial. Vault items are left out of the Albums, Singles and Tracks lists (a setting), are listed apart on the artist page and in their era, and run by the years they were made in.</span></span></label>
+      {vault && <Field half label="Made in (years)" hint="One year (2016) or a span (2016-2018). Vault items are ordered by this."><input className="input" placeholder="2016 or 2016-2018" value={years} onChange={(e) => onChange({ vault, years: e.target.value })} /></Field>}
+    </div>);
+}
+
 function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; albumId?: string; onClose: () => void }) {
   const lib = useLibrary();
   const { put, patch, remove } = useStore();
@@ -543,9 +554,9 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
   const lookup = releaseDateQuery(lib, { albumId: album.id, trackIds: live });
   const save = () => {
     if (added.length) { const raw = useStore.getState().rows.albums.get(album.id)?.data as AlbumData | undefined; patch('albums', album.id, { covers: [...new Set([...(raw?.covers ?? []), ...added])] }); }
-    const name = r.single ? '' : r.title.trim();
+    const name = r.single && live.length === 1 ? '' : r.title.trim();
     if (name && !lib.releaseNames.some((n) => n.name.toLowerCase() === name.toLowerCase())) put('releaseNames', { name }); // a new name joins the reusable list
-    put('releases', { ...r, title: name, trackIds: live }, releaseId); onClose();
+    put('releases', { ...r, single: r.single && live.length === 1 ? true : undefined, title: name, trackIds: live }, releaseId); onClose();
   };
   return (
     <Modal title={releaseId ? 'Edit release' : `New release of ${album.title}`} onClose={onClose} footer={<>
@@ -560,13 +571,13 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
             removeCoverFromAlbum(album.id, h); setGone((x) => [...x, h]); setAdded((x) => x.filter((y) => y !== h));
             if (r.cover === h) setR({ ...r, cover: null });
           }} /></Field>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={!!r.single} onChange={(e) => setR({ ...r, single: e.target.checked || undefined, title: e.target.checked ? '' : r.title })} />
-        <span><span className="font-medium">This release is a single</span><span className="block text-xs text-muted">One song that came out on its own. It needs no name, is listed under the album’s releases as a single, shows on the Singles page and opens that song’s stats page.</span></span></label>
-      {!r.single && <Field label="Release name" hint="Pick a name you have used before or type a new one. Leave it blank to call the release after the album.">
+      {(live.length === 1 || r.single) && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={!!r.single && live.length === 1} disabled={live.length !== 1} onChange={(e) => setR({ ...r, single: e.target.checked || undefined, title: e.target.checked ? '' : r.title })} />
+        <span><span className="font-medium">This release is a single</span><span className="block text-xs text-muted">One song that came out on its own. It needs no name, is listed under the album’s releases as a single, shows on the Singles page and opens that song’s stats page. Only a release of exactly one song can be a single.</span></span></label>}
+      {!(r.single && live.length === 1) && <Field label="Release name" hint="Pick a name you have used before or type a new one. Leave it blank to call the release after the album.">
         <Select value={r.title} onChange={(v) => setR({ ...r, title: v })} searchable placeholder={`Same as the album (${album.title})`}
           options={[{ value: '', label: `Same as the album (${album.title})` }, ...[...lib.releaseNames].sort((a, b) => a.name.localeCompare(b.name)).map((n) => ({ value: n.name, label: n.name }))]}
           creatable={{ label: (n) => `Create name: “${n}”`, create: (n) => n }} /></Field>}
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={!!r.vault} onChange={(e) => setR({ ...r, vault: e.target.checked || undefined })} /><span><span className="font-medium">From the vault</span><span className="block text-xs text-muted">An unreleased, leaked or otherwise unofficial edition. The artist page lists an album whose releases are all from the vault apart from the released music.</span></span></label>
+      <VaultFields vault={!!r.vault} years={r.vaultYears ?? ''} onChange={(v) => setR({ ...r, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined })} />
       <Field half label="YouTube Music link" hint="The album page this release was read from. “Re-read credits from YouTube Music” in the album menu uses it."><input className="input" placeholder="https://music.youtube.com/playlist?list=…" value={r.youtubeMusicUrl ?? ''} onChange={(e) => setR({ ...r, youtubeMusicUrl: e.target.value.trim() || null })} /></Field>
       <Field half label="Release date"><input type="date" className="input" value={r.releaseDate ?? ''} onChange={(e) => setR({ ...r, releaseDate: e.target.value || null })} />
         <DateLookup title={lookup.album} artist={lookup.artist} onFound={(d) => setR({ ...r, releaseDate: d })} /></Field>

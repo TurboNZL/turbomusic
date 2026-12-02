@@ -19,12 +19,14 @@ import { TrackSelectionBar } from './SelectionBar.tsx';
 import type { SourceType } from '@turbomusic/core';
 
 /** Compact rows for ranking/editing lists. `list` is the playback order handed to the queue. */
-export function TrackTable({ tracks, queue, source, sourceId = null, numbered = false, showAlbum = true, covers = false, linkTitles = false, keepQueue = false, selectable = true, allowDelete = false, extra, below }: {
+export function TrackTable({ tracks, queue, source, sourceId = null, numbered = false, showAlbum = true, covers = false, singleCovers = false, linkTitles = false, keepQueue = false, selectable = true, allowDelete = false, extra, below }: {
   tracks: Track[];
   /** the whole list when `tracks` is only the part drawn so far: playing a row queues all of it */
   queue?: Track[]; source: SourceType; sourceId?: string | null; numbered?: boolean; showAlbum?: boolean;
   /** a small cover (the track's own, else its album's) before the title: for singles and search results, where the album is not around */
   covers?: boolean;
+  /** with `covers`: show the cover of the song's single release (the Singles page) instead of the album's */
+  singleCovers?: boolean;
   /** the title always opens the song's own stats page (the Singles page: a song on an album can also be a single) */
   linkTitles?: boolean;
   /** play only the chosen track and leave what was queued after it as it was (search results: see Settings > Playback) */
@@ -80,7 +82,7 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
             {/* the cover is the play button: the Play glyph appears over it on hover or focus (and a tap on a phone plays) */}
             <button className="relative block w-10 shrink-0 overflow-hidden leading-none disabled:cursor-not-allowed" style={{ borderRadius: 'min(var(--radius, 0.5rem), 22%)' }} disabled={!canPlay(t)} aria-label={canPlay(t) ? `Play ${t.title}` : 'No audio file yet'}
               onClick={() => playRow(t.id)} title={canPlay(t) ? 'Play' : 'No audio file yet'}>
-              <Cover hash={t.cover} seed={t.albumTitle ?? t.title} className="w-full">
+              <Cover hash={singleCovers ? t.singleCover ?? t.cover : t.cover} seed={t.albumTitle ?? t.title} className="w-full">
                 {canPlay(t) && <span className="absolute inset-0 grid place-items-center bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"><Play size={16} fill="currentColor" /></span>}
               </Cover>
             </button>

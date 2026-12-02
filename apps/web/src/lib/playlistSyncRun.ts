@@ -63,7 +63,10 @@ export async function syncPlaylist(playlistId: string, mode?: SyncMode): Promise
   }
   const ids = plan.local.map((k) => (k.startsWith('uri:') ? made.get(k) : k)).filter((x): x is string => !!x);
   const spotify: NonNullable<PlaylistData['spotify']> = { ...link, syncedAt: Date.now(), base: plan.remote };
-  patch('playlists', playlistId, { trackIds: ids, spotify });
+  // Spotify's description comes over too: it fills an empty one, and in from-Spotify mode it is the one that counts
+  const theirs = remote.description?.trim();
+  const useTheirs = !!theirs && ((mode ?? link.mode) === 'from-spotify' || !pl.description?.trim());
+  patch('playlists', playlistId, { trackIds: ids, spotify, ...(useTheirs ? { description: theirs } : {}) });
   const res = sum(plan, created, albumsMade);
   if (!res.upToDate) logJournal('edit', `Synced “${pl.name}” with Spotify`, `${res.addedHere} added here, ${res.addedThere} added on Spotify`, playlistId);
   return res;

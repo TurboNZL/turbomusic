@@ -17,17 +17,19 @@ export interface SwipeSpec { dirs: 'both' | 'right'; right: string; left?: strin
  * card previews 15 s; with `swipe` it can be dragged like a card (see `useSwipe`) and stamped with what the swipe will do.
  * The card sizes itself to the box it is in (container query units), so a parent only has to give it a height.
  */
-export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action, onMenu, onStats, compact = false, accent = false, className }: {
+export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action, onMenu, onStats, compact = false, accent = false, className, onBusyTap }: {
   /** a track, or anything shaped like one (an album: cover, title, and `sub` for the line under it) */
   t: Pick<Track, 'cover' | 'title' | 'file'> & Partial<Pick<Track, 'albumTitle' | 'leads' | 'featured'>>; sub?: ReactNode; playing: boolean; onPreview: () => void; badge?: ReactNode; fx?: CardFx; swipe?: SwipeSpec | null; action?: ReactNode;
   onMenu?: (e: React.MouseEvent) => void; onStats?: () => void; compact?: boolean; accent?: boolean; className?: string;
+  /** a tap while the card is playing its picked animation: the page can remember it and start that preview on the next pair */
+  onBusyTap?: () => void;
 }) {
   const [flung, setFlung] = useState(false); // a card that flew off has its own motion: the win animation must not fight it
   const sw = useSwipe({ dirs: swipe?.dirs ?? 'right', onCommit: (d) => { setFlung(true); swipe?.onSwipe(d); } });
   const bad = swipe?.tone === 'bad';
   return (
     <div role="button" tabIndex={0} aria-pressed={playing} aria-label={`${playing ? 'Stop preview of' : 'Preview'} ${t.title}`} onContextMenu={onMenu}
-      onClick={(e) => { if (sw.swallowClick() || fx || (e.target as Element).closest('a, button, input')) return; onPreview(); }}
+      onClick={(e) => { if (sw.swallowClick() || (e.target as Element).closest('a, button, input')) return; if (fx) { onBusyTap?.(); return; } onPreview(); }}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!fx) onPreview(); } }}
       {...(swipe ? sw.bind : {})}
       style={{ touchAction: swipe ? 'none' : undefined, transformOrigin: '50% 115%', willChange: swipe ? 'transform' : undefined, ['--band' as string]: compact ? '2.1rem' : '3rem' }}

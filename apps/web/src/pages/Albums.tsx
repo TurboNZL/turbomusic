@@ -32,13 +32,14 @@ export function AlbumsPage() {
   const [chips, setChips] = useState<Chip[]>([]);
   // albums marked hidden stay out of the list unless this is ticked
   const [showHidden, setShowHidden] = useState(false);
-  const hiddenCount = useMemo(() => lib.albums.filter((a) => isHiddenAlbum(lib, a)).length, [lib]);
+  const hideVault = useStore((s) => s.settings.hideVault);
+  const hiddenCount = useMemo(() => lib.albums.filter((a) => isHiddenAlbum(lib, a, hideVault)).length, [lib, hideVault]);
   const page = usePageState('albums', ALBUM_SORTS, { sort: 'title' });
   const albums = useMemo(() => {
     const needle = splitTyped(q, 'albums') ? '' : q.toLowerCase();
-    const f = lib.albums.filter((a) => (showHidden || !isHiddenAlbum(lib, a)) && `${a.title} ${a.artistName}`.toLowerCase().includes(needle) && matchesAll(chips, albumSubject(lib, a)));
+    const f = lib.albums.filter((a) => (showHidden || !isHiddenAlbum(lib, a, hideVault)) && `${a.title} ${a.artistName}`.toLowerCase().includes(needle) && matchesAll(chips, albumSubject(lib, a)));
     return sortAlbums(lib, f, page.sort, page.dir);
-  }, [lib, q, chips, page.sort, page.dir, showHidden]);
+  }, [lib, q, chips, page.sort, page.dir, showHidden, hideVault]);
 
   /** every playable track of the albums shown (filters apply), shuffled by the playback rules */
   const playable = useMemo(() => [...new Set(albums.flatMap((a) => a.trackIds))].filter((id) => { const t = lib.trackById.get(id); return !!t && canPlay(t); }), [albums, lib]);

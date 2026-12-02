@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Minus, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { chosenIndex } from '../lib/menuDefaults.ts';
@@ -59,6 +59,8 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   // the groups open so far: chain[d] is the row of panel d whose flyout is showing
   const [chain, setChain] = useState<Chain>([]);
+  // on a phone or any touch screen one menu is on screen at a time: a group replaces the list in place and has a Back row (no flyouts beside the list, no default action on a group)
+  const [stacked] = useState(() => typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 560));
   const timer = useRef<number | undefined>(undefined);
   const leavePt = useRef<{ x: number; y: number } | null>(null);
   const pointer = useRef('mouse');
@@ -91,7 +93,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
   /** the pointer arrived on a row of panel `d`: open its group, or close the one that is open, after a grace delay */
   const hover = (d: number, i: number, el: HTMLElement, group: boolean, e: React.PointerEvent) => {
     pointer.current = e.pointerType;
-    if (e.pointerType !== 'mouse') return;
+    if (stacked || e.pointerType !== 'mouse') return;
     const cur = chain[d];
     if (group && cur?.index === i) { clear(); return; }
     let heading = false;
@@ -105,7 +107,13 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
     else if (cur) later(heading ? 260 : 80, () => closeFrom(d));
     else clear();
   };
-  const api = { at, nav, onClose, deltas, setDeltas, flipped, setFlipped, chain, hover, openAt, closeFrom, clear, pointer, leavePt, panels };
+  const api = { stacked, at, nav, onClose, deltas, setDeltas, flipped, setFlipped, chain, hover, openAt, closeFrom, clear, pointer, leavePt, panels };
+  if (stacked) {
+    const d = chain.length;
+    const parent = d ? itemsOf(d - 1)[chain[d - 1].index] : undefined;
+    const content = parent && isLeaf(parent) && parent.flyout ? parent.flyout(onClose) : undefined;
+    return <Panel key="stack" depth={d} items={content ? [] : itemsOf(d)} content={content} api={api} back={parent && isLeaf(parent) ? labelOf(parent) : undefined} />;
+  }
   return <>
     {[...Array(chain.length + 1).keys()].map((d) => {
       const parent = d ? itemsOf(d - 1)[chain[d - 1].index] : undefined;
@@ -116,6 +124,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
 }
 
 type Api = {
+  stacked: boolean;
   at: MenuAt; nav: (to: string) => void; onClose: () => void;
   deltas: Record<string, number>; setDeltas: React.Dispatch<React.SetStateAction<Record<string, number>>>;
   flipped: ReadonlySet<string>; setFlipped: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>;
@@ -125,7 +134,7 @@ type Api = {
   panels: React.MutableRefObject<(HTMLDivElement | null)[]>;
 };
 
-function Panel({ depth, items, api, anchor, content }: { depth: number; items: MenuItem[]; api: Api; anchor?: DOMRect; content?: ReactNode }) {
+function Panel({ depth, items, api, anchor, content, back }: { depth: number; items: MenuItem[]; api: Api; anchor?: DOMRect; content?: ReactNode; /** stacked menus: the name of the group this list belongs to (a Back row goes above it) */ back?: string }) {
   const { at, deltas, setDeltas, flipped, setFlipped, chain } = api;
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number; side: 'right' | 'left' }>({ left: anchor ? anchor.right : at.x, top: anchor ? anchor.top : at.y, side: 'right' });
@@ -148,6 +157,7 @@ function Panel({ depth, items, api, anchor, content }: { depth: number; items: M
       style={{ left: pos.left, top: pos.top, touchAction: 'pan-y', transformOrigin: origin }}
       onPointerEnter={api.clear}
       onContextMenu={(e) => e.preventDefault()}>
+      {api.stacked && depth > 0 && <button type="button" role="menuitem" className="flex w-full items-center gap-2 border-b border-line/60 px-3 py-2 text-left text-sm font-medium" onClick={() => api.closeFrom(depth - 1)}><ChevronLeft size={16} className="shrink-0 text-muted" /><span className="min-w-0 flex-1 truncate">{back ?? 'Back'}</span></button>}
       {content}
       {items.map((it, i) => {
         if ('separator' in it) return <div key={i} role="separator" className="my-1 border-t border-line/60" />;
@@ -163,14 +173,14 @@ function Panel({ depth, items, api, anchor, content }: { depth: number; items: M
         }
         const kids = it.children ?? (it.flyout ? [] : undefined);
         const on = it.checked === undefined ? undefined : it.checked !== flipped.has(k);
-        const isOpen = !!kids && chain[depth]?.index === i;
+        const isOpen = !api.stacked && !!kids && chain[depth]?.index === i;
         const act = () => {
           if (it.keepOpen) { it.run?.(); if (it.checked === undefined) { setFlipped((f) => new Set(f)); return; } setFlipped((f) => { const n = new Set(f); if (n.has(k)) n.delete(k); else n.add(k); return n; }); return; }
           api.onClose(); if (it.to) api.nav(it.to); it.run?.();
         };
         const click = (e: React.MouseEvent<HTMLButtonElement>) => {
           // a touch has no hover, so a tap on a group opens it (its first item is the group's main action); a mouse click does the main action
-          if (kids && (api.pointer.current !== 'mouse' || !(it.run || it.to))) { isOpen ? api.closeFrom(depth) : api.openAt(depth, i, e.currentTarget); return; }
+          if (kids && (api.stacked || api.pointer.current !== 'mouse' || !(it.run || it.to))) { isOpen ? api.closeFrom(depth) : api.openAt(depth, i, e.currentTarget); return; }
           act();
         };
         return <button key={k} role="menuitem" disabled={it.disabled} aria-checked={on} aria-haspopup={kids ? 'menu' : undefined} aria-expanded={kids ? isOpen : undefined}

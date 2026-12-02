@@ -47,6 +47,8 @@ export interface AlbumData {
   noYoutube?: boolean;
   /** from the vault (unreleased, leaked or otherwise unofficial): the artist page lists it apart from the released music */
   vault?: boolean;
+  /** for a vault item: the years it was made, "2016" or "2016-2018"; vault items are ordered by it instead of a release date */
+  vaultYears?: string;
   /** the user says nothing more is missing from this album (no tracks to add, no links to find): it is left out of the "to do" lists */
   complete?: boolean;
   /** kept out of the Albums list and of search (unless nothing else matches); still there for the tracks that belong to it */
@@ -72,11 +74,15 @@ export interface ReleaseData {
   youtubeMusicUrl?: string | null;
   /** this edition is from the vault (see AlbumData.vault); an album whose releases are all from the vault counts as one */
   vault?: boolean;
+  /** for a vault item: the years it was made, "2016" or "2016-2018"; vault items are ordered by it instead of a release date */
+  vaultYears?: string;
 }
 export interface TrackData {
   title: string;
   /** a single from the vault (see AlbumData.vault) */
   vault?: boolean;
+  /** for a vault item: the years it was made, "2016" or "2016-2018"; vault items are ordered by it instead of a release date */
+  vaultYears?: string;
   /** @deprecated see AlbumData.artistId */
   artistId?: string;
   credits: Credit[];

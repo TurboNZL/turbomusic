@@ -74,3 +74,64 @@ export function allReleaseTags(releases: { tags?: string[] }[]): string[] {
 }
 
 export type { ReleaseData };
+
+export interface MoveReleasePlan {
+  /** the new album (its credits and genres are the old album's, its cover the release's) */
+  album: AlbumData;
+  /** what the release becomes: it belongs to the new album and is its default */
+  releasePatch: Partial<ReleaseData>;
+  /** each song of the release: its album links after the move */
+  trackPatches: { id: string; albums: { albumId: string; order: number }[] }[];
+  /** changes to the album the release left (its track order loses songs that left, its default moves on) */
+  oldAlbumPatch: Partial<AlbumData>;
+  /** the old album has no release left */
+  leavesEmpty: boolean;
+  moved: number;
+  /** songs that stay on the old album too, because another of its releases holds them */
+  shared: number;
+}
+
+/**
+ * Takes one release out of its album and gives it an album of its own (a deluxe edition that was really a separate project, a vault
+ * release that deserves its own page). A song only this release holds leaves the old album; one that another release of the old
+ * album holds stays there too and is listed on both. Pure; tested.
+ */
+export function planMoveReleaseToNewAlbum(
+  lib: Library, releaseId: string, newAlbumId: string, title: string,
+  rawTrack: (id: string) => { albums?: { albumId: string; order: number }[] } | undefined, rawAlbum: AlbumData,
+): MoveReleasePlan | null {
+  const rel = lib.releases.find((r) => r.id === releaseId) ?? lib.singleReleases.find((r) => r.id === releaseId);
+  const old = lib.albumById.get(rel?.albumId ?? '');
+  if (!rel || !old) return null;
+  const others = [...lib.releases, ...lib.singleReleases].filter((r) => r.albumId === old.id && r.id !== rel.id);
+  const keptElsewhere = new Set(others.flatMap((r) => r.trackIds));
+  const ids = rel.trackIds.filter((id) => lib.trackById.has(id));
+  const trackPatches: MoveReleasePlan['trackPatches'] = [];
+  let shared = 0;
+  ids.forEach((id, i) => {
+    const links = rawTrack(id)?.albums ?? [];
+    const stays = keptElsewhere.has(id);
+    if (stays) shared++;
+    const rest = stays ? links : links.filter((l) => l.albumId !== old.id);
+    // the new album's link goes first when the song leaves the old one (it is the song's album), else after the links it keeps
+    const next = stays ? [...links.filter((l) => l.albumId !== newAlbumId), { albumId: newAlbumId, order: i }] : [{ albumId: newAlbumId, order: i }, ...rest.filter((l) => l.albumId !== newAlbumId)];
+    trackPatches.push({ id, albums: next });
+  });
+  const leaving = new Set(ids.filter((id) => !keptElsewhere.has(id)));
+  const order = (rawAlbum.trackOrder ?? []).filter((id) => !leaving.has(id));
+  const wasDefault = old.defaultReleaseId === rel.id;
+  const nextDefault = others.filter((r) => !(r as { single?: boolean }).single).sort((a, b) => b.trackIds.length - a.trackIds.length)[0];
+  const oldAlbumPatch: Partial<AlbumData> = {
+    ...(rawAlbum.trackOrder?.length ? { trackOrder: order } : {}),
+    ...(wasDefault ? { defaultReleaseId: nextDefault?.id ?? null } : {}),
+  };
+  const album: AlbumData = {
+    ...rawAlbum, title, cover: rel.cover ?? null, covers: rel.cover ? [rel.cover] : [], coverPicked: undefined, defaultReleaseId: releaseId,
+    trackOrder: ids, eraId: null, ...((rel as { vault?: boolean }).vault ? { vault: true } : {}),
+  } as AlbumData;
+  delete (album as { hidden?: boolean }).hidden; delete (album as { complete?: boolean }).complete; delete (album as { noYoutube?: boolean }).noYoutube;
+  return {
+    album, releasePatch: { albumId: newAlbumId, single: undefined, title: '' },
+    trackPatches, oldAlbumPatch, leavesEmpty: others.length === 0, moved: ids.length - shared, shared,
+  };
+}

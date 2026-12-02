@@ -13,8 +13,31 @@ import { cn } from '../lib/cn.ts';
 /** run after the next paint, so a press shows its effect before the library is rebuilt */
 const later = (fn: () => void) => requestAnimationFrame(() => setTimeout(fn, 0));
 
+/**
+ * A thumb is saved a moment after the press, in an idle slot, and several quick presses are saved together. Saving a vote rebuilds the whole
+ * derived library (every vote is replayed to rate the songs), which blocks the screen for a while on a big library: done at once it froze the
+ * button mid-press, which is what made it feel laggy. The press itself only does the cheap part (the highlight and the pulse).
+ */
+const queued: VoteData[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
+function flushVotes() {
+  clearTimeout(flushTimer); flushTimer = undefined;
+  const batch = queued.splice(0);
+  if (!batch.length) return;
+  const put = useStore.getState().put;
+  const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  const save = () => { for (const v of batch) put('votes', v); };
+  // whatever happens the votes are saved within 1.5 s of the idle slot being asked for
+  if (idle) idle(save, { timeout: 1500 }); else setTimeout(save, 0);
+}
+function queueVote(v: VoteData) { queued.push(v); clearTimeout(flushTimer); flushTimer = setTimeout(flushVotes, 600); }
+if (typeof window !== 'undefined') {
+  // a vote waiting for its slot must not be lost when the app is closed or sent to the background
+  window.addEventListener('pagehide', () => { const b = queued.splice(0); const put = useStore.getState().put; for (const v of b) put('votes', v); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { const b = queued.splice(0); const put = useStore.getState().put; for (const v of b) put('votes', v); } });
+}
+
 export function RateBlock({ track, className }: { track: Track; className?: string }) {
-  const put = useStore((s) => s.put);
   const [pulse, setPulse] = useState<{ n: number; dir: 1 | -1; id: string } | null>(null);
   // the highlight belongs to the track it was given on; the next track starts clean
   const mine = pulse?.id === track.id ? pulse : null;
@@ -22,8 +45,7 @@ export function RateBlock({ track, className }: { track: Track; className?: stri
   const thumb = (boost: 1 | -1) => {
     const data: VoteData = { trackAId: track.id, trackBId: '', winnerId: null, isEqual: false, boost, timestamp: Date.now() };
     setPulse((p) => ({ n: (p?.n ?? 0) + 1, dir: boost, id: track.id }));
-    // the vote rebuilds the whole library (ratings are replayed from every vote): let the thumb react and paint first, then do that work
-    requestAnimationFrame(() => setTimeout(() => put('votes', data), 0));
+    queueVote(data);
   };
   return (
     <div className={cn('grid w-[5.5rem] shrink-0 grid-cols-2 gap-1', className)}>

@@ -13,7 +13,7 @@ export interface SwipeOpts {
 }
 
 const SPRING = 'transform 420ms cubic-bezier(.34,1.56,.64,1)';
-const FLING = 'transform 280ms cubic-bezier(.3,.6,.4,1), opacity 280ms ease-out';
+const FLING = 'transform 380ms cubic-bezier(.25,.7,.35,1), opacity 380ms ease-in';
 
 /**
  * Tinder-style swipe for one card: the card follows the finger (a little lift and a tilt around a point below it, so it swings like a
@@ -31,7 +31,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const x = dirs === 'right' && dx < 0 ? dx * 0.18 : dx, y = dirs === 'right' ? dy * 0.3 : dy;
     el.style.transition = 'none';
     el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${(x / w) * 16}deg)`;
-    const p = Math.min(1, Math.hypot(x, y) / (w * 0.32));
+    const p = Math.min(1, Math.hypot(x, y) / Math.min(150, w * 0.4));
     const d = dirOf(x, y);
     el.style.setProperty('--sw-r', d > 0 ? String(p) : '0');
     el.style.setProperty('--sw-l', d < 0 ? String(p) : '0');
@@ -61,7 +61,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const now = performance.now();
     s.moves.push({ x: e.clientX, y: e.clientY, t: now }); while (s.moves.length > 2 && now - s.moves[0].t > 90) s.moves.shift();
     apply(e.currentTarget, dx, dy, s.w);
-    const over = Math.hypot(dx, dy) >= Math.min(110, s.w * 0.3) && (dirs === 'both' || dx > 0);
+    const over = Math.hypot(dx, dy) >= Math.min(150, s.w * 0.4) && (dirs === 'both' || dx > 0);
     if (over !== s.passed) { s.passed = over; if (over) haptic('tick'); } // a tick when it is far enough that letting go picks it
   }, [dirs]); // eslint-disable-line react-hooks/exhaustive-deps
   const end = useCallback((e: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
@@ -76,12 +76,12 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const dt = Math.max(1, last.t - first.t);
     const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt; // px per ms over the last ~90 ms
     const dist = Math.hypot(dx, dy), speed = Math.hypot(vx, vy);
-    const far = dist >= Math.min(110, s.w * 0.3), thrown = speed > 0.55 && dist > 36;
+    const far = dist >= Math.min(150, s.w * 0.4), thrown = speed > 0.55 && dist > 36;
     const ok = !cancelled && (far || thrown) && (dirs === 'both' || dx > 0);
     if (!ok) { reset(el); return; }
     // fly off the way it was dragged or thrown, whichever way that is
     const ux = thrown ? vx / speed : dx / (dist || 1), uy = thrown ? vy / speed : dy / (dist || 1);
-    const reach = Math.max(window.innerWidth, window.innerHeight) * 1.3;
+    const reach = Math.max(window.innerWidth, window.innerHeight) * 1.6;
     el.style.transition = FLING;
     el.style.transform = `translate3d(${ux * reach}px, ${uy * reach}px, 0) rotate(${Math.sign(ux || 1) * 28}deg)`;
     el.style.opacity = '0';

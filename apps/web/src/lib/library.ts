@@ -33,8 +33,10 @@ export interface Track extends Omit<Row<TrackData>, 'artistId'> {
   artistName: string;
   albumId: string | null;
   albumTitle: string | null;
-  /** the track's own cover, else its album's */
+  /** the track's own cover, else its album's (a song a single left off the album's default release shows the single's cover) */
   cover: string | null;
+  /** the cover of the single release this song has (what the Singles page and the album's Singles panel show), else the same as `cover` */
+  singleCover: string | null;
   /** every era this track is in: its album's, plus its own for a single */
   eraIds: string[];
   /** when its album came out (default release's date), "YYYY", "YYYY-MM" or "YYYY-MM-DD"; null if unknown */
@@ -183,7 +185,9 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
 
   const albumTitles = new Map(rawAlbums.map((a) => [a.id, a.title]));
   const allReleases = live<ReleaseData>(rows.releases).map((r) => ({ ...r, named: !!r.title?.trim(), title: r.title?.trim() || albumTitles.get(r.albumId) || '' }));
-  const releases = allReleases.filter((r) => !r.single), singleReleases = allReleases.filter((r) => r.single);
+  // a release can only be a single while it holds exactly one song; a longer one marked by mistake is an ordinary release
+  const isSingle = (r: (typeof allReleases)[number]) => !!r.single && (r.trackIds ?? []).length === 1;
+  const releases = allReleases.filter((r) => !isSingle(r)), singleReleases = allReleases.filter(isSingle);
   // the album's cover is its picked one, else its default release's (see covers.ts); everything below sees the derived cover
   const defaultRel = (a: Row<AlbumData>) => { const mine = releases.filter((r) => r.albumId === a.id); return mine.find((r) => r.id === a.defaultReleaseId) ?? [...mine].sort((x, y) => y.trackIds.length - x.trackIds.length)[0]; };
   const coveredAlbums = rawAlbums.map((a) => ({ ...a, cover: albumCover(a, releases.filter((r) => r.albumId === a.id), defaultRel(a)) }));
@@ -203,6 +207,10 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
   }
   const albumOf = new Map<string, Row<AlbumData>>();
   const albumsById = by(coveredAlbums);
+  // single releases: the cover each song shows as a single, and whether the song is on its album's default release (then the playbar shows the album's cover)
+  const singleCoverOf = new Map<string, string>();
+  for (const r of singleReleases) { const id = r.trackIds[0]; const c = r.cover || albumsById.get(r.albumId)?.cover; if (c && !singleCoverOf.has(id)) singleCoverOf.set(id, r.cover || c); }
+  const inDefaultRelease = (albumId: string, trackId: string) => { const a = rawAlbums.find((x) => x.id === albumId); const d = a ? defaultRel(a) : undefined; return !d || d.trackIds.includes(trackId); };
   const trackIdsByAlbum = new Map<string, { id: string; order: number }[]>();
   // pre-release versions: tied to a released track that exists and is not itself a pre-release
   const rawTrackById = new Map(rawTracks.map((t) => [t.id, t]));
@@ -249,7 +257,10 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
       preReleaseOf: tiedTo.get(t.id) ?? null, preReleaseIds: preOf.get(t.id) ?? [],
       credits, storedCredits: t.credits ?? [], artistId, leads, featured: featuredOf(credits, leads, artistById), elo: r.elo, comparisons: r.comparisons, thumbs: thumbNet.get(root(t.id)) ?? 0, alsoOn: (t.albums ?? []).filter((l) => l.albumId !== album?.id && albumsById.has(l.albumId)).map((l) => ({ id: l.albumId, title: albumsById.get(l.albumId)!.title })), versionOf: versionRoot.get(t.id) ?? null, versions: versionsOf.get(t.id) ?? [], rating, effectiveRating: eff, tenStarRank: null,
       artistName: namesOf(leads),
-      albumId: album?.id ?? null, albumTitle: album?.title ?? null, cover: t.cover || album?.cover || null,
+      albumId: album?.id ?? null, albumTitle: album?.title ?? null,
+      // a song left off the album's default release (a promo single) shows its single's cover everywhere; one on it shows the album's, and only the Singles views use the single's
+      cover: t.cover || (album && !inDefaultRelease(album.id, t.id) ? singleCoverOf.get(t.id) : undefined) || album?.cover || null,
+      singleCover: t.cover || singleCoverOf.get(t.id) || album?.cover || null,
       releaseDate: album ? earliestRelease.get(t.id) ?? albumDate.get(album.id) ?? null : t.releaseDate || null, // a single keeps its own
       eraIds: [...new Set([...(album ? erasOfAlbum.get(album.id) ?? [] : []), ...(erasOfTrack.get(t.id) ?? [])])],
       allGenres: genres ?? [],

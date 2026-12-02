@@ -94,7 +94,7 @@ export function EntityStatsPage() {
           {nowPlaying && live && <div className="inline-flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-xs font-medium text-accent" role="status"><span className="flex h-3 items-end gap-0.5" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className="w-0.5 animate-pulse rounded-full bg-accent" style={{ height: `${60 + i * 20}%`, animationDelay: `${i * 160}ms` }} />)}</span>{kind === 'track' ? 'You are listening to this right now' : `Playing now: ${lib.trackById.get(curId!)?.title ?? ''}`}<span className="text-muted">· counted once it passes {Math.round(minMs / 1000)} s</span></div>}
           {ids.some((tid) => lib.trackById.get(tid)?.preReleaseIds.length) && <label className="flex items-center gap-1.5 text-sm text-muted"><input type="checkbox" checked={combine} onChange={(e) => setCombine(e.target.checked)} />Include the plays of pre-release versions ([U])</label>}
           <div className="text-sm text-muted">
-            {track && <><ArtistLinks leads={track.leads} featured={track.featured} />{track.albumTitle && <> · {track.albumTitle}</>}</>}
+            {track && <><ArtistLinks leads={track.leads} featured={track.featured} />{track.albumTitle && <> · <Link to={`/albums/${track.albumId}`} className="hover:text-fg hover:underline">{track.albumTitle}</Link></>}{track.alsoOn.map((a) => <span key={a.id}> · <Link to={`/albums/${a.id}`} className="hover:text-fg hover:underline">{a.title}</Link></span>)}</>}
             {album && <><ArtistLinks leads={album.leads} /> · {plural(album.trackIds.length, 'track')}</>}
             {(artist || era || playlist) && plural(ids.length, 'track')}
           </div>

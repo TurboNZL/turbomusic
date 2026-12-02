@@ -367,7 +367,7 @@ export class SpotifyAccount {
       }
       next = page.next;
     }
-    return { kind: 'playlist', name: head.name, description: head.description || null, cover: head.images?.[0]?.url ?? null, owner: head.owner?.display_name ?? null, tracks, source: 'api' };
+    return { kind: 'playlist', name: head.name, description: head.description ? decodeEntities(head.description).trim() || null : null, cover: head.images?.[0]?.url ?? null, owner: head.owner?.display_name ?? null, tracks, source: 'api' };
   }
 }
 

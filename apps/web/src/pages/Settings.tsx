@@ -126,6 +126,7 @@ export function SettingsPage() {
 
       <Section title="Backup: export and import"><BackupCard /></Section>
       <Section title="Library as files: browse it, take it with you"><LibraryFilesCard /></Section>
+      <Section title="From the vault"><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 shrink-0" checked={settings.hideVault} onChange={(e) => updateSettings({ hideVault: e.target.checked })} /><span>Leave vault albums, singles and songs out of the Albums, Singles and Tracks lists <span className="text-muted">(the Hidden switch on each list still shows them; artist pages keep their own “From the vault” section)</span></span></label></Section>
       <Section title="How votes become ratings"><RatingModelCard /></Section>
       <Section title="Your 10/10 line"><TenLineCard /></Section>
       <Section title="Recap announcements on Home"><RecapDismissals /></Section>
