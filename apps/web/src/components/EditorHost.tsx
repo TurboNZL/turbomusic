@@ -11,6 +11,7 @@ import { ReparseCreditsDialog } from './ReparseCredits.tsx';
 import { Loader2, Search, X } from 'lucide-react';
 import { makePrimary } from '../lib/autofill.ts';
 import { Select, albumOptions } from './Select.tsx';
+import { Cover } from './Cover.tsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { leaveRemoved } from '../lib/leave.ts';
@@ -167,7 +168,7 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
       {follows && <Field label="Featured artists" hint="Added on this track only; the credits above stay the album's."><FeaturedEditor value={t.credits ?? []} onChange={(v) => set('credits', v)} /></Field>}
       {albumSel && genresFromAlbum && <Field label="Genres (from the album)"><div className="flex flex-wrap gap-1.5">{(selAlbum?.genres ?? []).length ? selAlbum!.genres.map((g) => <span key={g} className="chip">{g}</span>) : <span className="text-sm text-muted">The album has no genre yet.</span>}</div></Field>}
       {(!albumSel || !genresFromAlbum) && <Field label="Genres"><TagInput value={t.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>}
-      <Field label="Eras" hint={albumSel ? 'Optional. Puts just this track in an era; the album’s own eras apply to all its tracks and are set on the album.' : 'Optional. A single can be in several eras.'}><EraPicker value={eraIds} onChange={setEraIds} /></Field>
+      <Field label="Eras" hint={albumSel ? 'Optional. Puts just this track in an era; the album’s own eras apply to all its tracks and are set on the album.' : 'Optional. A single can be in several eras.'}><EraPicker value={eraIds} onChange={setEraIds} artistIds={(follows ? albumCredits : credits).map((c) => c.artistId)} /></Field>
       <Field label="Cover" hint={albumSel ? "Optional. Without one the track shows its album's cover. If you add a track that has one to another album, it becomes a release of its own." : 'The single’s artwork.'}>
         <ImagePicker hash={t.cover ?? null} onChange={(h) => set('cover', h)} seed={t.title || 'track'} /></Field>
       {!albumSel && <Field half label="Release date" hint="When the single came out. A track on an album uses its album's release date."><input type="date" className="input" value={t.releaseDate ?? ''} onChange={(e) => set('releaseDate', e.target.value || null)} />
@@ -259,7 +260,7 @@ function AlbumEditor({ id, onClose }: { id: string; onClose: () => void }) {
           }} /></Field>
       <Field label="Title"><input className="input" value={a.title ?? ''} onChange={(e) => set('title', e.target.value)} /></Field>
       <Field label="Genres" hint="Tracks that use the album's genres follow these"><TagInput value={a.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>
-      <Field label="Eras" hint="Optional. An album can be in several eras."><EraPicker value={eraIds} onChange={setEraIds} /></Field>
+      <Field label="Eras" hint="Optional. An album can be in several eras."><EraPicker value={eraIds} onChange={setEraIds} artistIds={credits.map((c) => c.artistId)} /></Field>
       <Field label="Credits"><CreditsEditor requireLead value={a.credits ?? []} onChange={(v) => set('credits', v)} /></Field>
       <VaultFields vault={!!a.vault} years={a.vaultYears ?? ''} onChange={(v) => setA((p) => ({ ...p!, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined }))} />
     </Modal>
@@ -438,7 +439,7 @@ function NewTrackDialog({ albumId, onClose }: { albumId: string; onClose: () => 
       {!albumId && <Field label="Album" hint="Optional. Leave empty for a single.">
         <Select value={albumSel} options={albumOptions(lib, 'No album')} onChange={(v) => pickAlbum(v, !!cover)} /></Field>}
       {album && <ReleaseChoicePicker albumId={album.id} trackTitle={title || 'New track'} hasOwnCover={!!cover} cover={cover} value={choice} onChange={setChoice} />}
-      {!album && <Field label="Eras" hint="Optional. A single can be in several eras."><EraPicker value={eraIds} onChange={setEraIds} /></Field>}
+      {!album && <Field label="Eras" hint="Optional. A single can be in several eras."><EraPicker value={eraIds} onChange={setEraIds} artistIds={credits.map((c) => c.artistId)} /></Field>}
       <Field label="Cover" hint={album ? "Optional. Without one the track shows its album's cover. With one, it is added as a release of its own." : "The single's artwork."}>
         <ImagePicker hash={cover} onChange={(h) => { setCover(h); if (album) setChoice(defaultChoice(lib, album, !!h)); }} seed={title || 'new'} /></Field>
       <Field label="Credits" hint={album ? "Starts from the album's credits" : undefined}><CreditsEditor requireLead value={credits} onChange={setCredits} /></Field>
@@ -605,10 +606,11 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
   const { put, remove, patch } = useStore();
   const nav = useNavigate();
   const existing = eraId ? lib.eraById.get(eraId) : undefined;
-  const [e, setE] = useState<EraData>(() => (existing ? { name: existing.name, description: existing.description, cover: existing.cover } : { name: '', description: '', cover: null }));
+  const [e, setE] = useState<EraData>(() => (existing ? { name: existing.name, description: existing.description, cover: existing.cover, covers: (existing as { covers?: string[] }).covers ?? [] } : { name: '', description: '', cover: null, covers: [] }));
   const [albumIds, setAlbumIds] = useState<string[]>(existing?.albumIds ?? []);
   const [trackIds, setTrackIds] = useState<string[]>(existing?.trackIds ?? []);
   const [playlistIds, setPlaylistIds] = useState<string[]>(existing?.playlistIds ?? []);
+  const eraPool = [...new Set([...(e.covers ?? []), ...albumIds.map((id) => lib.albumById.get(id)?.cover), ...trackIds.map((id) => lib.trackById.get(id)?.cover)].filter((h): h is string => !!h))];
   if (eraId && !existing) return null;
   const rawEra = (table: 'albums' | 'tracks', id: string) => (useStore.getState().rows[table].get(id)?.data as { eraId?: string | null } | undefined)?.eraId;
   /** a list of chips with a search to add more */
@@ -635,7 +637,12 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
       {eraId && <button className="btn text-bad" onClick={() => { if (confirm(`Delete the era “${e.name}”? Everything in it stays in your library.`)) { remove('eras', eraId); onClose(); leaveRemoved(nav, 'era', eraId, { fallback: '/eras' }); } }}>Delete</button>}
       <div className="ml-auto flex gap-2"><button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-accent" disabled={!e.name.trim()} onClick={save}>Save</button></div></>}>
-      <ImagePicker hash={e.cover} onChange={(h) => setE({ ...e, cover: h })} seed={e.name || 'era'} />
+      <ImagePicker hash={e.cover} onChange={(h) => setE({ ...e, cover: h, covers: h && !(e.covers ?? []).includes(h) ? [...(e.covers ?? []), h] : e.covers })} seed={e.name || 'era'} />
+      {eraPool.length > 0 && <Field label="Pick from its pictures" hint="Your uploads and the covers of what is in this era. The picked one is the era's cover; “Automatic” uses the first album's.">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`rounded-theme border px-2 py-1 text-xs ${!e.cover ? 'border-accent bg-accent/10' : 'border-line hover:bg-hover'}`} onClick={() => setE({ ...e, cover: null })}>Automatic</button>
+          {eraPool.map((h) => <button key={h} type="button" aria-label="Use this picture" aria-pressed={e.cover === h} onClick={() => setE({ ...e, cover: h })} className={`overflow-hidden rounded-theme border-2 ${e.cover === h ? 'border-accent' : 'border-transparent hover:border-line'}`}><Cover hash={h} seed={h} className="h-14 w-14" /></button>)}
+        </div></Field>}
       <Field label="Name" hint="An era is a collection of albums, singles and playlists: a phase of an artist, a feud, a scene. Collections can overlap."><input autoFocus className="input" value={e.name} onChange={(x) => setE({ ...e, name: x.target.value })} /></Field>
       <Field label="Description"><textarea className="input" rows={3} value={e.description ?? ''} onChange={(x) => setE({ ...e, description: x.target.value })} /></Field>
       {list('Albums', albumIds, setAlbumIds, lib.albums, (a) => `${a.title} · ${a.artistName}`)}

@@ -20,6 +20,8 @@ export interface ArtistData {
 /** An era groups albums and singles (Era > Album > Release > Track). Relational bios can be attached to it. */
 export interface EraData {
   name: string; description: string | null; cover: string | null;
+  /** pictures uploaded for the era; the era's cover is picked from these and from the covers of what it holds */
+  covers?: string[];
   /** an era is a collection: it lists what is in it, and things can be in several eras at once */
   albumIds?: string[];
   /** tracks in the era on their own (singles); the tracks of its albums are in it through them */

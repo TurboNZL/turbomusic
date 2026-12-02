@@ -224,14 +224,20 @@ export function EntityPicker({ onPick }: { onPick: (e: { type: 'artist' | 'album
 }
 
 /** The eras something is in: chips, and a search that can create a new era. Eras overlap, so there can be several. */
-export function EraPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+export function EraPicker({ value, onChange, artistIds = [] }: { value: string[]; onChange: (ids: string[]) => void; /** the artists of the thing being edited: eras that already hold their albums or songs are offered first */ artistIds?: string[] }) {
   const lib = useLibrary();
   const put = useStore((s) => s.put);
   const eras = [...lib.eras].sort((a, b) => a.name.localeCompare(b.name));
+  const wanted = new Set(artistIds.filter(Boolean));
+  // an era counts for each of the artist's albums and songs it already holds; the most relevant ones become one-tap chips
+  const suggested = wanted.size ? eras.filter((e) => !value.includes(e.id)).map((e) => ({
+    e, n: e.albumIds.filter((id) => lib.albumById.get(id)?.leads.some((l) => wanted.has(l.id))).length + e.trackIds.filter((id) => lib.trackById.get(id)?.leads.some((l) => wanted.has(l.id))).length,
+  })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 4) : [];
   return (
     <div className="space-y-2">
       {value.length > 0 && <div className="flex flex-wrap gap-1.5">{value.map((id) => (
         <span key={id} className="chip gap-1 !text-fg">{lib.eraById.get(id)?.name ?? '(deleted era)'}<button type="button" aria-label="Take out of this era" onClick={() => onChange(value.filter((x) => x !== id))}><X size={12} /></button></span>))}</div>}
+      {suggested.length > 0 && <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">Likely:{suggested.map(({ e }) => <button key={e.id} type="button" className="chip hover:brightness-125" onClick={() => onChange([...value, e.id])}>+ {e.name}</button>)}</div>}
       <Select value="" placeholder={value.length ? 'Add to another era…' : 'Add to an era…'} searchable onChange={(id) => id && !value.includes(id) && onChange([...value, id])}
         options={eras.filter((e) => !value.includes(e.id)).map((e) => ({ value: e.id, label: e.name }))}
         creatable={{ label: (n) => `Create era: “${n}”`, create: (n) => put('eras', { name: n, description: null, cover: null, albumIds: [], trackIds: [], playlistIds: [] } satisfies EraData) }} />
