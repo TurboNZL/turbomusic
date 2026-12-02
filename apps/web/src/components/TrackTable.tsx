@@ -19,7 +19,7 @@ import { TrackSelectionBar } from './SelectionBar.tsx';
 import type { SourceType } from '@turbomusic/core';
 
 /** Compact rows for ranking/editing lists. `list` is the playback order handed to the queue. */
-export function TrackTable({ tracks, queue, source, sourceId = null, numbered = false, showAlbum = true, covers = false, singleCovers = false, linkTitles = false, keepQueue = false, selectable = true, allowDelete = false, extra, below }: {
+export function TrackTable({ tracks, queue, source, sourceId = null, numbered = false, showAlbum = true, covers = false, singleCovers = false, linkTitles = false, keepQueue = false, selectable = true, allowDelete = false, extra, below, above }: {
   tracks: Track[];
   /** the whole list when `tracks` is only the part drawn so far: playing a row queues all of it */
   queue?: Track[]; source: SourceType; sourceId?: string | null; numbered?: boolean; showAlbum?: boolean;
@@ -39,6 +39,8 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
   extra?: (t: Track, index: number) => React.ReactNode;
   /** a full-width line under a row (e.g. a playlist note) */
   below?: (t: Track, index: number) => React.ReactNode;
+  /** a full-width line over a row (e.g. a disc divider) */
+  above?: (t: Track, index: number) => React.ReactNode;
 }) {
   const play = usePlayer((s) => s.play);
   const enqueue = usePlayer((s) => s.enqueue);
@@ -71,6 +73,7 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
     <div className="divide-y divide-line/60 [container-type:inline-size]">
       {tracks.map((t, i) => (
         <div key={t.id}>
+        {above?.(t, i)}
         <div data-track-id={t.id} data-selected={sel.has(t.id) || undefined} className={cn('bt-row group flex items-center gap-3 px-3', current === t.id && 'bt-row-current')} style={{ paddingBlock: 'var(--row-y)' }}
           onContextMenu={(e) => menu.onContextMenu(itemsFor(t, () => playRow(t.id)), `Actions for ${t.title}`, t.id)(e)}
           // double-click anywhere on the row that is not a button, link or field plays it

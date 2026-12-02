@@ -5,6 +5,7 @@ import { Layers, ListOrdered, ListPlus, MoreHorizontal, Loader2, Pencil, Play, P
 import { shuffleWithRules } from '@turbomusic/core';
 import { useLibrary } from '../lib/derive.ts';
 import { useEditor } from '../lib/editor.ts';
+import { useStore } from '../lib/store.ts';
 import { usePlayer } from '../lib/player.ts';
 import { initialView, viewTrackIds, type AlbumView } from '../lib/albumOps.ts';
 import { plural } from '../lib/cn.ts';
@@ -48,6 +49,16 @@ export function AlbumPage() {
   const ids = viewTrackIds(lib, album, view);
   const tracks = ids.map((t) => lib.trackById.get(t)!);
   const playable = tracks.filter(canPlay).map((t) => t.id);
+  // disc dividers (set in "Edit tracks"): a line over the first song of each disc that is in the view
+  const discs = (useStore.getState().rows.albums.get(album.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs ?? [];
+  const discHeader = (t: { id: string }, i: number) => {
+    if (!discs.length) return null;
+    const breaks = tracks.map((x) => discs.find((d) => d.trackId === x.id)).map((d, k) => (k === 0 || d ? { k, d } : null)).filter((x): x is { k: number; d: { trackId: string; name?: string } | undefined } => !!x);
+    const at = breaks.findIndex((b) => b.k === i);
+    if (at < 0) return null;
+    const name = breaks[at].d?.name;
+    return <div className="border-b border-line/60 bg-raised/40 px-4 py-1 text-xs font-semibold uppercase tracking-wider text-muted">{name ? `Disc ${at + 1}: ${name}` : `Disc ${at + 1}`}</div>;
+  };
   const cover = release?.cover || album.cover;
   // the header keeps only what you do while listening; everything that edits or imports is in this menu (the ⋯ button and a right-click)
   const fullMenu: MenuItem[] = [
@@ -126,7 +137,7 @@ export function AlbumPage() {
       </div>
 
       {arranging && view.kind === 'all' ? <div className="space-y-2"><div className="flex justify-end"><button className="btn btn-accent" onClick={() => setArranging(false)}>Done</button></div><TracklistEditor album={album} lib={lib} /></div>
-        : <div className="card overflow-hidden"><TrackTable tracks={tracks} source="album" sourceId={album.id} numbered showAlbum={false} />{!tracks.length && <div className="px-4 pb-4 text-center text-xs text-muted">Use “Edit tracks” to add some.</div>}</div>}
+        : <div className="card overflow-hidden"><TrackTable tracks={tracks} source="album" sourceId={album.id} numbered showAlbum={false} above={discHeader} />{!tracks.length && <div className="px-4 pb-4 text-center text-xs text-muted">Use “Edit tracks” to add some.</div>}</div>}
       {menu.element}
     </DetailLayout>
   );

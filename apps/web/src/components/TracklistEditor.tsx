@@ -18,6 +18,10 @@ export function TracklistEditor({ album, lib }: { album: Album; lib: Library }) 
   const edit = useEditor((s) => s.open);
   const rawAlbums = (trackId: string) => (useStore.getState().rows.tracks.get(trackId)?.data as TrackData | undefined)?.albums ?? [];
   const setOrder = (order: string[]) => patch('albums', album.id, { trackOrder: order });
+  const discs = (useStore((s) => s.rows.albums.get(album.id)?.data) as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs ?? [];
+  const setDiscs = (d: { trackId: string; name?: string }[]) => patch('albums', album.id, { discs: d });
+  const discAt = (id: string) => discs.find((d) => d.trackId === id);
+  const toggleDisc = (id: string) => setDiscs(discAt(id) ? discs.filter((d) => d.trackId !== id) : [...discs, { trackId: id }]);
 
   const chosen = album.trackIds.filter((id) => picked.has(id));
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -65,6 +69,8 @@ export function TracklistEditor({ album, lib }: { album: Album; lib: Library }) 
               <input type="checkbox" aria-label={`Select ${t.title}`} checked={picked.has(id)} onChange={() => toggle(id)} />
               <span className="w-6 text-center text-sm text-muted">{i + 1}</span>
               <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{t.title}</div><div className="truncate text-xs text-muted">{t.artistName}</div></div>
+              {discAt(id) && i > 0 && <input className="input !w-32 !py-0.5 text-xs max-sm:!w-20" aria-label="Disc name" placeholder="Disc name" value={discAt(id)?.name ?? ''} onChange={(e) => setDiscs(discs.map((d) => (d.trackId === id ? { ...d, name: e.target.value || undefined } : d)))} />}
+              {i > 0 && <button className={`btn btn-ghost !px-2 !py-1 text-xs ${discAt(id) ? 'text-accent' : 'text-muted'}`} aria-pressed={!!discAt(id)} title={discAt(id) ? 'A new disc starts here (click to remove the divider)' : 'Start a new disc at this song'} onClick={() => toggleDisc(id)}>Disc</button>}
               <button className="btn btn-ghost !p-1.5 text-bad" aria-label={`Remove ${t.title} from this album`} onClick={() => remove(id)}><X size={15} /></button>
             </div>
           );

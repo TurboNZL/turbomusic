@@ -55,6 +55,8 @@ export interface AlbumData {
   hidden?: boolean;
   /** explicit track order (ids); wins over the release tracklist. Set when the user reorders or adds tracks by hand. */
   trackOrder?: string[];
+  /** disc dividers: a new disc starts at each of these tracks (the first disc needs none); `name` is an optional title ("Disc 2: Live") */
+  discs?: { trackId: string; name?: string }[];
 }
 /** A reusable name for releases ("Deluxe", "Vinyl", "2026 remaster"), picked or created like an artist's name. */
 export interface ReleaseNameData { name: string }
