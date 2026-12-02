@@ -141,6 +141,8 @@ function MoreMenu({ dock, items }: { dock: boolean; items: typeof NAV_BASE }) {
   );
 }
 
+import { AutoHistoryEntities } from './AutoHistoryEntities.tsx';
+
 export function Layout() {
   const nav = useNavigate();
   // the router keeps its position in the history entry; Back is only possible above the first one, Forward after going back (tracked as the furthest position reached)
@@ -260,7 +262,7 @@ export function Layout() {
               {toolbar && <NavLink to="/settings" className="btn btn-ghost bt-add hidden !p-2 md:inline-flex" aria-label="Settings" title="Settings"><Settings size={18} /></NavLink>}
             </div>
           </form>
-          <div className={cn('bt-content mx-auto p-4 md:p-6', wide ? 'max-w-[96rem]' : 'max-w-6xl')}><div key={pathname} className={cn('bt-page', pageDir)}><Suspense fallback={<div className="p-4 text-muted">Loading…</div>}><Outlet /></Suspense></div></div>
+          <div className={cn('bt-content mx-auto p-4 md:p-6', wide ? 'max-w-[96rem]' : 'max-w-6xl')}><div key={pathname} className={cn('bt-page', pageDir)}><AutoHistoryEntities /><Suspense fallback={<div className="p-4 text-muted">Loading…</div>}><Outlet /></Suspense></div></div>
         </main>
       </div>
       <PlayerBar />

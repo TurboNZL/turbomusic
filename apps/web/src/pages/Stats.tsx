@@ -229,7 +229,7 @@ function LibraryTab() {
         <Kpi label="Votes" value={lib.votes.length.toLocaleString()} sub={`${s.rated} rated · ${s.unrated} not yet`} />
         <Kpi label="Tracks" value={lib.tracks.length.toLocaleString()} sub={`${s.withAudio} with audio`} />
         <Kpi label="Albums" value={lib.albums.length.toLocaleString()} sub={`${lib.artists.length} artists`} />
-        <Kpi label="Played in TurboMusic" value={fmtDuration(s.secondsListened)} sub={`${s.plays} plays · ${Math.round(s.skipRate * 100)}% skipped`} />
+        <Kpi label="Time listened" value={fmtDuration(s.secondsListened)} sub={`${s.plays} plays · ${Math.round(s.skipRate * 100)}% skipped`} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Rating distribution"><Bars height={140} data={s.ratingBands.map((n, i) => ({ label: i === 9 ? '9+' : String(i), value: n }))} format={(n) => `${n} tracks`} highlight={s.ratingBands.indexOf(maxBand)} /></Panel>
@@ -257,7 +257,7 @@ export function StatsPage() {
   // the extras (source, skips, platform, time of day, words, library chips), then the range and the shortest play that counts
   const narrowed = useMemo(() => applyFilter(lib, listens, filter), [lib, listens, filter]);
   const range = useMemo(() => filterRange(filter), [filter]);
-  const s = useMemo(() => computeListenStats(narrowed, range, { minMs: filter.minMs }), [narrowed, range, filter.minMs]);
+  const s = useMemo(() => computeListenStats(narrowed, range, { minMs: filter.minMs, topN: 64 }), [narrowed, range, filter.minMs]);
   const shown = useMemo(() => filterListens(lib, listens, filter), [lib, listens, filter]);
   const imported = listens.filter((l) => l.source === 'spotify').length;
   const nowId = usePlayer((p) => (p.playing ? p.queue.currentId : null));

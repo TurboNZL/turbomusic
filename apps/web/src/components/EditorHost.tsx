@@ -166,7 +166,6 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
       {!albumSel && <Field half label="Release date" hint="When the single came out. A track on an album uses its album's release date."><input type="date" className="input" value={t.releaseDate ?? ''} onChange={(e) => set('releaseDate', e.target.value || null)} />
         <DateLookup title={t.title} artist={lib.artistById.get(credits.find((c) => c.artistId && (c.role ?? []).some((r) => r.toLowerCase() === LEAD_ROLE.toLowerCase()))?.artistId ?? credits.find((c) => c.artistId)?.artistId ?? '')?.name ?? ''} onFound={(d) => set('releaseDate', d)} /></Field>}
       {!albumSel && <VaultFields vault={!!t.vault} years={t.vaultYears ?? ''} onChange={(v) => setT((p) => ({ ...p!, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined }))} />}
-      <Field half label="Manual rating (0–10)" hint="A floor until votes take over"><input className="input" inputMode="decimal" value={t.initialRating ?? ''} onChange={(e) => set('initialRating', numOrNull(e.target.value))} /></Field>
       <Field label="Audio file" hint="Upload a file from this device, or add a YouTube link below and let the server download it"><AudioPicker hash={t.file} onChange={(file, bitrate) => setT((p) => ({ ...p!, file, bitrate: file ? bitrate ?? p!.bitrate : null }))} /></Field>
       <Field half label="YouTube Music URL" hint="Used to download the audio"><input className="input" value={t.youtubeMusicUrl ?? ''} onChange={(e) => set('youtubeMusicUrl', e.target.value || null)} /></Field>
       <Field half label="Spotify URLs" hint="The first one is the one played through Spotify. Add more when the same song is also another Spotify track (a single that later came out on an album has its own link).">
@@ -595,7 +594,7 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
 
 /** Create or edit an era: a collection of albums, singles and playlists. Things can be in several eras at once. */
 function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) {
-  const lib = useLibrary();
+  const lib = useLibrary(true); // an album not imported yet (a placeholder) can be put in an era too
   const { put, remove, patch } = useStore();
   const nav = useNavigate();
   const existing = eraId ? lib.eraById.get(eraId) : undefined;

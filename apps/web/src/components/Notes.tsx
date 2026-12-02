@@ -22,12 +22,12 @@ export function NoteCard({ lib, note, from }: { lib: Library; note: Library['gro
       {note.description && <>
         <p className="line-clamp-4 whitespace-pre-line break-words text-sm text-muted"><NoteText lib={lib} text={note.description} /></p>
         {note.description.length > CARD_CLAMP_CHARS || note.description.split('\n').length > 4 ? <Link to={`/notes/${note.id}`} className="text-xs text-accent hover:underline">Read the whole note</Link> : null}</>}
-      <div className="flex flex-wrap gap-1.5 pt-1">{note.members.filter((m) => !(from && m.entityType === from.type && m.entityId === from.id)).map((m, i) => {
+      <div className="flex min-w-0 flex-wrap gap-1.5 pt-1">{note.members.filter((m) => !(from && m.entityType === from.type && m.entityId === from.id)).map((m, i) => {
         const r = resolveEntity(lib, m.entityType, m.entityId);
         if (!r) return null;
         const Icon = ENTITY_ICON[r.type];
-        const body = <><Icon size={11} />{r.label}</>;
-        return r.to ? <Link key={i} to={r.to} className="chip gap-1 hover:text-fg">{body}</Link> : <span key={i} className="chip gap-1">{body}</span>;
+        const body = <><Icon size={11} className="shrink-0" /><span className="min-w-0 truncate">{r.label}</span></>;
+        return r.to ? <Link key={i} to={r.to} className="chip max-w-full min-w-0 gap-1 hover:text-fg" title={r.label}>{body}</Link> : <span key={i} className="chip max-w-full min-w-0 gap-1" title={r.label}>{body}</span>;
       })}</div>
     </div>
   );

@@ -42,6 +42,12 @@ export function useSelection(order: string[]): Selection {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as Element | null)?.closest?.('input, textarea, select, [role="dialog"], [role="menu"]')) clear(); };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [ids.size, clear]);
+  // a click on empty space (anything that is not a rating badge, the selection bar or a menu) lets go of the selection
+  useEffect(() => {
+    if (!ids.size) return;
+    const away = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.('[data-keepsel], [role="menu"], [role="dialog"]')) clear(); };
+    window.addEventListener('click', away); return () => window.removeEventListener('click', away);
+  }, [ids.size, clear]);
   const ordered = useMemo(() => order.filter((x) => ids.has(x)), [order, ids]);
   return { ids, size: ids.size, has: (id) => ids.has(id), click, toggle, selectAll, clear, ordered };
 }

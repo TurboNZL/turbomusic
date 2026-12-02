@@ -66,27 +66,23 @@ describe('buildLibrary', () => {
     expect(buildLibrary(r).tracks.map((t) => t.id).sort()).toEqual(['t1', 't3']);
   });
 
-  it('an album average counts unrated tracks as 0, and an album with nothing rated has no average', () => {
-    const rated = buildLibrary(rows(...base.slice(0, 2), rec('tracks', 't1', track('One', { initialRating: 9 })), rec('tracks', 't2', track('Two')), rec('tracks', 't3', track('Three'))));
-    expect(rated.albums[0].rating).toBeCloseTo(3); // (9 + 0 + 0) / 3, not 9
+  it('an album with nothing rated has no average, and a typed-in rating is ignored (the order-by-preference tool replaced it)', () => {
     expect(buildLibrary(rows(...base)).albums[0].rating).toBeNull();
+    const typed = buildLibrary(rows(...base.slice(0, 2), rec('tracks', 't1', track('One', { initialRating: 9 })), rec('tracks', 't2', track('Two')), rec('tracks', 't3', track('Three'))));
+    expect(typed.trackById.get('t1')!.effectiveRating).toBe(0);
+    expect(typed.albums[0].rating).toBeNull();
   });
 
-  it('derives rating from votes; shows initialRating until 3 comparisons; ranks 10-star tracks by Elo', () => {
+  it('derives rating from votes and ranks 10-star tracks by Elo', () => {
     const vs = [1, 2, 3].map((i) => vote(`v${i}`, 't1', 't2', 't1', i));
     const lib = buildLibrary(rows(...base.slice(0, 3), rec('tracks', 't2', track('Two', { initialRating: 6 })), ...vs));
     const t1 = lib.trackById.get('t1')!, t2 = lib.trackById.get('t2')!;
     expect(t1.comparisons).toBe(3);
     expect(t1.effectiveRating).toBeCloseTo(10);
     expect(t1.tenStarRank).toBe(1);
-    expect(t2.rating).toBeLessThan(6); // a typed-in rating is not a floor: the votes decide once there are three
-    const few = buildLibrary(rows(...base.slice(0, 3), rec('tracks', 't2', track('Two', { initialRating: 6 })), vote('v', 't1', 't2', 't1', 1)));
-    expect(few.trackById.get('t1')!.effectiveRating).toBe(0); // 1 comparison, no initial rating: unrated
-    // one comparison: the typed-in 6 still guides it, but the vote already pulls it down a third of the way
-    const t2few = few.trackById.get('t2')!;
-    expect(t2few.effectiveRating).toBeLessThan(6); expect(t2few.effectiveRating).toBeGreaterThan(3);
-    // none: exactly what was typed
-    expect(buildLibrary(rows(...base.slice(0, 3), rec('tracks', 't2', track('Two', { initialRating: 6 })))).trackById.get('t2')!.effectiveRating).toBe(6);
+    expect(t2.rating).toBeLessThan(6);
+    const few = buildLibrary(rows(...base.slice(0, 3), vote('v', 't1', 't2', 't1', 1)));
+    expect(few.trackById.get('t1')!.effectiveRating).toBe(0); // 1 comparison: unrated
   });
 
   it('the 10/10 line: the named song and everything above it rate 10, the rest stretch to fit under it', () => {

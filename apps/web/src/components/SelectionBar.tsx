@@ -17,7 +17,7 @@ export function SelectionBar({ count, total, onAll, onClear, children, noun = 's
   const bottom = useBottomOffset(count > 0, 10);
   if (!count) return null;
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 z-[54] flex justify-center px-3" style={{ bottom }} role="region" aria-label="Selection">
+    <div className="pointer-events-none fixed inset-x-0 z-[54] flex justify-center px-3" style={{ bottom }} role="region" aria-label="Selection" data-keepsel>
       <div className="bt-menu pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-theme p-2 text-sm shadow-lg">
         <span className="px-2 font-medium">{count.toLocaleString()} {noun}</span>
         {children}

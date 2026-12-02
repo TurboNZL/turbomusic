@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, CheckSquare, Info, ListEnd, ListStart, MoreHorizontal, Pencil, Play } from 'lucide-react';
+import { ArrowDownToLine, Info, ListEnd, ListStart, MoreHorizontal, Pencil, Play } from 'lucide-react';
 import type { Track } from '../lib/derive.ts';
 import { usePlayer } from '../lib/player.ts';
 import { useStore } from '../lib/store.ts';
@@ -72,9 +72,7 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
       {tracks.map((t, i) => (
         <div key={t.id}>
         <div data-track-id={t.id} data-selected={sel.has(t.id) || undefined} className={cn('bt-row group flex items-center gap-3 px-3', current === t.id && 'bt-row-current')} style={{ paddingBlock: 'var(--row-y)' }}
-          onMouseDown={(e) => { if (selectable && e.shiftKey && !isInteractive(e.target)) e.preventDefault(); }} // Shift-click must select rows, not highlight text
-          onClick={(e) => { if (selectable && !isInteractive(e.target)) sel.click(t.id, e); }}
-          onContextMenu={(e) => menu.onContextMenu(selectable ? [{ label: sel.has(t.id) ? 'Deselect' : 'Select', icon: <CheckSquare size={15} />, run: () => sel.toggle(t.id) }, { separator: true }, ...itemsFor(t, () => playRow(t.id))] : itemsFor(t, () => playRow(t.id)), `Actions for ${t.title}`, t.id)(e)}
+          onContextMenu={(e) => menu.onContextMenu(itemsFor(t, () => playRow(t.id)), `Actions for ${t.title}`, t.id)(e)}
           // double-click anywhere on the row that is not a button, link or field plays it
           onDoubleClick={(e) => { if ((e.target as Element).closest('a, button, input, select, textarea, [role="menu"]') || !canPlay(t)) return; window.getSelection()?.removeAllRanges(); playRow(t.id); }}>
           {covers ? <>
@@ -112,7 +110,10 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
             <button className="p-1 text-muted hover:text-fg" title="Add to queue" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last')}><ListEnd size={15} /></button>
           </div>
           <button data-menu-trigger className="p-1 text-muted hover:text-fg" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => play(t.id, ids, { type: source, id: sourceId })), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
-          <div className="flex w-20 justify-end"><Rating track={t} size="sm" /></div>
+          <div className="flex w-20 justify-end">{selectable
+            ? <button type="button" data-keepsel aria-pressed={sel.has(t.id)} title="Click to select this song (Shift for a range, Ctrl for several)" onClick={(e) => sel.click(t.id, e)} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
+                className={cn('rounded-full p-0.5', sel.has(t.id) && 'outline outline-2 outline-accent')}><Rating track={t} size="sm" /></button>
+            : <Rating track={t} size="sm" />}</div>
           {extra?.(t, i)}
         </div>
         {below?.(t, i)}

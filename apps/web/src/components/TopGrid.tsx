@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useChunks } from '../lib/useChunks.ts';
 import { Link } from 'react-router-dom';
 import { useLibraryLive } from '../lib/derive.ts';
@@ -7,18 +8,31 @@ import { Cover } from './Cover.tsx';
 import { fmtHours } from './charts.tsx';
 import { useEntityContext } from './EntityContext.tsx';
 
+const TOTAL = 50; // about this many entries per list
 const FIRST = 24; // a whole number of rows at every common width (2, 3, 4, 6 and 8 columns)
 
 /** One kind of top list as a grid of pictures with the numbers underneath, like stats.fm. Rows that are in the library link to their stats page. */
 function Section({ title, kind, rows, byTime, image }: { title: string; kind: Exclude<StatsKind, 'era' | 'playlist'>; rows: TopRow[]; byTime: boolean; image: (r: TopRow) => string | null | undefined }) {
-  const sorted = [...rows].sort((a, b) => (byTime ? b.ms - a.ms : b.plays - a.plays) || b.ms - a.ms);
+  const all = [...rows].sort((a, b) => (byTime ? b.ms - a.ms : b.plays - a.plays) || b.ms - a.ms);
   const { ctx, element } = useEntityContext();
-  const CH = useChunks(sorted.length, FIRST, `${kind}|${byTime}|${sorted.length}`);
+  // the list always ends on a full row: about 50 entries, rounded up to the columns this width has (7 columns: 49 or 56, never 50)
+  const grid = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(6);
+  useEffect(() => {
+    const el = grid.current; if (!el) return;
+    const measure = () => setCols(Math.max(1, getComputedStyle(el).gridTemplateColumns.split(' ').length));
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, [all.length > 0]);
+  const full = Math.ceil(TOTAL / cols) * cols;
+  const sorted = all.slice(0, all.length >= full ? full : Math.max(cols <= all.length ? Math.floor(all.length / cols) * cols : all.length, 0) || all.length);
+  const CH = useChunks(sorted.length, Math.ceil(FIRST / cols) * cols, `${kind}|${byTime}|${sorted.length}`);
   if (!sorted.length) return null;
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), 9rem), 1fr))' }}>
+      <div ref={grid} className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), 9rem), 1fr))' }}>
         {sorted.slice(0, CH.shown).map((r, i) => {
           const to = r.id ? statsPath(kind, r.id) : null;
           const art = <Cover kind={kind === 'artist' ? 'artist' : 'album'} hash={image(r)} seed={r.label} className="transition-transform group-hover:scale-[1.02]" />;

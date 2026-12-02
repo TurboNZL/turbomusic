@@ -51,9 +51,9 @@ export function AlbumPage() {
   const cover = release?.cover || album.cover;
   // the header keeps only what you do while listening; everything that edits or imports is in this menu (the ⋯ button and a right-click)
   const fullMenu: MenuItem[] = [
-    ...itemsFor(album, ids, true), { separator: true },
-    view.kind === 'all' ? { label: arranging ? 'Done editing tracks' : 'Edit tracks (order, add, remove)', icon: <ListOrdered size={15} />, run: () => setArranging(!arranging) }
-      : { label: 'Edit this release…', icon: <ListOrdered size={15} />, run: () => edit({ kind: 'release', id: view.id }) },
+    // the album's menu is the album's: it never changes with the release shown (a release has its own right-click menu in the side panel)
+    ...itemsFor(album, album.trackIds, true), { separator: true },
+    { label: arranging ? 'Done editing tracks' : 'Edit the album’s tracks (order, add, remove)', icon: <ListOrdered size={15} />, run: () => { if (arranging) { setArranging(false); return; } setParams({ release: 'all' }, { replace: true }); setArranging(true); } },
   ];
 
   return (
@@ -78,8 +78,9 @@ export function AlbumPage() {
                   {/* the name has the whole first line; the labels sit on the second line in front of the date, which is what gives way when it is tight */}
                   <span className="min-w-0 flex-1"><span className="block truncate font-medium">{reuse ? (r.releaseDate ?? 'Undated') : r.title}</span>
                     <span className="flex items-center gap-1.5 text-xs text-muted">
+                      <span className="shrink-0">{plural(r.trackIds.length, 'track')}</span>
                       {isDefault && <span className="chip shrink-0 !py-0">default</span>}{(r as { vault?: boolean }).vault && <span className="chip shrink-0 !py-0">vault</span>}
-                      <span className="min-w-0 truncate">{reuse ? plural(r.trackIds.length, 'track') : `${r.releaseDate ?? 'undated'} · ${plural(r.trackIds.length, 'track')}`}</span></span></span>
+                      {!reuse && <span className="min-w-0 truncate">· {r.releaseDate ?? 'undated'}</span>}</span></span>
                 </button>
                 <button className="-my-2 flex shrink-0 items-center self-stretch px-2.5 text-muted hover:text-fg" aria-label={`Edit ${r.title}`} title="Edit release" onClick={() => edit({ kind: 'release', id: r.id })}><Pencil size={14} /></button>
                 <button className="-my-2 flex shrink-0 items-center self-stretch px-2.5 text-muted hover:text-fg" aria-label={`Add ${r.title} to an album playlist`} title="Add this release to an album playlist" onClick={() => edit({ kind: 'add-album-to-playlist', id: r.id })}><ListPlus size={14} /></button>
@@ -116,7 +117,7 @@ export function AlbumPage() {
           <div className="flex flex-wrap items-center gap-2 pt-2">
             <PlayControls ids={playable} source={{ type: 'album', id: album.id }} label="this album" />
             <KeepOffline hashes={tracks.flatMap((t) => (t.file ? [t.file] : []))} />
-            {!release && <HideButton table="albums" id={album.id} noun="album" />}
+            <HideButton table="albums" id={album.id} noun="album" />
             <button data-menu-trigger className="btn btn-ghost !p-2" aria-label="More actions" aria-haspopup="menu" title="Stats, edit, add files, import, merge…" onClick={(e) => menu.toggle(e.currentTarget, 'album', fullMenu, `Actions for ${album.title}`)}><MoreHorizontal size={16} /></button>
             {searchingImport && <span className="flex items-center gap-1.5 text-xs text-muted" role="status"><Loader2 size={14} className="animate-spin" />Searching YouTube Music…</span>}
           </div>
@@ -124,7 +125,7 @@ export function AlbumPage() {
         </div>
       </div>
 
-      {arranging && view.kind === 'all' ? <TracklistEditor album={album} lib={lib} />
+      {arranging && view.kind === 'all' ? <div className="space-y-2"><div className="flex justify-end"><button className="btn btn-accent" onClick={() => setArranging(false)}>Done</button></div><TracklistEditor album={album} lib={lib} /></div>
         : <div className="card overflow-hidden"><TrackTable tracks={tracks} source="album" sourceId={album.id} numbered showAlbum={false} />{!tracks.length && <div className="px-4 pb-4 text-center text-xs text-muted">Use “Edit tracks” to add some.</div>}</div>}
       {menu.element}
     </DetailLayout>

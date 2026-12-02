@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CalendarSearch, Loader2 } from 'lucide-react';
 import { api, useStore } from '../lib/store.ts';
+import { parseLooseDate } from '../lib/looseDate.ts';
 
 const SOURCE = { spotify: 'Spotify', itunes: 'iTunes', musicbrainz: 'MusicBrainz' } as const;
 
@@ -32,6 +33,8 @@ export function DateLookup({ title, artist, onFound }: { title: string; artist: 
     <div className="mt-1.5 flex flex-wrap items-center gap-2">
       <button type="button" className="btn" disabled={busy} onClick={() => void run()} title={configured ? 'Ask Spotify, iTunes and MusicBrainz' : 'Looking dates up needs your server (Settings)'}>
         {busy ? <Loader2 size={15} className="animate-spin" /> : <CalendarSearch size={15} />}Look up</button>
+      <input className="input !w-44 !py-1 text-xs" placeholder="or paste: February 14, 2012" aria-label="Paste a date in any format"
+        onChange={(e) => { const d = parseLooseDate(e.target.value); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { onFound(d); setNote({ ok: true, text: `Read as ${d}.` }); } else if (e.target.value.trim()) setNote({ ok: false, text: 'Could not read that as a full date.' }); }} />
       {note && <span role="status" className={note.ok ? 'text-xs text-good' : 'text-xs text-warn'}>{note.text}</span>}
     </div>
   );

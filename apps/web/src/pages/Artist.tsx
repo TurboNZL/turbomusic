@@ -16,7 +16,8 @@ import { ArtistLinks } from '../components/ArtistLinks.tsx';
 import { idChip, searchHref } from '../lib/searchUrl.ts';
 import { akaLine } from '../lib/autofill.ts';
 import { Vault } from 'lucide-react';
-import { sortVault, yearsLabel } from '../lib/vault.ts';
+import { sortVault } from '../lib/vault.ts';
+import { statsPath } from '../lib/entityStats.ts';
 import { useChunks } from '../lib/useChunks.ts';
 import { useMenu } from '../components/Menu.tsx';
 import { useAlbumMenuItems, useArtistMenuItems } from '../components/entityMenus.tsx';
@@ -103,21 +104,16 @@ export function ArtistPage() {
             <div key={a.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}>
               <Link to={`/albums/${a.id}`} className="block"><Cover hash={a.cover} seed={a.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div></Link>
               <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={a.leads} /></div>
-              <div className="bt-cap truncate text-xs text-muted">{yearsLabel(a.vaultYears) || 'No years yet'}</div>
             </div>))}
         </div>{albumChunks.left > 0 && <div ref={albumChunks.sentinel} className="mt-3 text-center"><button className="btn" onClick={albumChunks.more}>Show more ({albumChunks.left} left)</button></div>}</section>}
       {singles.length > 0 && <section><h2 className="mb-3 text-lg font-semibold"><Link to={where('singles')} className="hover:underline" title="Search these singles">Singles</Link></h2><SingleGrid tracks={singles.slice(0, singleChunks.shown)} />{singleChunks.left > 0 && <div ref={singleChunks.sentinel} className="mt-3 text-center"><button className="btn" onClick={singleChunks.more}>Show more ({singleChunks.left} left)</button></div>}</section>}
-      {(vaultAlbums.length > 0 || vaultSingles.length > 0) && <section aria-label="From the vault"><h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><Vault size={17} className="text-muted" />From the vault</h2>
-        {vaultAlbums.length > 0 && <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
-          {vaultAlbums.map((a) => (
-            <div key={a.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}>
-              <Link to={`/albums/${a.id}`} className="block"><Cover hash={a.cover} seed={a.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div></Link>
-              <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={a.leads} /></div>
-              <div className="bt-cap truncate text-xs text-muted">{yearsLabel(a.vaultYears) || 'No years yet'}</div>
-            </div>))}
-        </div>}
-        {vaultSingles.length > 0 && <div className={vaultAlbums.length ? 'mt-4' : ''}><SingleGrid tracks={vaultSingles} /></div>}
-      </section>}
+      {(vaultAlbums.length > 0 || vaultSingles.length > 0) && <details className="card px-4 py-3" aria-label="From the vault">
+        <summary className="flex cursor-pointer items-center gap-2 text-lg font-semibold"><Vault size={17} className="text-muted" />From the vault <span className="text-sm font-normal text-muted">{vaultAlbums.length + vaultSingles.length}</span></summary>
+        <ul className="mt-2 space-y-1 text-sm">
+          {vaultAlbums.map((a) => <li key={a.id} onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}><Link to={`/albums/${a.id}`} className="hover:underline">{a.title}</Link><span className="text-muted"> · album</span></li>)}
+          {vaultSingles.map((t) => <li key={t.id}><Link to={statsPath('track', t.id)} className="hover:underline">{t.title}</Link><span className="text-muted"> · single</span></li>)}
+        </ul>
+      </details>}
       <section>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div role="tablist" className="flex gap-1" aria-label="Tracks or features">

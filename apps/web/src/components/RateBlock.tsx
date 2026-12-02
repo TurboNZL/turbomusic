@@ -30,7 +30,7 @@ function flushVotes() {
   // whatever happens the votes are saved within 1.5 s of the idle slot being asked for
   if (idle) idle(save, { timeout: 1500 }); else setTimeout(save, 0);
 }
-function queueVote(v: VoteData) { queued.push(v); clearTimeout(flushTimer); flushTimer = setTimeout(flushVotes, 600); }
+function queueVote(v: VoteData) { queued.push(v); clearTimeout(flushTimer); flushTimer = setTimeout(flushVotes, 150); }
 if (typeof window !== 'undefined') {
   // a vote waiting for its slot must not be lost when the app is closed or sent to the background
   window.addEventListener('pagehide', () => { const b = queued.splice(0); const put = useStore.getState().put; for (const v of b) put('votes', v); });
