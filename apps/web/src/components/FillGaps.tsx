@@ -218,3 +218,64 @@ export function MergeGenresDialog({ onClose }: { onClose: () => void }) {
     </Modal>
   );
 }
+
+/**
+ * Genius links for the songs that have none, a batch at a time: the server searches Genius for each and only a song whose title and
+ * artist match exactly comes back. Every match is shown and ticked; nothing is saved until you press the button, so a wrong one never
+ * reaches the library by itself.
+ */
+export function FindGeniusDialog({ onClose }: { onClose: () => void }) {
+  const lib = useLibrary(true);
+  const patch = useStore((s) => s.patch);
+  const configured = useStore((s) => !!s.settings.token);
+  const [size, setSize] = useState('100');
+  const missing = useMemo(() => lib.tracks.filter((t) => !t.geniusUrl).sort((a, b) => b.effectiveRating - a.effectiveRating || b.comparisons - a.comparisons), [lib]);
+  const todo = useMemo(() => (size === 'all' ? missing : missing.slice(0, Number(size))), [missing, size]);
+  const [rows, setRows] = useState<{ id: string; title: string; artist: string; url: string; matched: string; on: boolean }[]>([]);
+  const [missed, setMissed] = useState(0);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
+  const stop = useRef(false);
+  const running = !!progress && progress.done < progress.total && !error && !stop.current;
+  async function run() {
+    stop.current = false; setError(null); setRows([]); setMissed(0); setSaved(null);
+    setProgress({ done: 0, total: todo.length });
+    const found: typeof rows = []; let none = 0;
+    try {
+      for (let i = 0; i < todo.length && !stop.current; i += 8) {
+        const chunk = todo.slice(i, i + 8);
+        const { results } = await api().geniusLinks(chunk.map((t) => ({ id: t.id, title: t.title.replace(/\s*\[U\]$/, ''), artists: t.leads.map((l) => l.name) })));
+        for (const r of results) {
+          const t = lib.trackById.get(r.id);
+          if (r.url && t) found.push({ id: r.id, title: t.title, artist: t.artistName, url: r.url, matched: r.matched ?? '', on: true }); else none++;
+        }
+        setRows([...found]); setMissed(none); setProgress({ done: Math.min(todo.length, i + 8), total: todo.length });
+        await new Promise((r) => setTimeout(r, 400)); // gently: this is somebody else's site
+      }
+    } catch (e) { setError(fail(e)); }
+  }
+  const on = rows.filter((r) => r.on).length;
+  const apply = () => { for (const r of rows.filter((x) => x.on)) patch('tracks', r.id, { geniusUrl: r.url }); setSaved(on); };
+  return (
+    <Modal title="Find Genius links" onClose={onClose} wide
+      footer={saved !== null ? <button className="btn btn-accent ml-auto" onClick={onClose}>Done</button> : <><button className="btn" onClick={onClose}>Close</button><button className="btn btn-accent ml-auto" disabled={!on || running} onClick={apply}>Save {on} links</button></>}>
+      <p className="text-sm text-muted">{missing.length.toLocaleString()} song{missing.length === 1 ? ' has' : 's have'} no Genius link ({todo.length} in this batch, best-rated first). The server searches Genius and only keeps a page whose song title and artist match exactly; anything unsure is left for you. Nothing is saved until you press Save.</p>
+      {!configured && <div className="rounded-theme bg-warn/15 p-3 text-sm text-warn">This needs your server (Settings).</div>}
+      <label className="flex flex-wrap items-center gap-2 text-sm">How many to look up
+        <Select className="!w-auto" value={size} disabled={running} onChange={setSize} options={[['50', 'The 50 best-rated'], ['100', 'The 100 best-rated'], ['250', 'The 250 best-rated'], ['all', `All ${missing.length}`]].map(([value, label]) => ({ value, label }))} /></label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn btn-accent" disabled={running || !todo.length || !configured} onClick={() => void run()}>{running ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}{rows.length || missed ? 'Search again' : 'Find links'}</button>
+        {running && <button className="btn" onClick={() => { stop.current = true; setProgress((p) => (p ? { ...p } : p)); }}>Stop</button>}
+        {progress && <span className="text-sm text-muted" role="status">{progress.done}/{progress.total} songs · {rows.length} found · {missed} not matched</span>}
+      </div>
+      {error && <div className="rounded-theme bg-bad/15 p-3 text-sm text-bad">{error} Genius may be refusing automated searches; try again later or paste links by album.</div>}
+      {rows.length > 0 && <div className="max-h-[22rem] overflow-y-auto rounded-theme border border-line">{rows.map((r) => (
+        <label key={r.id} className="flex cursor-pointer items-center gap-3 border-b border-line/60 px-3 py-1.5 text-sm last:border-b-0">
+          <input type="checkbox" checked={r.on} onChange={() => setRows((x) => x.map((y) => (y.id === r.id ? { ...y, on: !y.on } : y)))} />
+          <span className="min-w-0 flex-1 truncate">{r.title}<span className="text-muted"> · {r.artist}</span></span>
+          <a href={r.url} target="_blank" rel="noreferrer" className="shrink-0 text-xs text-accent hover:underline" onClick={(e) => e.stopPropagation()}>{r.url.replace('https://genius.com/', '')}</a></label>))}</div>}
+      {saved !== null && <p className="text-sm text-good" role="status">Saved {saved} Genius link{saved === 1 ? '' : 's'}.</p>}
+    </Modal>
+  );
+}

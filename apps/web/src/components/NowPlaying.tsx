@@ -7,7 +7,7 @@ import { usePlaybackView } from '../lib/connect.ts';
 import { usePopups } from '../lib/popups.ts';
 import { useFileUrl } from '../lib/files.ts';
 import { useLyrics } from '../lib/lyrics.ts';
-import { activeLine } from '../lib/lrc.ts';
+import { estimateLines, activeLine } from '../lib/lrc.ts';
 import { cn, fmtTime } from '../lib/cn.ts';
 import { ArtistLinks } from './ArtistLinks.tsx';
 import { Rating } from './Rating.tsx';
@@ -71,7 +71,10 @@ export function NowPlaying() {
   const setPinned = (v: boolean) => { setPinnedState(v); try { localStorage.setItem(PIN_KEY, v ? '1' : '0'); } catch { /* private mode */ } };
   const cover = useFileUrl(track?.cover);
   const lyrics = useLyrics(track ? { id: track.id, title: track.title, artist: track.leads[0]?.name ?? track.artistName, album: track.albumTitle } : undefined, v.duration, open && showLyrics && !saver);
-  const lines = lyrics.state === 'ready' ? lyrics.synced : null;
+  // lyrics with no timing still scroll along, spread over the song by line length (a guess, said so under the lyrics)
+  const estimated = useMemo(() => (lyrics.state === 'ready' && !lyrics.synced && lyrics.plain ? estimateLines(lyrics.plain, v.duration) : null), [lyrics, v.duration]);
+  const lines = lyrics.state === 'ready' ? lyrics.synced ?? (estimated?.length ? estimated : null) : null;
+  const isEstimate = lyrics.state === 'ready' && !lyrics.synced && !!lines;
   const [offset, setOffsetState] = useState(loadOffset);
   const setOffset = (n: number) => { const x = Math.round(Math.max(-5, Math.min(5, n)) * 10) / 10; setOffsetState(x); try { localStorage.setItem(OFFSET_KEY, String(x)); } catch { /* private mode */ } };
   const clock = useSmoothTime(v.time, v.playing);
@@ -171,7 +174,7 @@ export function NowPlaying() {
             {lines && lines.map((l, i) => (
               <button key={i} data-line={i} className={cn('block w-full px-2 py-2 text-left text-2xl font-bold leading-[1.35] [overflow-wrap:anywhere] transition-all duration-300 md:text-4xl', i === active ? 'text-fg' : i < active ? 'text-fg/30' : 'text-fg/45', !l.text && 'opacity-60')} onClick={() => { setFollow(true); v.seek(l.time); }}>{l.text || '♪'}</button>))}
             {plain && <p className="whitespace-pre-wrap px-2 text-xl font-semibold leading-relaxed text-fg/85 md:text-2xl">{plain}</p>}
-            {lyrics.state === 'ready' && <p className="mt-8 text-center text-xs text-muted/70">Lyrics from {lyrics.source}{lines ? ' · tap a line to jump to it' : ''}</p>}
+            {lyrics.state === 'ready' && <p className="mt-8 text-center text-xs text-muted/70">Lyrics from {lyrics.source}{isEstimate ? ' · no timing exists for this song, so the lines are spread over it (a guess)' : lines ? ' · tap a line to jump to it' : ''}</p>}
             {lines && <div className="mt-2 flex items-center justify-center gap-2 text-xs text-muted">
               <span>Timing</span>
               <button className="btn !p-1" aria-label="Lyrics later" title="Show lines later" onClick={() => setOffset(offset - 0.1)}><Minus size={12} /></button>

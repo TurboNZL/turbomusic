@@ -33,7 +33,7 @@ export function CoverPool({ pool, locked, showing, onLock, onAdd, onRemove, seed
           const isLocked = locked === h, on = showing === h;
           return (
             <div key={h} className="group relative w-[4.5rem] shrink-0">
-              <div className={cn('rounded-theme p-0.5', on && 'bt-sel')} data-selected={on || undefined}><Cover hash={h} seed={h} className="w-full" /></div>
+              <div className={cn('rounded-theme p-0.5', on && 'bt-sel')} data-selected={on || undefined}><Cover hash={h} seed={h} className="w-full" radius="6px" /></div>
               <button type="button" aria-pressed={isLocked} aria-label={isLocked ? 'Unlock: choose the cover automatically again' : 'Lock this as the cover'} title={isLocked ? 'Locked as the cover. Click to go back to automatic' : 'Lock this as the cover'}
                 className={cn('absolute bottom-5 left-1 rounded-full p-1 shadow transition', isLocked ? 'bg-accent text-accent-fg' : 'bg-surface/90 text-muted opacity-0 hover:text-fg group-hover:opacity-100 focus-visible:opacity-100 max-sm:opacity-100')}
                 onClick={() => onLock(isLocked ? null : h)}>{isLocked ? <Lock size={12} /> : <LockOpen size={12} />}</button>

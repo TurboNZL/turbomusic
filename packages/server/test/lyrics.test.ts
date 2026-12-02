@@ -19,6 +19,12 @@ describe('lyrics', () => {
     const far = (async (u: string) => u.includes('/api/get') ? json({}, 404) : json([{ duration: 400, plainLyrics: 'x' }])) as unknown as typeof fetch;
     expect(await new LyricsFinder(far).find(q)).toBeNull();
   });
+  it('prefers a timed record of the same song over an untimed exact match, so lyrics can scroll', async () => {
+    const f = (async (u: string) => u.includes('/api/get') ? json({ plainLyrics: 'plain only' }) : json([{ duration: 201, plainLyrics: 'p', syncedLyrics: '[00:01.00] timed' }, { duration: 200, plainLyrics: 'p' }])) as unknown as typeof fetch;
+    expect((await new LyricsFinder(f).find(q))?.synced).toBe('[00:01.00] timed');
+    const none = (async (u: string) => u.includes('/api/get') ? json({ plainLyrics: 'plain only' }) : json([{ duration: 200, plainLyrics: 'p' }])) as unknown as typeof fetch;
+    expect((await new LyricsFinder(none).find(q))?.plain).toBe('plain only');
+  });
   it('remembers answers, including misses', async () => {
     let n = 0;
     const f = (async () => { n++; return json({}, 404); }) as unknown as typeof fetch;

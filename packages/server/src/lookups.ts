@@ -69,3 +69,29 @@ export async function lookupAlbumGenres(q: { album: string; artist: string }, o:
   } catch { /* offline, rate limited */ }
   return out;
 }
+
+/**
+ * Genius song pages. Genius's own site search (the same one its search box uses, no key) answers with hits; only a hit whose title AND
+ * primary artist match the song exactly (ignoring case, accents, "the", and anything in brackets such as "(feat. X)") counts, so a cover
+ * or a namesake never becomes a link. Reads both response shapes Genius has used (`response.sections[].hits[]`, `response.hits[]`).
+ */
+export function pickGeniusSong(json: unknown, title: string, artists: string[]): { url: string; title: string; artist: string } | null {
+  const r = (json as { response?: { sections?: { hits?: unknown[] }[]; hits?: unknown[] } } | null)?.response;
+  const hits = [...(r?.hits ?? []), ...((r?.sections ?? []).flatMap((s) => s.hits ?? []))] as { type?: string; result?: { url?: string; title?: string; primary_artist?: { name?: string } } }[];
+  const wantT = plainName(title), wantA = new Set(artists.map(plainName).filter(Boolean));
+  for (const h of hits) {
+    const x = h?.result;
+    if (!x?.url || !x.title || (h.type && h.type !== 'song')) continue;
+    if (plainName(x.title) === wantT && wantA.has(plainName(x.primary_artist?.name ?? '')) && /^https:\/\/genius\.com\/[^/]+-lyrics$/.test(x.url)) return { url: x.url, title: x.title, artist: x.primary_artist?.name ?? '' };
+  }
+  return null;
+}
+
+export async function lookupGeniusSong(q: { title: string; artists: string[] }, o: { fetchImpl?: Fetch } = {}): Promise<{ url: string; title: string; artist: string } | null> {
+  const f = o.fetchImpl ?? fetch;
+  try {
+    const res = await f(`https://genius.com/api/search/song?${new URLSearchParams({ q: `${q.artists[0] ?? ''} ${q.title}`.trim(), per_page: '8' })}`, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    return pickGeniusSong(await res.json(), q.title, q.artists);
+  } catch { return null; }
+}

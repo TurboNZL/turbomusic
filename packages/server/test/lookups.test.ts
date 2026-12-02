@@ -38,3 +38,17 @@ describe('album genres', () => {
     expect(await lookupAlbumGenres({ album: 'Views', artist: 'Drake' }, { fetchImpl: f })).toEqual([{ name: 'Hip-Hop/Rap', source: 'itunes' }]);
   });
 });
+
+import { pickGeniusSong } from '../src/lookups.ts';
+describe('genius links', () => {
+  const resp = { response: { sections: [{ hits: [
+    { type: 'song', result: { url: 'https://genius.com/Other-artist-hold-on-lyrics', title: 'Hold On', primary_artist: { name: 'Other Artist' } } },
+    { type: 'song', result: { url: 'https://genius.com/Drake-hold-on-lyrics', title: 'Hold On (feat. X)', primary_artist: { name: 'Drake' } } },
+  ] }] } };
+  it('takes only a hit whose title and primary artist both match', () => {
+    expect(pickGeniusSong(resp, 'Hold On', ['Drake'])?.url).toBe('https://genius.com/Drake-hold-on-lyrics');
+    expect(pickGeniusSong(resp, 'Hold On', ['Nobody'])).toBeNull();
+    expect(pickGeniusSong(resp, 'Hold Off', ['Drake'])).toBeNull();
+    expect(pickGeniusSong({}, 'x', ['y'])).toBeNull();
+  });
+});

@@ -11,7 +11,7 @@ import { Matcher, type MatchAlbum } from './match.ts';
 import { LyricsFinder } from './lyrics.ts';
 import { similarArtists } from './recommend.ts';
 import { lookupAlbumDate } from './dates.ts';
-import { lookupAlbumGenres, lookupArtistImage } from './lookups.ts';
+import { lookupAlbumGenres, lookupArtistImage, lookupGeniusSong } from './lookups.ts';
 import { Soloist } from './soloist.ts';
 import { ImportError, Importer } from './import.ts';
 import { serveWeb } from './web.ts';
@@ -239,6 +239,14 @@ export function createApp(
   });
 
   // ---- gaps in the library (lookups.ts): an artist's picture (downloaded into the file store) and an album's genres, a few per request ----
+  app.post('/api/genius-links', async (c) => {
+    const b = (await c.req.json().catch(() => ({}))) as { songs?: unknown };
+    const songs = (Array.isArray(b.songs) ? b.songs : []).slice(0, 8).flatMap((x: any) => typeof x?.id === 'string' && typeof x.title === 'string' ? [{ id: x.id, title: x.title.slice(0, 200), artists: (Array.isArray(x.artists) ? x.artists : []).filter((a: unknown): a is string => typeof a === 'string').map((a: string) => a.slice(0, 200)).slice(0, 4) }] : []);
+    if (!songs.length) return c.json({ error: 'nothing to look up' }, 400);
+    const results = [];
+    for (const x of songs) { const hit = await lookupGeniusSong({ title: x.title, artists: x.artists }); results.push({ id: x.id, url: hit?.url ?? null, matched: hit ? `${hit.artist} – ${hit.title}` : null }); }
+    return c.json({ results });
+  });
   app.post('/api/artist-images', async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as { artists?: unknown };
     const artists = (Array.isArray(b.artists) ? b.artists : []).slice(0, 6).flatMap((a: any) => typeof a?.id === 'string' && typeof a.name === 'string' ? [{ id: a.id, names: [a.name, ...(Array.isArray(a.aliases) ? a.aliases : [])].filter((x: unknown): x is string => typeof x === 'string').map((x) => x.slice(0, 200)) }] : []);

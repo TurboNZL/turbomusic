@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, Shuffle, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Shuffle, X } from 'lucide-react';
 import { useLibrary } from '../lib/derive.ts';
 import { usePlayer } from '../lib/player.ts';
 import { Link } from 'react-router-dom';
@@ -15,6 +16,10 @@ export function QueuePage() {
   const current = queue.currentId ? lib.trackById.get(queue.currentId) : null;
   const user = get(queue.user), active = get(queue.active);
   const from = sourceLabel(lib, source);
+  // a lineup can be folded away (it keeps its place in the queue)
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const fold = (k: string) => setFolded((f) => { const n = new Set(f); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const Fold = ({ k, n }: { k: string; n: number }) => <button className="btn btn-ghost !p-1" aria-expanded={!folded.has(k)} title={folded.has(k) ? `Show ${n} songs` : 'Fold this lineup'} onClick={() => fold(k)}>{folded.has(k) ? <ChevronRight size={16} /> : <ChevronDown size={16} />}</button>;
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Queue</h1>
@@ -30,11 +35,11 @@ export function QueuePage() {
             <button className="p-1 text-muted hover:text-fg" aria-label="Remove" onClick={() => dequeue(i)}><X size={15} /></button></div></div>))}</div>
           : <div className="text-sm text-muted">Nothing queued. Use the ⋯ menu on any track (or right-click it). Playback rules ("play B after A") also land here.</div>}
       </section>
-      {active.length > 0 && <section><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Lineup, from {from ? (from.to ? <Link to={from.to} className="normal-case text-fg hover:underline">{from.text}</Link> : <span className="normal-case text-fg">{from.text}</span>) : 'the album or list'}</h2>
-        <div className="flex gap-1"><button className="btn btn-ghost" onClick={shuffleRest}><Shuffle size={14} />Shuffle</button><button className="btn btn-ghost" onClick={keepRest} title="Move these into your own queue">Add all to my queue</button><button className="btn btn-ghost" onClick={clearRest}>Clear</button></div></div><div className="card overflow-hidden"><TrackTable tracks={active.slice(0, 100)} source="track" covers /></div></section>}
+      {active.length > 0 && <section><div className="mb-2 flex items-center justify-between"><h2 className="flex items-center gap-1 text-sm font-semibold uppercase tracking-wider text-muted"><Fold k="active" n={active.length} />Lineup, from {from ? (from.to ? <Link to={from.to} className="normal-case text-fg hover:underline">{from.text}</Link> : <span className="normal-case text-fg">{from.text}</span>) : 'the album or list'}</h2>
+        <div className="flex gap-1"><button className="btn btn-ghost" onClick={shuffleRest}><Shuffle size={14} />Shuffle</button><button className="btn btn-ghost" onClick={keepRest} title="Move these into your own queue">Add all to my queue</button><button className="btn btn-ghost" onClick={clearRest}>Clear</button></div></div>{!folded.has('active') && <div className="card overflow-hidden"><TrackTable tracks={active.slice(0, 100)} source="track" covers /></div>}</section>}
       {(queue.parked ?? []).map((g, gi) => { const gl = sourceLabel(lib, g.source); const tracks = get(g.ids); return (
-        <section key={`p${gi}`}><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Waiting underneath · from {gl ? (gl.to ? <Link to={gl.to} className="normal-case text-fg hover:underline">{gl.text}</Link> : <span className="normal-case text-fg">{gl.text}</span>) : 'an earlier lineup'}</h2>
-          <button className="btn btn-ghost" onClick={() => dropParked(gi)}>Clear</button></div><div className="card overflow-hidden"><TrackTable tracks={tracks.slice(0, 100)} source="track" covers /></div></section>); })}
+        <section key={`p${gi}`}><div className="mb-2 flex items-center justify-between"><h2 className="flex items-center gap-1 text-sm font-semibold uppercase tracking-wider text-muted"><Fold k={`p${gi}`} n={tracks.length} />Waiting underneath · from {gl ? (gl.to ? <Link to={gl.to} className="normal-case text-fg hover:underline">{gl.text}</Link> : <span className="normal-case text-fg">{gl.text}</span>) : 'an earlier lineup'}</h2>
+          <button className="btn btn-ghost" onClick={() => dropParked(gi)}>Clear</button></div>{!folded.has(`p${gi}`) && <div className="card overflow-hidden"><TrackTable tracks={tracks.slice(0, 100)} source="track" covers /></div>}</section>); })}
     </div>
   );
 }

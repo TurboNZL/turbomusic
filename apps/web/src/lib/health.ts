@@ -43,7 +43,7 @@ export interface HealthCheck {
   /** how the items are drawn (HealthViews.tsx): picture tiles, removable chips, or a meter per row; unset = the plain list */
   view?: 'tiles' | 'chips' | 'meter';
   /** a tool that looks the missing pictures / genres up online */
-  findImages?: boolean; findGenres?: boolean;
+  findImages?: boolean; findGenres?: boolean; findGenius?: boolean;
   /** a tool that merges overlapping genre tags */
   mergeGenres?: boolean;
 }
@@ -117,7 +117,7 @@ export function computeHealth(lib: Library): HealthCheck[] {
       items: lib.albums.filter((a) => noLinkAlbums.has(a.id)).map((a) => ({ kind: 'album' as const, id: a.id, label: `${a.title} · ${a.artistName}`, detail: `${a.trackIds.length} track${a.trackIds.length === 1 ? '' : 's'}` })) },
     { id: 'no-spotify', quick: 'spotifyUrl', title: 'Tracks without a Spotify link', why: 'Optional, but handy for opening the track elsewhere.', bulk: 'spotifyUrl',
       items: lib.tracks.filter((x) => !x.spotifyUrl).map((x) => t(x)) },
-    { id: 'no-genius', quick: 'geniusUrl', title: 'Tracks without a Genius link', why: 'Optional: lyrics and annotations.', bulk: 'geniusUrl',
+    { id: 'no-genius', quick: 'geniusUrl', findGenius: true, title: 'Tracks without a Genius link', why: 'Optional: lyrics and annotations.', bulk: 'geniusUrl',
       items: lib.tracks.filter((x) => !x.geniusUrl).map((x) => t(x)) },
     { id: 'release-no-date', quick: 'release-date', title: 'Releases without a date', why: 'Find them automatically: from another dated release of the same album, or from Spotify, iTunes and MusicBrainz. Or open a release and set the date yourself.', autoDates: true,
       items: lib.releases.filter((r) => !r.releaseDate).map((r) => ({ kind: 'release' as const, id: r.id, label: `${r.title} · ${lib.albumById.get(r.albumId)?.title ?? 'unknown album'}` })) },
