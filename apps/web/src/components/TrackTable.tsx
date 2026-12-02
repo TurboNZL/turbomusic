@@ -110,7 +110,7 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
             <button className="p-1 text-muted hover:text-fg" title="Details" onClick={() => edit({ kind: 'track-details', id: t.id })}><Info size={15} /></button>
             <button className="p-1 text-muted hover:text-fg" title="Edit" onClick={() => edit({ kind: 'track', id: t.id })}><Pencil size={15} /></button>
             <button className="p-1 text-muted hover:text-fg" title="Play next" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'next')}><ListStart size={15} /></button>
-            <button className="p-1 text-muted hover:text-fg" title="Add to queue" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last')}><ListEnd size={15} /></button>
+            <button className="p-1 text-muted hover:text-fg" title="Play last" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last')}><ListEnd size={15} /></button>
           </div>
           <button data-menu-trigger className="p-1 text-muted hover:text-fg" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => play(t.id, ids, { type: source, id: sourceId })), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
           <div className="flex w-20 justify-end">{selectable

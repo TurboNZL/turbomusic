@@ -30,7 +30,7 @@ export function useTrackMenuItems() {
       { label: 'Play', icon: <Play size={15} />, run: onPlay, disabled: !canPlay(t) },
       // one hover menu for everything about what plays after this song: pressing the row adds it to the queue
       ...group('Queue', <ListEnd size={15} />, [
-        { label: 'Add to queue', icon: <ListEnd size={15} />, run: () => enqueue(t.id, 'last'), disabled: !canPlay(t) } as MenuItem,
+        { label: 'Play last', icon: <ListEnd size={15} />, run: () => enqueue(t.id, 'last'), disabled: !canPlay(t) } as MenuItem,
         { label: 'Play next', icon: <ListStart size={15} />, run: () => enqueue(t.id, 'next'), disabled: !canPlay(t) } as MenuItem,
         ...(hasCurrent ? [
           { label: 'Replace lineup', icon: <Replace size={15} />, run: () => replaceRest([t.id], { type: 'search', id: t.title }), disabled: !canPlay(t) } as MenuItem,

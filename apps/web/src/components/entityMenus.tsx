@@ -34,7 +34,7 @@ export function useTrackListActions() {
       { label: 'Shuffle', icon: <Shuffle size={15} />, checked: readShuffle(), keepOpen: true, run: () => writeShuffle(!readShuffle()) },
       // everything about what plays after: one hover menu, pressing the row adds the list to the queue
       ...group('Queue', <ListEnd size={15} />, [
-        { label: () => (readShuffle() ? 'Add to queue (shuffled)' : 'Add to queue'), icon: <ListEnd size={15} />, run: () => ordered().forEach((id) => enqueue(id, 'last', label)), disabled: none } as MenuItem,
+        { label: () => (readShuffle() ? 'Play last (shuffled)' : 'Play last'), icon: <ListEnd size={15} />, run: () => ordered().forEach((id) => enqueue(id, 'last', label)), disabled: none } as MenuItem,
         // each goes right after the one before it, so "next" keeps the order (the shuffled order when Shuffle is on)
         { label: () => (readShuffle() ? 'Play next (shuffled)' : 'Play next'), icon: <ListStart size={15} />, run: () => [...ordered()].reverse().forEach((id) => enqueue(id, 'next', label)), disabled: none } as MenuItem,
         // only while something is playing: the lineup is what comes after it
