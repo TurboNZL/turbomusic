@@ -16,7 +16,6 @@ import { cn } from '../lib/cn.ts';
 import { useEntityContext } from '../components/EntityContext.tsx';
 import { Area, Bars, Calendar, Donut, fmtHours, Heatgrid, Kpi, Panel, RankList } from '../components/charts.tsx';
 import { HistoryManager } from '../components/HistoryManager.tsx';
-import { ExportHistoryDialog, ImportHistoryDialog } from '../components/HistoryTools.tsx';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const HOURS = Array.from({ length: 24 }, (_, h) => hourLabel(h));
@@ -252,7 +251,7 @@ export function StatsPage() {
   const [filter, setFilterState] = useState<StatsFilter>(loadFilter);
   const setFilter = (f: StatsFilter) => { setFilterState(f); saveFilter(f); };
   const [byTime, setByTime] = useState(false);
-  const [dialog, setDialog] = useState<'import' | 'export' | 'manage' | null>(null);
+  const [dialog, setDialog] = useState<'manage' | null>(null);
   const listens = useMemo(() => buildListens(lib), [lib]);
   // the extras (source, skips, platform, time of day, words, library chips), then the range and the shortest play that counts
   const narrowed = useMemo(() => applyFilter(lib, listens, filter), [lib, listens, filter]);
@@ -273,9 +272,7 @@ export function StatsPage() {
         <h1 className="mr-auto text-2xl font-bold">Stats</h1>
         <Link to="/recaps" className="btn"><CalendarDays size={15} />Weekly recap</Link>
         <Link to="/wrapped" className="btn"><Gift size={15} />Wrapped</Link>
-        <button className="btn" onClick={() => setDialog('import')}><Upload size={15} />Import listening history</button>
-        <button className="btn" onClick={() => setDialog('manage')} title="Hide or delete imported plays by artist, album, account or year"><Filter size={15} />Manage imported history</button>
-        <button className="btn" onClick={() => setDialog('export')}><Download size={15} />Export listening history</button>
+        <button className="btn" onClick={() => setDialog('manage')} title="Imported files and accounts, clean up, import and export"><Filter size={15} />Listening history</button>
       </div>
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line pb-px">
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setParams({ tab: t.id }, { replace: true })}
@@ -292,9 +289,7 @@ export function StatsPage() {
       {tab === 'history' && <Timeline listens={shown} lib={lib} />}
       {tab === 'library' && <LibraryTab />}
       <p className="flex items-center gap-1.5 text-xs text-muted"><History size={12} />{listens.length.toLocaleString()} plays in total{imported ? `, ${imported.toLocaleString()} imported from Spotify` : ''}.</p>
-      {dialog === 'import' && <ImportHistoryDialog onClose={() => setDialog(null)} />}
       {dialog === 'manage' && <HistoryManager onClose={() => setDialog(null)} />}
-      {dialog === 'export' && <ExportHistoryDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }

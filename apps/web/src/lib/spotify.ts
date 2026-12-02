@@ -7,6 +7,8 @@ export interface SpotifyHistoryEntry {
   spotify_track_uri?: string | null; episode_name?: string | null; episode_show_name?: string | null; spotify_episode_uri?: string | null;
   audiobook_title?: string | null; reason_start?: string | null; reason_end?: string | null; shuffle?: boolean | null; skipped?: boolean | null;
   offline?: boolean | null; offline_timestamp?: number | null; incognito_mode?: boolean | null; ip_addr?: string | null; ip_addr_decrypted?: string | null;
+  /** not part of Spotify's format: the name of the file the entry was read from (set by the importer) */
+  _file?: string;
 }
 
 const ID = /^[A-Za-z0-9]{22}$/;
@@ -56,6 +58,7 @@ export function historyRecords(entries: SpotifyHistoryEntry[], deviceId: string,
       trackId: '', timestamp: ts, duration: ms / 1000, sourceType: 'spotify', sourceId: null, isSkip: skipped,
       imported: 'spotify', name: e.master_metadata_track_name, artist: e.master_metadata_album_artist_name ?? '', album: e.master_metadata_album_album_name ?? '', uri,
       shuffle: e.shuffle ?? null, platform: e.platform ?? null, reasonStart: e.reason_start ?? null, reasonEnd: e.reason_end ?? null,
+      ...(e._file ? { file: e._file } : {}),
     };
     out.set(id, { table: 'playbackLogs', id, updatedAt: now, deviceId, deleted: false, data: data as unknown as Record<string, unknown> });
     from = from === null ? ts : Math.min(from, ts); to = to === null ? ts : Math.max(to, ts);

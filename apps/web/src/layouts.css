@@ -77,22 +77,22 @@
 
 /* Liquid Glass x layout: the player bar sits differently when the pages are not in the side bar */
 @media (min-width: 768px) {
-  :is(html, div)[data-ui="liquid"][data-layout="topbar"] .bt-player.bt-shell, :is(html, div)[data-ui="liquid"][data-layout="dock"] .bt-player.bt-shell { left: 12px; }
-  :is(html, div)[data-ui="liquid"][data-layout="rail"] .bt-player.bt-shell { left: calc(4.5rem + 24px); }
+  :is(html, div)[data-ui="liquid"][data-layout="topbar"] .bt-player.bt-shell, :is(html, div)[data-ui="liquid"][data-layout="dock"] .bt-player.bt-shell.bt-shell { left: 12px; }
+  :is(html, div)[data-ui="liquid"][data-layout="rail"] .bt-player.bt-shell.bt-shell { left: calc(4.5rem + 24px); }
 }
 
 /* Liquid Glass floats its bars, so the player has to know where the other bars are */
 @media (min-width: 768px) {
   /* Standard v1: the side bar is 16rem wide, not 14rem */
-  :is(html, div)[data-ui="liquid"][data-layout="toolbar"] .bt-player.bt-shell { left: calc(16rem + 24px); }
+  :is(html, div)[data-ui="liquid"][data-layout="toolbar"] .bt-player.bt-shell.bt-shell { left: calc(16rem + 24px); }
   /* dock: the floating dock sits at the bottom, so the player rides above it (the phone rule does the same) */
-  :is(html, div)[data-ui="liquid"][data-layout="dock"] .bt-player.bt-shell { bottom: calc(20px + 3.9rem); }
+  :is(html, div)[data-ui="liquid"][data-layout="dock"] .bt-player.bt-shell.bt-shell { bottom: calc(20px + 3.9rem); }
   :is(html, div)[data-ui="liquid"][data-layout="dock"] main { padding-bottom: 5rem; }
   :is(html, div)[data-ui="liquid"][data-layout="dock"] main.has-player { padding-bottom: 12rem; }
 }
 
 /* Liquid Glass on a phone: the player floats clear of the dock (a few px of the page show between them) instead of touching it, which read as one bar with a grey strip joining them */
 @media (max-width: 767.98px) {
-  :is(html, div)[data-ui="liquid"] .bt-player.bt-shell { bottom: calc(20px + 3.9rem); }
+  :is(html, div)[data-ui="liquid"] .bt-player.bt-shell.bt-shell { bottom: calc(20px + 3.9rem); }
   :is(html, div)[data-ui="liquid"] main.has-player { padding-bottom: 12.25rem; }
 }

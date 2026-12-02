@@ -135,7 +135,7 @@ function HistoryTracking({ acct, guard, busy, reauth, setReauth, pasted, setPast
         </div>)}
       {h && (h.enabled || h.lastCheck) && <p className="text-xs text-muted">Last check: {ago(h.lastCheck)}{h.lastCheck && !h.lastError ? ` · ${h.lastAdded} new` : ''} · {h.added.toLocaleString()} plays added so far{h.lastError ? '' : ''}</p>}
       {h?.lastError && <p className="text-xs text-bad">The last check failed: {h.lastError}</p>}
-      <div className="flex flex-wrap items-center gap-2"><button className="btn !py-1 text-xs" onClick={() => setManage(true)}>Manage imported history…</button><span className="text-xs text-muted">Hide or delete plays that do not belong.</span></div>
+      <div className="flex flex-wrap items-center gap-2"><button className="btn !py-1 text-xs" onClick={() => setManage(true)}>Listening history…</button><span className="text-xs text-muted">Imported files and accounts, clean up, import and export.</span></div>
       {manage && <HistoryManager onClose={() => setManage(false)} />}
     </SettingsGroup>
   );

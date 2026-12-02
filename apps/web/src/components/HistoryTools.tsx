@@ -10,16 +10,19 @@ import { exportFiles, exportSpotifyFormat, historyRecords, type ExportPlay, type
 import { readZip } from '../lib/zipRead.ts';
 import { albumKey, artistKey, leaveOut, trackKey } from '../lib/historyGroups.ts';
 import { writeZip } from '../lib/zipWrite.ts';
+import { planFileImport } from '../lib/historyFiles.ts';
+import type { PlaybackLogData } from '@turbomusic/core';
 
 /** Reads Spotify history out of .json files and .zip archives (the zip you get from Spotify's "Download your data"). */
 export async function readHistoryFiles(files: File[]): Promise<{ entries: SpotifyHistoryEntry[]; used: string[]; ignored: string[] }> {
   const entries: SpotifyHistoryEntry[] = [], used: string[] = [], ignored: string[] = [];
   const take = (name: string, text: string) => {
+    const base = name.split('/').pop() ?? name;
     // only the "audio" files hold music plays; Video and the account files have other shapes
     if (/Streaming_History_Video/i.test(name)) { ignored.push(name); return; }
     try {
       const j = JSON.parse(text) as unknown;
-      if (Array.isArray(j) && j.every((e) => e && typeof e === 'object')) { entries.push(...(j as SpotifyHistoryEntry[])); used.push(name); } else ignored.push(name);
+      if (Array.isArray(j) && j.every((e) => e && typeof e === 'object')) { for (const e of j as SpotifyHistoryEntry[]) { e._file = base; entries.push(e); } used.push(name); } else ignored.push(name);
     } catch { ignored.push(name); }
   };
   for (const f of files) {
@@ -31,7 +34,8 @@ export async function readHistoryFiles(files: File[]): Promise<{ entries: Spotif
 }
 
 /** Import a Spotify "Extended streaming history" (zip or json files) as plays. */
-export function ImportHistoryDialog({ onClose }: { onClose: () => void }) {
+export function ImportPanel({ onDone }: { onDone?: () => void }) {
+  const lib = useLibraryLive();
   const importRecords = useStore((s) => s.importRecords);
   const deviceId = useStore((s) => s.settings.deviceId);
   const input = useRef<HTMLInputElement>(null);
@@ -49,7 +53,9 @@ export function ImportHistoryDialog({ onClose }: { onClose: () => void }) {
   // what is imported: the file's plays minus the artists ticked below and anything with the "leave out" words
   const kept = useMemo(() => (state ? leaveOut(state.entries, { words, artists: skipSets.artist, albums: skipSets.album, tracks: skipSets.track }) : []), [state, words, skipSets]);
   const preview: HistoryImport | null = state ? historyRecords(kept, deviceId, { minMs: minSec * 1000 }) : null;
-  if (preview && account.trim()) preview.records = preview.records.map((r) => ({ ...r, data: { ...r.data, account: account.trim() } }));
+  // plays that are already here keep what was done to them; the files are checked against what was imported before
+  const existing = useMemo(() => new Map([...lib.logs, ...lib.hiddenLogs].filter((l) => l.imported === 'spotify').map((l) => [l.id, l as unknown as PlaybackLogData] as const)), [lib.logs, lib.hiddenLogs]);
+  const plan = useMemo(() => (preview ? planFileImport(preview.records, existing, account.trim()) : null), [preview, existing, account]);
   // the artists with the most listening time, so anything that dominates your history stands out at once
   const top = useMemo(() => {
     if (!state) return [];
@@ -71,19 +77,19 @@ export function ImportHistoryDialog({ onClose }: { onClose: () => void }) {
     try { setState(await readHistoryFiles([...list])); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); if (input.current) input.current.value = ''; }
   }
   async function run() {
-    if (!preview) return;
+    if (!preview || !plan) return;
+    const recs = plan.records;
     let applied = 0;
-    for (let i = 0; i < preview.records.length; i += 8000) {
-      setBusy(`Importing ${Math.min(i + 8000, preview.records.length).toLocaleString()} of ${preview.records.length.toLocaleString()}…`);
-      applied += (await importRecords(preview.records.slice(i, i + 8000), 'merge')).applied;
+    for (let i = 0; i < recs.length; i += 8000) {
+      setBusy(`Importing ${Math.min(i + 8000, recs.length).toLocaleString()} of ${recs.length.toLocaleString()}…`);
+      applied += (await importRecords(recs.slice(i, i + 8000), 'merge')).applied;
       await new Promise((r) => setTimeout(r, 0)); // let the page breathe between batches
     }
     setBusy(null);
-    setResult(applied ? `Imported ${applied.toLocaleString()} plays${applied < preview.records.length ? ` (${(preview.records.length - applied).toLocaleString()} were already here)` : ''}.` : 'Nothing new: all of these plays were already imported.');
+    setResult(`Done: ${plan.check.added.toLocaleString()} new play${plan.check.added === 1 ? '' : 's'}, ${plan.check.matched.toLocaleString()} matched what was already imported and now know their file.`);
   }
   return (
-    <Modal title="Import Spotify listening history" onClose={onClose} wide
-      footer={<><button className="btn" onClick={onClose}>{result ? 'Done' : 'Cancel'}</button><button className="btn btn-accent ml-auto" disabled={!preview?.records.length || !!busy || !!result} onClick={() => void run()}><Upload size={15} />Import {preview ? preview.records.length.toLocaleString() : ''} plays</button></>}>
+    <div className="space-y-3">
       <p className="text-sm text-muted">Request your data at spotify.com/account/privacy (choose <b>Extended streaming history</b>; it can take a few days to arrive). Choose the .zip as it came, or the <code>Streaming_History_Audio_*.json</code> files inside it. Importing the same file twice does not duplicate anything, and overlapping exports are fine.</p>
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn" disabled={!!busy} onClick={() => input.current?.click()}><FileUp size={15} />Choose files…</button>
@@ -101,7 +107,7 @@ export function ImportHistoryDialog({ onClose }: { onClose: () => void }) {
             <input className="input !w-44 !py-1" placeholder="e.g. Old account (optional)" value={account} onChange={(e) => setAccount(e.target.value)} />
             <span>Names the plays so a whole account can be hidden later from the history manager.</span></label>
           <div className="space-y-1.5">
-            <div className="text-xs text-muted">Leave out what does not belong in your history. You can also hide things after importing, from “Manage imported history”.</div>
+            <div className="text-xs text-muted">Leave out what does not belong in your history. You can also hide things after importing, from the Clean up tab of Listening history.</div>
             <input className="input !py-1" placeholder="Leave out anything with these words in artist, album or title (comma separated)" value={words} onChange={(e) => setWords(e.target.value)} />
             <div className="flex gap-1.5">{(["artist", "album", "track"] as const).map((k) => <button key={k} type="button" onClick={() => setSkipKind(k)} className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", skipKind === k ? "border-accent/60 bg-accent/15 text-accent" : "border-line text-muted hover:text-fg")}>{k === "artist" ? "Artists" : k === "album" ? "Albums" : "Tracks"}{skipSets[k].size ? ` (${skipSets[k].size})` : ""}</button>)}</div>
             <div className="max-h-44 overflow-y-auto rounded-theme border border-line bg-surface">{top.map(([k, a]) => (
@@ -111,9 +117,18 @@ export function ImportHistoryDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>)}
       {busy && <div className="text-sm text-muted" role="status">{busy}</div>}
-      {result && <div className="rounded-theme bg-good/10 p-3 text-sm text-good" role="status">{result} They match your library by Spotify link first, then by title and artist, and show up in Stats.</div>}
+      {result && <div className="rounded-theme bg-good/10 p-3 text-sm text-good" role="status">{result} Plays match your library by Spotify link first, then by title and artist.</div>}
+      {plan && !result && <div className="rounded-theme border border-line p-3 text-sm" role="status">
+        <b className="tabular-nums">{plan.check.matched.toLocaleString()}</b> of these plays are already here (they keep being hidden or named as they are and learn their file), <b className="tabular-nums">{plan.check.added.toLocaleString()}</b> are new.
+        {plan.check.differ > 0 && <span className="text-warn"> {plan.check.differ.toLocaleString()} already here read differently (another length or title): check these are the files you meant.</span>}
+        {plan.check.unfiledNotInFiles > 0 && <span className="text-muted"> {plan.check.unfiledNotInFiles.toLocaleString()} earlier plays with no file are not in these files: choose the rest of the files too.</span>}
+      </div>}
       {err && <div className="text-sm text-bad">{err}</div>}
-    </Modal>
+      <div className="flex gap-2">
+        <button className="btn btn-accent" disabled={!preview?.records.length || !!busy || !!result} onClick={() => void run()}><Upload size={15} />Import {preview ? preview.records.length.toLocaleString() : ''} plays</button>
+        {result && onDone && <button className="btn" onClick={onDone}>Back to the files</button>}
+      </div>
+    </div>
   );
 }
 
@@ -124,7 +139,7 @@ const download = (name: string, data: BlobPart, type: string) => {
 };
 
 /** Export plays in Spotify's own file format, which stats.fm (and other Spotify-history tools) can read. */
-export function ExportHistoryDialog({ onClose }: { onClose: () => void }) {
+export function ExportPanel() {
   const lib = useLibraryLive();
   const [includeImported, setIncludeImported] = useState(false);
   const all = buildListens(lib);
@@ -132,15 +147,14 @@ export function ExportHistoryDialog({ onClose }: { onClose: () => void }) {
   const { entries, dropped } = exportSpotifyFormat(plays);
   const files = exportFiles(entries);
   return (
-    <Modal title="Export history for stats.fm" onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>Close</button>
-        <button className="btn btn-accent ml-auto" disabled={!entries.length} onClick={() => download('turbomusic-streaming-history.zip', writeZip(files.map((f) => ({ name: `Spotify Extended Streaming History/${f.name}`, data: f.data }))), 'application/zip')}><Download size={15} />Download .zip</button></>}>
+    <div className="space-y-3">
+      <button className="btn btn-accent" disabled={!entries.length} onClick={() => download('turbomusic-streaming-history.zip', writeZip(files.map((f) => ({ name: `Spotify Extended Streaming History/${f.name}`, data: f.data }))), 'application/zip')}><Download size={15} />Download .zip</button>
       <p className="text-sm text-muted">Writes your plays in the same format as Spotify's own “Extended streaming history”, so you can upload them to stats.fm (Import) or any tool that reads Spotify exports. Only plays of tracks that have a Spotify link can be matched there; the rest are left out.</p>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={includeImported} onChange={(e) => setIncludeImported(e.target.checked)} /><span>Include the plays I imported from Spotify <span className="text-muted">(off: only what you played in TurboMusic, since stats.fm already has the rest from Spotify)</span></span></label>
       <div className="rounded-theme bg-raised p-3 text-sm"><b className="tabular-nums">{entries.length.toLocaleString()}</b> plays in {files.length} file{files.length === 1 ? '' : 's'} (one set per year, each under 11.8 MiB){dropped ? <span className="text-muted"> · {dropped.toLocaleString()} left out (no Spotify link)</span> : null}</div>
       {!entries.length && <p className="text-sm text-muted">Nothing to export yet. Play music in TurboMusic, or tick the box above after importing.</p>}
       {files.length > 1 && <div className="flex flex-wrap gap-2">{files.map((f) => <button key={f.name} className="btn btn-ghost !text-xs" onClick={() => download(f.name, f.data, 'application/json')}><Download size={13} />{f.name} · {(f.bytes / 1048576).toFixed(1)} MiB</button>)}</div>}
       {files.length === 1 && <button className="btn btn-ghost !text-xs" onClick={() => download(files[0].name, files[0].data, 'application/json')}><Download size={13} />{files[0].name}</button>}
-    </Modal>
+    </div>
   );
 }

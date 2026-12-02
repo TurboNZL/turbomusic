@@ -61,6 +61,7 @@ export function SoloistPanel() {
   const chosen = useStore((s) => s.settings.spotifyDeviceId);
   const spotifyBeam = useStore((s) => s.settings.spotifyBeam);
   const spotifyMirror = useStore((s) => s.settings.spotifyMirror);
+  const [part, setPart] = useState<'setup' | 'sound' | 'volume'>('setup');
   const [info, setInfo] = useState<SoloistInfo | null>(null);
   const [name, setName] = useState('TurboMusic');
   const [key, setKey] = useState('');
@@ -101,7 +102,11 @@ export function SoloistPanel() {
       <div className="rounded-theme border border-line px-3 py-2 text-xs"><span className="text-muted">Runs on:</span> <b>{info.host.name}</b>{info.host.model ? <span className="text-muted"> · {info.host.model}</span> : null}<span className="text-muted"> · the server this app is connected to, not this device</span></div>
       <p className="text-muted">Spotify’s own headless Spotify Connect player. It runs on your Raspberry Pi (the server), never in this app or on a desktop, and plays through the Pi’s sound output. Turn on “Send the sound to the apps” below to hear it on this device instead. It shows up in the device list as “{info.deviceName}”. It needs Spotify Premium and PipeWire or PulseAudio audio. Soloist is Spotify’s software, downloaded from Spotify’s server, under Spotify’s terms; builds expire after 90 days and TurboMusic replaces them by itself.</p>
 
-      <ol className="space-y-6">
+      <div role="tablist" className="flex gap-1.5">
+        {([['setup', 'Set up and run'], ['sound', 'Sound'], ['volume', 'Volume and messages']] as const).map(([id, label]) => <button key={id} role="tab" aria-selected={part === id} onClick={() => setPart(id)}
+          className={`rounded-full border px-3 py-1 text-sm font-medium ${part === id ? 'border-accent/60 bg-accent/15 text-accent' : 'border-line text-muted hover:text-fg'}`}>{label}</button>)}
+      </div>
+      {part === 'setup' && <ol className="space-y-6">
         <li className="space-y-1.5"><div className="font-medium">Install</div>
           <button className="btn" disabled={working} onClick={() => void act('Installing…', () => api().soloistInstall())}>{busy === 'Installing…' ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}{info.installed ? 'Update Soloist' : 'Download and install Soloist'}</button></li>
         <li className="space-y-1.5"><div className="font-medium">API key and name</div>
@@ -110,6 +115,15 @@ export function SoloistPanel() {
             <Field label="Device name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="TurboMusic" /></Field>
             <Field label={info.hasKey ? 'API key (saved; type to replace)' : 'API key'}><input className="input font-mono" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={info.hasKey ? '••••••••' : 'paste the key'} /></Field></div>
           <button className="btn" disabled={working || (!key.trim() && name.trim() === info.deviceName)} onClick={() => void act('Saving…', async () => { const i = await api().soloistConfig({ deviceName: name.trim(), apiKey: key.trim() || undefined }); setKey(''); return i; })}>Save</button></li>
+        <li className="space-y-1.5"><div className="font-medium">Run</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {info.running ? <button className="btn" disabled={working} onClick={() => void act('Stopping…', () => api().soloistStop())}><Square size={14} />Stop</button>
+              : <button className="btn btn-accent" disabled={working || !info.installed || !info.hasKey} onClick={() => void act('Starting…', () => api().soloistStart())}><Play size={14} />Start</button>}
+            <label className="flex items-center gap-1.5 text-muted"><input type="checkbox" checked={info.autoStart} onChange={(e) => void act('Saving…', () => api().soloistConfig({ autoStart: e.target.checked }))} />Start with the server</label>
+            {info.installed && <button className="btn btn-ghost text-bad" disabled={working} onClick={() => confirm('Remove Soloist and its saved key from the server?') && void act('Removing…', () => api().soloistRemove())}><Trash2 size={14} />Remove</button>}
+          </div></li>
+      </ol>}
+      {part === 'sound' && <ol className="space-y-6">
         <li className="space-y-1.5"><div className="font-medium">Sound</div>
           {info.audio.ok ? <p className="text-xs text-good">Found {info.audio.server === 'pipewire' ? 'PipeWire' : 'PulseAudio'} for the account that runs the server.</p>
             : <div className="rounded-theme bg-warn/15 p-3 text-xs text-warn" role="alert">{info.audio.hint}</div>}
@@ -126,19 +140,12 @@ export function SoloistPanel() {
           {info.beam.enabled && <label className="flex items-center gap-2 text-muted"><input type="checkbox" checked={spotifyBeam} onChange={(e) => updateSettings({ spotifyBeam: e.target.checked })} />Hear it on this device</label>}
           {info.beam.enabled && <label className="flex items-start gap-2 text-muted"><input type="checkbox" className="mt-0.5" checked={spotifyMirror} onChange={(e) => updateSettings({ spotifyMirror: e.target.checked })} /><span>Count my plays on Spotify <span className="text-warn">(silent mirror)</span>: while a song plays from its file here and has a Spotify link, Soloist plays it silently so Spotify counts the stream for Wrapped. Works only when this device uses this Soloist. Spotify’s terms forbid artificially inflating streams and can flag an account for it: use at your own risk.</span></label>}
         </li>
-        <li className="space-y-1.5"><div className="font-medium">Run</div>
-          <div className="flex flex-wrap items-center gap-2">
-            {info.running ? <button className="btn" disabled={working} onClick={() => void act('Stopping…', () => api().soloistStop())}><Square size={14} />Stop</button>
-              : <button className="btn btn-accent" disabled={working || !info.installed || !info.hasKey} onClick={() => void act('Starting…', () => api().soloistStart())}><Play size={14} />Start</button>}
-            <label className="flex items-center gap-1.5 text-muted"><input type="checkbox" checked={info.autoStart} onChange={(e) => void act('Saving…', () => api().soloistConfig({ autoStart: e.target.checked }))} />Start with the server</label>
-            {info.installed && <button className="btn btn-ghost text-bad" disabled={working} onClick={() => confirm('Remove Soloist and its saved key from the server?') && void act('Removing…', () => api().soloistRemove())}><Trash2 size={14} />Remove</button>}
-          </div></li>
-      </ol>
+      </ol>}
       {busy && <div className="text-muted" role="status">{busy}</div>}
       {info.message && info.state !== 'running' && <div className={info.state === 'error' ? 'rounded-theme bg-bad/15 p-3 text-bad' : 'text-muted'}>{info.message}</div>}
-      {info.running && <SoloistVolume name={info.deviceName} />}
+      {part === 'volume' && <div className="space-y-4">{info.running ? <SoloistVolume name={info.deviceName} /> : <p className="text-xs text-muted">Start Soloist to set its volume.</p>}
+      {info.log.length > 0 && info.state !== 'stopped' && <details className="text-xs text-muted"><summary className="cursor-pointer">Soloist’s own messages</summary><pre className="mt-1 max-h-40 overflow-auto rounded-theme bg-raised p-2">{info.log.join('\n')}</pre></details>}</div>}
       {info.state === 'running' && <p className="text-good">Running. Open the cast button in the player: “{info.deviceName}” is under Spotify devices.</p>}
-      {info.log.length > 0 && info.state !== 'stopped' && <details className="text-xs text-muted"><summary className="cursor-pointer">Soloist’s own messages</summary><pre className="mt-1 max-h-40 overflow-auto rounded-theme bg-raised p-2">{info.log.join('\n')}</pre></details>}
       {error && <div className="rounded-theme bg-bad/15 p-3 text-bad">{error}</div>}
     </SettingsGroup>
   );
