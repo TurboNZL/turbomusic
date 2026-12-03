@@ -88,7 +88,7 @@ export function useAlbumMenuItems() {
     // editing and organising live in one flyout (pressing the row edits the album)
     ...group('Edit and organise', <Pencil size={15} />, [
       { label: 'Edit album…', icon: <Pencil size={15} />, run: () => edit({ kind: 'album', id: album.id }) } as MenuItem,
-      ...(album.trackIds.length > 1 ? [{ label: 'Order its songs by preference…', icon: <ListOrdered size={15} />, to: `/order/${album.id}` } as MenuItem] : []),
+      ...(album.trackIds.length > 1 ? [{ label: 'Order its songs by preference…', icon: <ListOrdered size={15} />, to: `/albums/${album.id}?order=1` } as MenuItem] : []),
       { label: 'Add to an album playlist…', icon: <ListMusic size={15} />, run: () => edit({ kind: 'add-album-to-playlist', id: album.id }) } as MenuItem,
       (album as { vault?: boolean }).vault
         ? { label: 'Not from the vault after all', icon: <Vault size={15} />, run: () => patch('albums', album.id, { vault: false }) } as MenuItem

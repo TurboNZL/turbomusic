@@ -13,6 +13,7 @@ import { statsPath } from '../lib/entityStats.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Notes } from '../components/Notes.tsx';
 import { KeepOffline } from '../components/KeepOffline.tsx';
+import { OrderEditor } from '../components/OrderEditor.tsx';
 import { TracklistEditor } from '../components/TracklistEditor.tsx';
 import { TrackTable } from '../components/TrackTable.tsx';
 import { DetailLayout } from '../components/DetailLayout.tsx';
@@ -35,6 +36,7 @@ export function AlbumPage() {
   const searchingImport = useImportSearching((st) => !!id && st.ids.has(id)); // a hook: it stays above the early return for a missing album
   const [params, setParams] = useSearchParams();
   const [arranging, setArranging] = useState(false);
+  const ordering = params.get('order') === '1';
   const album = id ? lib.albumById.get(id) : undefined;
   const releases = useMemo(() => (album ? lib.releases.filter((r) => r.albumId === album.id).sort((a, b) => (a.releaseDate ?? '9').localeCompare(b.releaseDate ?? '9') || a.title.localeCompare(b.title)) : []), [lib, album]);
   const singleReleases = useMemo(() => (album ? lib.singleReleases.filter((r) => r.albumId === album.id && lib.trackById.has(r.trackIds[0])) : []), [lib, album]);
@@ -136,7 +138,8 @@ export function AlbumPage() {
         </div>
       </div>
 
-      {arranging && view.kind === 'all' ? <div className="space-y-2"><div className="flex justify-end"><button className="btn btn-accent" onClick={() => setArranging(false)}>Done</button></div><TracklistEditor album={album} lib={lib} /></div>
+      {ordering ? <OrderEditor album={album} lib={lib} onDone={() => setParams((p) => { p.delete('order'); return p; }, { replace: true })} />
+        : arranging && view.kind === 'all' ? <div className="space-y-2"><div className="flex justify-end"><button className="btn btn-accent" onClick={() => setArranging(false)}>Done</button></div><TracklistEditor album={album} lib={lib} /></div>
         : <div className="card overflow-hidden"><TrackTable tracks={tracks} source="album" sourceId={album.id} numbered showAlbum={false} above={discHeader} />{!tracks.length && <div className="px-4 pb-4 text-center text-xs text-muted">Use “Edit tracks” to add some.</div>}</div>}
       {menu.element}
     </DetailLayout>
