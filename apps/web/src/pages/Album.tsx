@@ -24,6 +24,7 @@ import { useAlbumMenuItems } from '../components/entityMenus.tsx';
 import { PlayControls } from '../components/PlayControls.tsx';
 import { HideButton } from '../components/HideButton.tsx';
 import { useReleaseMenuItems } from '../components/releaseMenu.tsx';
+import { useTrackMenuItems } from '../components/TrackMenu.tsx';
 
 export function AlbumPage() {
   const { id } = useParams();
@@ -33,6 +34,7 @@ export function AlbumPage() {
   const menu = useMenu();
   const itemsFor = useAlbumMenuItems();
   const releaseItems = useReleaseMenuItems();
+  const trackItems = useTrackMenuItems();
   const searchingImport = useImportSearching((st) => !!id && st.ids.has(id)); // a hook: it stays above the early return for a missing album
   const [params, setParams] = useSearchParams();
   const [arranging, setArranging] = useState(false);
@@ -105,7 +107,8 @@ export function AlbumPage() {
         <h2 className="text-lg font-semibold">Singles</h2>
         <div className="space-y-1.5">
           {singleReleases.map((r) => { const t = lib.trackById.get(r.trackIds[0]); return t && (
-            <div key={r.id} className="card group flex items-center gap-2 py-2 pl-2 pr-1">
+            <div key={r.id} className="card group flex items-center gap-2 py-2 pl-2 pr-1"
+              onContextMenu={menu.onContextMenu([...trackItems(lib.trackById.get(r.trackIds[0])!, () => usePlayer.getState().play(t.id, [t.id], { type: 'album', id: album.id })), { separator: true }, ...releaseItems(r, { choose: () => undefined, isDefault: false }).slice(1)], `Actions for ${t.title}`, r.id)}>
               <Link to={statsPath('track', t.id)} className="flex min-w-0 flex-1 items-center gap-3 text-sm" title="Open this single’s stats page">
                 <Cover hash={r.cover || t.cover || album.cover} seed={t.title} className="h-11 w-11 shrink-0" />
                 <span className="min-w-0 flex-1"><span className="block truncate font-medium">{t.title}</span><span className="block text-xs text-muted">{r.releaseDate ?? 'undated'} · single</span></span></Link>

@@ -21,7 +21,6 @@ import { Rating } from '../components/Rating.tsx';
 import { ArtistLinks } from '../components/ArtistLinks.tsx';
 import { Area, Bars, Calendar, fmtHours, Heatgrid, Kpi, Panel, RankList } from '../components/charts.tsx';
 import { EditorFor } from '../components/EditorHost.tsx';
-import { InlineModals } from '../components/forms.tsx';
 import { TrackHistory, fmtListened } from '../components/TrackHistory.tsx';
 import { useMenu } from '../components/Menu.tsx';
 import { useTrackMenuItems } from '../components/TrackMenu.tsx';
@@ -108,7 +107,7 @@ export function EntityStatsPage() {
         </div>
       </div>
 
-      {editing && <InlineModals.Provider value><EditorFor target={{ kind, id }} close={() => setEditing(false)} /></InlineModals.Provider>}
+      {editing && <EditorFor target={{ kind, id }} close={() => setEditing(false)} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi icon={<Music2 size={13} />} label="Plays" value={l.plays.toLocaleString()} sub={l.lastTs ? `last ${new Date(l.lastTs).toLocaleDateString()}${minMs ? ` · plays of ${Math.round(minMs / 1000)} s or more` : ''}` : 'never played here'} />
