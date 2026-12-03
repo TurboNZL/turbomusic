@@ -13,6 +13,7 @@ import { statsPath } from '../lib/entityStats.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Notes } from '../components/Notes.tsx';
 import { KeepOffline } from '../components/KeepOffline.tsx';
+import { AvgChip } from '../components/AvgChip.tsx';
 import { OrderEditor } from '../components/OrderEditor.tsx';
 import { TracklistEditor } from '../components/TracklistEditor.tsx';
 import { TrackTable } from '../components/TrackTable.tsx';
@@ -128,7 +129,7 @@ export function AlbumPage() {
           {release && release.title !== album.title && <div className="text-sm font-medium">{release.title}{release.releaseDate && <span className="text-muted"> · {release.releaseDate}</span>}</div>}
           <div className="text-sm">
             <span className="font-medium"><ArtistLinks leads={album.leads} className="hover:underline" /></span>
-            <span className="text-muted"> · {plural(tracks.length, 'track')}{album.rating != null && ` · avg ${album.rating.toFixed(1)}`}</span>
+            <span className="text-muted"> · {plural(tracks.length, 'track')}</span>{album.rating != null && <AvgChip value={album.rating} className="ml-2 align-middle" />}
             {album.eraIds.map((e) => lib.eraById.get(e) && <span key={e}> · <Link to={`/eras/${e}`} className="text-muted hover:text-fg hover:underline">{lib.eraById.get(e)!.name}</Link></span>)}
           </div>
           <div className="flex flex-wrap gap-1.5">{album.genres.map((g) => <Link key={g} to={`/tracks?genre=${encodeURIComponent(g)}`} className="chip hover:brightness-125" title={`Tracks in ${g}`}>{g}</Link>)}</div>

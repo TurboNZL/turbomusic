@@ -20,6 +20,7 @@ import { Cover } from '../components/Cover.tsx';
 import { Rating } from '../components/Rating.tsx';
 import { ArtistLinks } from '../components/ArtistLinks.tsx';
 import { Area, Bars, Calendar, fmtHours, Heatgrid, Kpi, Panel, RankList } from '../components/charts.tsx';
+import { AvgChip } from '../components/AvgChip.tsx';
 import { EditorFor } from '../components/EditorHost.tsx';
 import { TrackHistory, fmtListened } from '../components/TrackHistory.tsx';
 import { useMenu } from '../components/Menu.tsx';
@@ -129,7 +130,7 @@ export function EntityStatsPage() {
       {!track && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="Ratings" right={<span className="text-xs text-muted">{stats.rating.rated} of {plural(ids.length, 'track')} rated</span>}>
-            <div className="flex items-baseline gap-3"><span className="flex items-center gap-1.5 text-3xl font-bold tabular-nums"><Star size={20} className="text-top" fill="currentColor" />{stats.rating.avg !== null ? stats.rating.avg.toFixed(1) : '–'}</span><span className="text-sm text-muted">average rating · {plural(stats.withAudio, 'track')} with audio</span></div>
+            <div className="flex items-baseline gap-3"> <AvgChip value={stats.rating.avg} size="lg" /><span className="text-sm text-muted">average rating · {plural(stats.withAudio, 'track')} with audio</span></div>
             <Bars data={stats.rating.histogram.map((v, i) => ({ label: `${i}`, value: v }))} format={(n) => `${n} track${n === 1 ? '' : 's'}`} height={90} />
           </Panel>
           <Panel title="Highest and lowest rated">
