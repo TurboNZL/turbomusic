@@ -142,7 +142,7 @@ export function AudioPicker({ hash, onChange }: { hash: string | null; onChange:
 
 /** Search-and-pick a track (for playback rules). */
 export function TrackPicker({ value, onChange, exclude }: { value: string | null; onChange: (id: string | null) => void; exclude?: string }) {
-  const lib = useLibrary();
+  const lib = useLibrary(true);
   const [q, setQ] = useState('');
   const chosen = value ? lib.trackById.get(value) : null;
   const matches = q.length > 1 ? lib.tracks.filter((t) => t.id !== exclude && `${t.title} ${t.artistName}`.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];

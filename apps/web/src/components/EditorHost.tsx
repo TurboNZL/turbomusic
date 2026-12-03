@@ -586,6 +586,8 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
         <Sortable items={live} keyOf={(id) => id} onReorder={(next) => setR({ ...r, trackIds: next })} className="space-y-1"
           render={(id, { handle, index: i }) => (
             <div className="flex items-center gap-2 rounded-theme bg-raised px-2 py-1.5 text-sm">{handle}<span className="w-5 text-right text-xs text-muted">{i + 1}</span><span className="min-w-0 flex-1 truncate">{lib.trackById.get(id)!.title}</span>
+              {i > 0 && (r.discs ?? []).some((d) => d.trackId === id) && <input className="input !w-28 !py-0.5 text-xs" aria-label="Disc name" placeholder="Disc name" value={(r.discs ?? []).find((d) => d.trackId === id)?.name ?? ''} onChange={(e) => setR({ ...r, discs: (r.discs ?? []).map((d) => (d.trackId === id ? { ...d, name: e.target.value || undefined } : d)) })} />}
+              {i > 0 && <button type="button" className={`btn btn-ghost !px-2 !py-0.5 text-xs ${(r.discs ?? []).some((d) => d.trackId === id) ? 'text-accent' : 'text-muted'}`} aria-pressed={(r.discs ?? []).some((d) => d.trackId === id)} title="A new disc starts at this song" onClick={() => setR({ ...r, discs: (r.discs ?? []).some((d) => d.trackId === id) ? (r.discs ?? []).filter((d) => d.trackId !== id) : [...(r.discs ?? []), { trackId: id }] })}>Disc</button>}
               <button type="button" className="px-1 text-muted hover:text-bad" aria-label="Remove from release" onClick={() => setR({ ...r, trackIds: removeTrack(live, id) })}>×</button></div>)} />
         <TrackPicker value={null} onChange={(id) => id && setR({ ...r, trackIds: appendTrack(live, id) })} /></div>
       {releaseId && <button className="btn" onClick={() => { patch('albums', album.id, { defaultReleaseId: releaseId, trackOrder: live }); onClose(); }}>Use this tracklist and edition as the album's default</button>}
@@ -608,13 +610,16 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
   if (eraId && !existing) return null;
   const rawEra = (table: 'albums' | 'tracks', id: string) => (useStore.getState().rows[table].get(id)?.data as { eraId?: string | null } | undefined)?.eraId;
   /** a list of chips with a search to add more */
-  const list = <T extends { id: string }>(label: string, ids: string[], setIds: (v: string[]) => void, all: T[], name: (x: T) => string) => (
+  const list = <T extends { id: string }>(label: string, ids: string[], setIds: (v: string[]) => void, all: T[], name: (x: T) => string, search = false) => (
     <Field label={label}>
       <div className="space-y-2">
         {ids.length > 0 && <div className="flex flex-wrap gap-1.5">{ids.map((id) => (
           <span key={id} className="chip gap-1 !text-fg">{(all.find((x) => x.id === id) && name(all.find((x) => x.id === id)!)) ?? '(deleted)'}<button type="button" aria-label="Take it out" onClick={() => setIds(ids.filter((x) => x !== id))}><X size={12} /></button></span>))}</div>}
-        <Select value="" placeholder={`Add…`} searchable onChange={(id) => id && !ids.includes(id) && setIds([...ids, id])}
-          options={all.filter((x) => !ids.includes(x.id)).map((x) => ({ value: x.id, label: name(x) })).sort((p, q) => p.label.localeCompare(q.label))} />
+        {search
+          // thousands of songs: type to find one (a few matches at a time) instead of opening a list of every song
+          ? <TrackPicker value={null} onChange={(id) => id && !ids.includes(id) && setIds([...ids, id])} />
+          : <Select value="" placeholder={`Add…`} searchable onChange={(id) => id && !ids.includes(id) && setIds([...ids, id])}
+            options={all.filter((x) => !ids.includes(x.id)).map((x) => ({ value: x.id, label: name(x) })).sort((p, q) => p.label.localeCompare(q.label))} />}
       </div>
     </Field>);
   const save = () => {
@@ -640,7 +645,7 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
       <Field label="Name" hint="An era is a collection of albums, singles and playlists: a phase of an artist, a feud, a scene. Collections can overlap."><input autoFocus className="input" value={e.name} onChange={(x) => setE({ ...e, name: x.target.value })} /></Field>
       <Field label="Description"><textarea className="input" rows={3} value={e.description ?? ''} onChange={(x) => setE({ ...e, description: x.target.value })} /></Field>
       {list('Albums', albumIds, setAlbumIds, lib.albums, (a) => `${a.title} · ${a.artistName}`)}
-      {list('Tracks and singles', trackIds, setTrackIds, lib.tracks, (t) => `${t.title} · ${t.artistName}${t.albumTitle ? ` · ${t.albumTitle}` : ''}`)}
+      {list('Tracks and singles', trackIds, setTrackIds, lib.tracks, (t) => `${t.title} · ${t.artistName}${t.albumTitle ? ` · ${t.albumTitle}` : ''}`, true)}
       {list('Playlists', playlistIds, setPlaylistIds, lib.playlists, (p) => p.name)}
       <p className="text-xs text-muted">Notes can be tied to an era from the note’s own editor, or with the + on the era’s page.</p>
     </Modal>

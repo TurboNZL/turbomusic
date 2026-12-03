@@ -74,6 +74,8 @@ export interface ReleaseData {
   trackIds: string[];
   /** a release that stands for a single the song came out as: it has one track, needs no name, is left out of the album's release list and shows on the Singles page (and under the releases of its album) */
   single?: boolean;
+  /** disc dividers of this release (a double LP): a new disc starts at each of these tracks; without them the album's own dividers apply */
+  discs?: { trackId: string; name?: string }[];
   /** the YouTube Music album page this release was read from (or was tied to by hand): "Re-read credits from YouTube Music" uses it */
   youtubeMusicUrl?: string | null;
   /** this edition is from the vault (see AlbumData.vault); an album whose releases are all from the vault counts as one */

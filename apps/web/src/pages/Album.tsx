@@ -54,7 +54,9 @@ export function AlbumPage() {
   const tracks = ids.map((t) => lib.trackById.get(t)!);
   const playable = tracks.filter(canPlay).map((t) => t.id);
   // disc dividers (set in "Edit tracks"): a line over the first song of each disc that is in the view
-  const discs = (useStore.getState().rows.albums.get(album.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs ?? [];
+  const albumDiscs = (useStore.getState().rows.albums.get(album.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs ?? [];
+  const releaseDiscs = release ? (useStore.getState().rows.releases.get(release.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs : undefined;
+  const discs = releaseDiscs?.length ? releaseDiscs : albumDiscs; // a release with its own dividers (a double LP) uses them
   const discHeader = (t: { id: string }, i: number) => {
     if (!discs.length) return null;
     const breaks = tracks.map((x) => discs.find((d) => d.trackId === x.id)).map((d, k) => (k === 0 || d ? { k, d } : null)).filter((x): x is { k: number; d: { trackId: string; name?: string } | undefined } => !!x);
