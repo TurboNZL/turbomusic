@@ -73,7 +73,7 @@ function BucketGrid({ buckets, now, empty }: { buckets: Bucket<Track>[]; now: nu
             <div className="flex items-baseline justify-between gap-2"><h3 className="truncate font-semibold">{b.label}</h3><span className="text-xs tabular-nums text-muted">{b.avg ? `avg ${b.avg.toFixed(1)}` : 'unrated'}</span></div>
             <div className="h-1.5 overflow-hidden rounded-full bg-raised" title={`${b.tracks.length} tracks`}><div className="h-full rounded-full bg-accent" style={{ width: `${(b.tracks.length / top) * 100}%` }} /></div>
             <div className="text-xs text-muted">{plural(b.tracks.length, 'track')}</div>
-            <button className="btn btn-accent w-full" disabled={!mix.length} onClick={() => play(mix[0].id, mix.map((t) => t.id), { type: 'search', id: 'Discover mix' })}><Play size={14} fill="currentColor" />Play a mix</button>
+            <PlayControls ids={mix.map((t) => t.id)} source={{ type: 'search', id: 'Discover mix' }} label="this mix" />
           </div>);
       })}
     </div>
@@ -150,7 +150,7 @@ export function DiscoverPage() {
             <div className="min-w-0 flex-1"><Link to={`/albums/${a.id}`} className="block truncate font-medium hover:underline">{a.title}</Link><div className="truncate text-xs text-muted">{a.artistName}</div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: `${(u.heard / u.total) * 100}%` }} /></div>
               <div className="mt-0.5 text-xs text-muted">You have heard {u.heard} of {u.total}</div></div>
-            <button className="btn btn-accent shrink-0" onClick={() => play(u.missing[0], u.missing, { type: 'album', id: a.id })}><Play size={14} fill="currentColor" />Play the other {u.missing.length}</button>
+            <PlayControls ids={u.missing} source={{ type: 'album', id: a.id }} label={`the other ${u.missing.length}`} />
           </li>);
       })}</ul> : <p className="text-sm text-muted">No half-heard albums: every album you started, you finished (or never started).</p>)}
 

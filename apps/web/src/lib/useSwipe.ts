@@ -27,8 +27,8 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
   const cb = useRef({ onCommit, onStart }); cb.current = { onCommit, onStart };
 
   const apply = (el: HTMLElement, dx: number, dy: number, w: number) => {
-    // rubber band against the side that does not count (right-only cards)
-    const x = dirs === 'right' && dx < 0 ? dx * 0.18 : dx, y = dirs === 'right' ? dy * 0.3 : dy;
+    // the card follows the finger anywhere; it only counts (and only flies off) when let go past the threshold
+    const x = dx, y = dy;
     el.style.transition = 'none';
     el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${(x / w) * 16}deg)`;
     const p = Math.min(1, Math.hypot(x, y) / w * 0.32);

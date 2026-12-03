@@ -6,7 +6,8 @@ import { readShuffle, writeShuffle } from './PlayControls.tsx';
 import { openImportIntoAlbum } from '../lib/openImport.ts';
 import { statsPath } from '../lib/entityStats.ts';
 import { YouTubeMusicIcon } from './BrandIcons.tsx';
-import { ListOrdered, FolderInput, PackagePlus, RotateCcw, GitMerge, BarChart3, Disc, Download, FileAudio, ListEnd, ListMusic, ListPlus, ListStart, Pencil, Replace, Play, Plus, Shuffle, User, Layers, Search, Check, Eye, EyeOff, Trash2, Vault, Ban, Bell, BellOff, ClipboardPaste, RefreshCw, FolderOpen } from 'lucide-react';
+import { ListOrdered, FolderInput, PackagePlus, RotateCcw, GitMerge, BarChart3, Disc, Download, FileAudio, ListEnd, ListMusic, ListPlus, ListStart, Pencil, Replace, Play, Plus, Shuffle, User, Layers, Search, Check, Eye, EyeOff, Trash2, Vault, Ban, Bell, BellOff, ClipboardPaste, RefreshCw, FolderOpen, ArrowDownToLine } from 'lucide-react';
+import { keepOffline } from '../lib/files.ts';
 import { shuffleWithRules } from '@turbomusic/core';
 import { useLibrary, type Library } from '../lib/derive.ts';
 import { useEditor } from '../lib/editor.ts';
@@ -37,11 +38,6 @@ export function useTrackListActions() {
         { label: () => (readShuffle() ? 'Play last (shuffled)' : 'Play last'), icon: <ListEnd size={15} />, run: () => ordered().forEach((id) => enqueue(id, 'last', label)), disabled: none } as MenuItem,
         // each goes right after the one before it, so "next" keeps the order (the shuffled order when Shuffle is on)
         { label: () => (readShuffle() ? 'Play next (shuffled)' : 'Play next'), icon: <ListStart size={15} />, run: () => [...ordered()].reverse().forEach((id) => enqueue(id, 'next', label)), disabled: none } as MenuItem,
-        // only while something is playing: the lineup is what comes after it
-        ...(hasCurrent ? [
-          { label: () => (readShuffle() ? 'Replace lineup (shuffled)' : 'Replace lineup'), icon: <Replace size={15} />, run: () => replaceRest(ordered(), source), disabled: none } as MenuItem,
-          { label: () => (readShuffle() ? 'Add to lineup (shuffled)' : 'Add to lineup'), icon: <ListPlus size={15} />, run: () => appendRest(ordered()), disabled: none } as MenuItem,
-        ] : []),
       ]),
     ];
   };
@@ -106,6 +102,7 @@ export function useAlbumMenuItems() {
       ...(full && planConvertToSingle(lib, album) ? [{ label: 'Convert to a single…', icon: <Disc size={15} />, run: () => convert(album) }] : []),
     ]),
     ...(full ? group('Files and status', <FileAudio size={15} />, [
+      { label: 'Keep offline (save the songs on this device)', icon: <ArrowDownToLine size={15} />, run: () => void keepOffline(ids.flatMap((id) => lib.trackById.get(id)?.file ?? []), () => undefined) } as MenuItem,
       { label: 'Add audio files…', icon: <FileAudio size={15} />, run: () => edit({ kind: 'upload', id: album.id }) } as MenuItem,
       { label: 'New release…', icon: <PackagePlus size={15} />, run: () => edit({ kind: 'new-release', id: album.id }) } as MenuItem,
       (album as { complete?: boolean }).complete

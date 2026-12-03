@@ -5,6 +5,7 @@ import type { Track } from '../lib/derive.ts';
 import { useStore } from '../lib/store.ts';
 import { addMemory, removeMemory } from '../lib/memories.ts';
 import { cn } from '../lib/cn.ts';
+import { addPendingThumb, clearPendingThumb } from '../lib/pendingThumbs.ts';
 
 /**
  * Thumbs up / down (a half-weight Elo vote on this track alone) over a memories counter. The two rows are the same
@@ -26,15 +27,15 @@ function flushVotes() {
   if (!batch.length) return;
   const put = useStore.getState().put;
   const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-  const save = () => { for (const v of batch) put('votes', v); };
+  const save = () => { for (const v of batch) { put('votes', v); clearPendingThumb(v.trackAId); } };
   // whatever happens the votes are saved within 1.5 s of the idle slot being asked for
   if (idle) idle(save, { timeout: 1500 }); else setTimeout(save, 0);
 }
 function queueVote(v: VoteData) { queued.push(v); clearTimeout(flushTimer); flushTimer = setTimeout(flushVotes, 150); }
 if (typeof window !== 'undefined') {
   // a vote waiting for its slot must not be lost when the app is closed or sent to the background
-  window.addEventListener('pagehide', () => { const b = queued.splice(0); const put = useStore.getState().put; for (const v of b) put('votes', v); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { const b = queued.splice(0); const put = useStore.getState().put; for (const v of b) put('votes', v); } });
+  window.addEventListener('pagehide', () => { const b = queued.splice(0); const put = useStore.getState().put; for (const v of b) { put('votes', v); clearPendingThumb(v.trackAId); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { const b = queued.splice(0); const put = useStore.getState().put; for (const v of b) { put('votes', v); clearPendingThumb(v.trackAId); } } });
 }
 
 export function RateBlock({ track, className }: { track: Track; className?: string }) {
@@ -45,6 +46,7 @@ export function RateBlock({ track, className }: { track: Track; className?: stri
   const thumb = (boost: 1 | -1) => {
     const data: VoteData = { trackAId: track.id, trackBId: '', winnerId: null, isEqual: false, boost, timestamp: Date.now() };
     setPulse((p) => ({ n: (p?.n ?? 0) + 1, dir: boost, id: track.id }));
+    addPendingThumb(track.id); // the badge counts it now; the save follows
     queueVote(data);
   };
   return (

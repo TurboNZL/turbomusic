@@ -46,14 +46,14 @@ export function MiniQueue({ anchor }: { anchor: HTMLElement | null }) {
       <div className="max-h-[55vh] overflow-y-auto py-1">
         {current && <><div className="px-3 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Now playing</div>
           <div className="mx-1 rounded-theme bg-accent/10">{row(current.id, -1, false)}</div></>}
-        {q.user.length > 0 && head('Queue · added by you', q.user.length, shuffleQueued, clearQueued)}
+        {q.user.length > 0 && head('Lineup · added by you', q.user.length, shuffleQueued, clearQueued)}
         {q.user.map((id, i) => row(id, i, true))}
         {q.active.length > 0 && head(from ? `Lineup · from ${from.text}` : 'Lineup · the rest of the album or list', q.active.length, shuffleRest, clearRest)}
         {q.active.slice(0, 30).map((id, i) => row(id, i, false))}
         {q.active.length > 30 && <div className="px-3 py-1 text-xs text-muted">and {q.active.length - 30} more</div>}
         {(q.parked ?? []).map((g, gi) => { const gl = sourceLabel(lib, g.source); return (
           <div key={`p${gi}`}>
-            {head(gl ? `Waiting · from ${gl.text}` : 'Waiting · an earlier lineup', 0, () => undefined, () => usePlayer.getState().dropParked(gi))}
+            {head(gl ? `Lineup · from ${gl.text}` : 'Lineup · an earlier list', 0, () => undefined, () => usePlayer.getState().dropParked(gi))}
             {g.ids.slice(0, 15).map((id, i) => row(id, i, false))}
             {g.ids.length > 15 && <div className="px-3 py-1 text-xs text-muted">and {g.ids.length - 15} more</div>}
           </div>); })}

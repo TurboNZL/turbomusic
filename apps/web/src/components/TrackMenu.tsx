@@ -32,10 +32,6 @@ export function useTrackMenuItems() {
       ...group('Queue', <ListEnd size={15} />, [
         { label: 'Play last', icon: <ListEnd size={15} />, run: () => enqueue(t.id, 'last'), disabled: !canPlay(t) } as MenuItem,
         { label: 'Play next', icon: <ListStart size={15} />, run: () => enqueue(t.id, 'next'), disabled: !canPlay(t) } as MenuItem,
-        ...(hasCurrent ? [
-          { label: 'Replace lineup', icon: <Replace size={15} />, run: () => replaceRest([t.id], { type: 'search', id: t.title }), disabled: !canPlay(t) } as MenuItem,
-          { label: 'Add to lineup', icon: <ListPlus size={15} />, run: () => appendRest([t.id]), disabled: !canPlay(t) } as MenuItem,
-        ] : []),
       ]),
       { label: 'Add to playlist', icon: <ListMusic size={15} />, flyout: () => <PlaylistFlyout trackId={t.id} /> },
       { counter: { label: 'Memories', icon: <Brain size={15} />, value: memories, onMinus: () => removeMemory(t.id), onPlus: () => addMemory(t.id), minusDisabled: memories < 1 } },
