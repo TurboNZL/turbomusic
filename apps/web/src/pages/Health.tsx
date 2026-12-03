@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Layers, CalendarCheck, CheckCircle2, ChevronDown, ClipboardPaste, Eraser, GitMerge, ImageDown, Search, Tags, UserRound, X } from 'lucide-react';
+import { Layers, CalendarCheck, CalendarDays, CheckCircle2, ChevronDown, ClipboardPaste, Copy, Eraser, GitMerge, Image as ImageIcon, ImageDown, Link2, Search, Sparkles, StickyNote, Tags, TriangleAlert, UserRound, Volume2, AudioWaveform, PenLine, X } from 'lucide-react';
 import { HealthHero } from '../components/HealthHero.tsx';
 import { AudioQualityCard, MissingAudioCard } from '../components/AudioTools.tsx';
 import { AlbumSuggestions } from '../components/AlbumSuggestions.tsx';
@@ -48,6 +48,16 @@ const GROUP: Record<string, string> = {
   'no-youtube': 'Links', 'no-youtube-album': 'Links', 'no-spotify': 'Links', 'no-genius': 'Links',
 };
 const groupOf = (id: string) => GROUP[id] ?? 'Tidying up';
+/** each group has its own colour and icon, so a long page reads at a glance */
+const GROUP_LOOK: Record<string, { icon: typeof Sparkles; tone: string; bar: string }> = {
+  'Things that stop music playing': { icon: TriangleAlert, tone: 'bg-bad/15 text-bad', bar: 'bg-bad' },
+  'Missing or wrong information': { icon: PenLine, tone: 'bg-warn/15 text-warn', bar: 'bg-warn' },
+  Links: { icon: Link2, tone: 'bg-accent/15 text-accent', bar: 'bg-accent' },
+  'Tidying up': { icon: Sparkles, tone: 'bg-good/15 text-good', bar: 'bg-good' },
+};
+const lookOf = (id: string) => GROUP_LOOK[groupOf(id)] ?? GROUP_LOOK['Tidying up'];
+/** a more specific icon for a check, by what it is about */
+const iconOf = (id: string) => /quality|fake/.test(id) ? AudioWaveform : /audio|source|dead/.test(id) ? Volume2 : /cover|image/.test(id) ? ImageIcon : /artist|lead/.test(id) ? UserRound : /genre/.test(id) ? Tags : /date/.test(id) ? CalendarDays : /dup|merge/.test(id) ? Copy : /youtube|spotify|genius/.test(id) ? Link2 : /note/.test(id) ? StickyNote : lookOf(id).icon;
 const priority = (id: string) => { const i = PRIORITY.indexOf(id); return i < 0 ? 500 : i; };
 
 export function HealthPage() {
@@ -136,18 +146,19 @@ export function HealthPage() {
       <div className="grid gap-4 md:grid-cols-2"><MissingAudioCard /><AudioQualityCard /></div>
       {ordered.map((c, idx) => (
         <Fragment key={c.id}>
-        {idx !== firstClear && c.items.length > 0 && (idx === 0 || groupOf(ordered[idx - 1].id) !== groupOf(c.id) || ordered[idx - 1].items.length === 0) && <h2 className="pt-2 text-sm font-semibold uppercase tracking-wider text-muted">{groupOf(c.id)}</h2>}
-        {idx === firstClear && <h2 className="pt-2 text-sm font-semibold uppercase tracking-wider text-muted">Nothing to fix ({ordered.length - firstClear})</h2>}
-        <section className="card overflow-hidden">
+        {idx !== firstClear && c.items.length > 0 && (idx === 0 || groupOf(ordered[idx - 1].id) !== groupOf(c.id) || ordered[idx - 1].items.length === 0) && <h2 className="flex items-center gap-2 pt-3 text-sm font-semibold uppercase tracking-wider text-muted"><span className={cn('grid h-6 w-6 place-items-center rounded-full', lookOf(c.id).tone)}>{(() => { const G = lookOf(c.id).icon; return <G size={13} />; })()}</span>{groupOf(c.id)}</h2>}
+        {idx === firstClear && <h2 className="flex items-center gap-2 pt-3 text-sm font-semibold uppercase tracking-wider text-muted"><span className="grid h-6 w-6 place-items-center rounded-full bg-good/15 text-good"><CheckCircle2 size={13} /></span>Nothing to fix ({ordered.length - firstClear})</h2>}
+        <section className={cn('card overflow-hidden border-l-4', c.items.length ? '' : 'opacity-80')} style={{ borderLeftColor: `hsl(var(${c.items.length ? ({ 'bg-bad': '--bad', 'bg-warn': '--warn', 'bg-accent': '--accent', 'bg-good': '--good' } as Record<string, string>)[lookOf(c.id).bar] : '--good'}))` }}>
           <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
-            {c.items.length ? <span className="min-w-8 rounded-full bg-warn/20 px-2 py-0.5 text-center text-xs font-semibold tabular-nums text-warn">{c.items.length}</span> : <CheckCircle2 size={18} className="text-good" />}
+            <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full', c.items.length ? lookOf(c.id).tone : 'bg-good/15 text-good')}>{(() => { const I = iconOf(c.id); return <I size={16} />; })()}</span>
+            {c.items.length > 0 && <span className={cn('min-w-8 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums', lookOf(c.id).tone)}>{c.items.length}</span>}
             <span className="flex-1 text-sm font-medium">{c.title}</span>
             <ChevronDown size={16} className={cn('text-muted transition-transform', open === c.id && 'rotate-180')} />
           </button>
           {open === c.id && c.items.length === 0 && <div className="space-y-2 border-t border-line px-4 py-3"><p className="text-xs text-muted">{c.why}</p><p className="text-sm text-good">Nothing to fix here.</p>{c.id === 'needs-source' && <AlbumSuggestions />}</div>}
           {open === c.id && c.items.length > 0 && (
             <div className="border-t border-line">
-              <p className="px-4 py-2 text-xs text-muted">{c.why}</p>
+              <p className="line-clamp-2 px-4 py-2 text-xs text-muted" title={c.why}>{c.why}</p>
               {c.id === 'needs-source' && <div className="px-4 pb-3"><AlbumSuggestions /></div>}
               {c.id === 'album-no-cover' && <div className="flex flex-wrap items-center gap-3 px-4 pb-2">
                 <button className="btn" disabled={!configured || covers?.running} onClick={() => void fillCovers(c.items.map((i) => i.id))}><ImageDown size={15} />Try YouTube thumbnails</button>
