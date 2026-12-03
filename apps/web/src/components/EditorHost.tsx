@@ -28,7 +28,7 @@ import { TrackDetails } from './TrackDetails.tsx';
 import { ImportDialog } from './ImportDialog.tsx';
 import { logJournal } from '../lib/journal.ts';
 import { Sortable } from './Sortable.tsx';
-import { newAlbumData, newTrackData, inheritFromAlbum, appendTrack, moveTrack, removeTrack, cleanCredits, hasLead, leadCredit, LEAD_ROLE, withLeadFallback, ownCreditsFromAlbum } from '../lib/defaults.ts';
+import { newAlbumData, newTrackData, inheritFromAlbum, appendTrack, moveTrack, removeTrack, cleanCredits, hasLead, leadCredit, LEAD_ROLE, withLeadFallback, isFeatured, ownCreditsFromAlbum } from '../lib/defaults.ts';
 import { statsPath } from '../lib/entityStats.ts';
 import { defaultChoice, defaultRelease, planAddToAlbum, type ReleaseChoice } from '../lib/albumOps.ts';
 import { albumCover, coverPicked, coverPool } from '../lib/covers.ts';
@@ -151,20 +151,14 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
         // turning it off starts from the album's genres, so nothing disappears
         setT((p) => ({ ...p!, genresFromAlbum: on, genres: !on && !(p!.genres ?? []).length ? [...(selAlbum?.genres ?? [])] : p!.genres }));
       }} />Use the album's genres{selAlbum ? ` (${selAlbum.title})` : ''}</label>}
-      {albumSel && <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={!!t.syncWithAlbumCredits} onChange={(e) => {
-        const on = e.target.checked;
-        // Switching to track-specific credits starts from what the track showed: while it followed its album that was the album's credits
-        // (all of a duo's leads), plus anything of its own it stored. A track that already had its own credits keeps them.
-        setT((p) => {
-          const wasFollowing = !!track.syncWithAlbumCredits && hasLead(albumCredits); // as the record was when opened, not as the box was a moment ago
-          return { ...p!, syncWithAlbumCredits: on, genresFromAlbum: genresFromAlbum,
-            credits: !on && (wasFollowing || !hasLead(p!.credits ?? [])) ? ownCreditsFromAlbum(albumCredits, p!.credits ?? []) : p!.credits,
-            genres: !on && wasFollowing && !genresFromAlbum && !(p!.genres ?? []).length ? [...(selAlbum?.genres ?? [])] : p!.genres };
-        });
-      }} />Credits follow the album's{selAlbum ? ` (${selAlbum.title})` : ''}</label>}
-      <Field label={follows ? 'Credits (from the album)' : 'Credits'}>{follows
-        ? <CreditsEditor readOnly value={albumCredits} onChange={() => undefined} />
-        : <CreditsEditor requireLead value={t.credits ?? []} onChange={(v) => set('credits', v)} />}</Field>
+      <Field label="Credits" hint={follows ? 'The same as the album’s until you change them.' : undefined}>
+        <CreditsEditor requireLead value={follows ? albumCredits : t.credits ?? []}
+          onChange={(v) => follows
+            // the first change makes them this track's own: they start as the album's, with the track's featured artists kept
+            ? setT((p) => ({ ...p!, syncWithAlbumCredits: false, genresFromAlbum, credits: [...v, ...(p!.credits ?? []).filter(isFeatured)], genres: genresFromAlbum ? p!.genres : (p!.genres?.length ? p!.genres : [...(selAlbum?.genres ?? [])]) }))
+            : set('credits', v)} />
+        {!follows && albumSel && hasLead(albumCredits) && <button type="button" className="btn btn-ghost mt-1 !py-1 text-xs" onClick={() => setT((p) => ({ ...p!, syncWithAlbumCredits: true, genresFromAlbum, credits: (p!.credits ?? []).filter(isFeatured) }))}>Use the album’s credits again</button>}
+      </Field>
       {follows && <Field label="Featured artists" hint="Added on this track only; the credits above stay the album's."><FeaturedEditor value={t.credits ?? []} onChange={(v) => set('credits', v)} /></Field>}
       {albumSel && genresFromAlbum && <Field label="Genres (from the album)"><div className="flex flex-wrap gap-1.5">{(selAlbum?.genres ?? []).length ? selAlbum!.genres.map((g) => <span key={g} className="chip">{g}</span>) : <span className="text-sm text-muted">The album has no genre yet.</span>}</div></Field>}
       {(!albumSel || !genresFromAlbum) && <Field label="Genres"><TagInput value={t.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>}

@@ -166,12 +166,12 @@ export function CreditsEditor({ value, onChange, requireLead, readOnly }: { valu
         {c.role.map((r) => <span key={r} className="chip">{r}</span>)}</div>))}</div>
   );
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {value.map((c, i) => (
-        <div key={i} className="space-y-2 rounded-theme border border-line p-3">
-          <div className="flex items-start gap-2"><div className="flex-1"><ArtistSelect value={c.artistId} onChange={(id) => set(i, { ...c, artistId: id })} /></div>
-            <button type="button" className="btn btn-ghost !p-2" aria-label="Remove credit" onClick={() => onChange(value.filter((_, j) => j !== i))}><X size={15} /></button></div>
-          <TagInput placeholder="Add role, press Enter" value={c.role} onChange={(role) => set(i, { ...c, role })} suggestions={lib.roles.map((r) => r.name)} />
+        <div key={i} className="flex flex-wrap items-start gap-2 rounded-theme border border-line p-2">
+          <div className="min-w-[11rem] flex-1"><ArtistSelect value={c.artistId} onChange={(id) => set(i, { ...c, artistId: id })} /></div>
+          <div className="min-w-[11rem] flex-1"><TagInput placeholder="Add role, press Enter" value={c.role} onChange={(role) => set(i, { ...c, role })} suggestions={lib.roles.map((r) => r.name)} /></div>
+          <button type="button" className="btn btn-ghost !p-2" aria-label="Remove credit" onClick={() => onChange(value.filter((_, j) => j !== i))}><X size={15} /></button>
         </div>))}
       {requireLead && !hasLead(value) && <div role="alert" className="rounded-theme bg-warn/15 p-3 text-sm text-warn">Add a credit with the role “{LEAD_ROLE}”. That is how the artist is set.</div>}
       <div className="flex flex-wrap gap-2">
