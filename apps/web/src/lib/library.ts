@@ -186,7 +186,10 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
   const albumTitles = new Map(rawAlbums.map((a) => [a.id, a.title]));
   const allReleases = live<ReleaseData>(rows.releases).map((r) => ({ ...r, named: !!r.title?.trim(), title: r.title?.trim() || albumTitles.get(r.albumId) || '' }));
   // a release can only be a single while it holds exactly one song; a longer one marked by mistake is an ordinary release
-  const isSingle = (r: (typeof allReleases)[number]) => !!r.single && (r.trackIds ?? []).length === 1;
+  // a release of one song on an album with other songs IS the song's single there, unless it was explicitly unmarked (`single: false`)
+  const songsOfAlbum = new Map<string, Set<string>>();
+  for (const r of allReleases) { const s = songsOfAlbum.get(r.albumId) ?? new Set<string>(); for (const id of r.trackIds ?? []) s.add(id); songsOfAlbum.set(r.albumId, s); }
+  const isSingle = (r: (typeof allReleases)[number]) => (r.trackIds ?? []).length === 1 && (r.single ?? (songsOfAlbum.get(r.albumId)?.size ?? 0) > 1);
   const releases = allReleases.filter((r) => !isSingle(r)), singleReleases = allReleases.filter(isSingle);
   // the album's cover is its picked one, else its default release's (see covers.ts); everything below sees the derived cover
   const defaultRel = (a: Row<AlbumData>) => { const mine = releases.filter((r) => r.albumId === a.id); return mine.find((r) => r.id === a.defaultReleaseId) ?? [...mine].sort((x, y) => y.trackIds.length - x.trackIds.length)[0]; };

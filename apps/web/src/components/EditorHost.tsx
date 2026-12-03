@@ -549,7 +549,7 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
   const album = lib.albumById.get(existing?.albumId ?? albumId ?? '');
   const [added, setAdded] = useState<string[]>([]);
   const [gone, setGone] = useState<string[]>([]);
-  const [r, setR] = useState<ReleaseData | null>(() => existing ? { ...existing } : album ? { albumId: album.id, title: '', cover: null, releaseDate: siblingDate(lib.releases.filter((x) => x.albumId === album.id), album.defaultReleaseId), trackIds: [...album.trackIds] } : null);
+  const [r, setR] = useState<ReleaseData | null>(() => existing ? { ...existing, single: lib.singleReleases.some((x) => x.id === releaseId) } : album ? { albumId: album.id, title: '', cover: null, releaseDate: siblingDate(lib.releases.filter((x) => x.albumId === album.id), album.defaultReleaseId), trackIds: [...album.trackIds] } : null);
   if (!r || !album) return null;
   const live = r.trackIds.filter((id) => lib.trackById.has(id));
   const lookup = releaseDateQuery(lib, { albumId: album.id, trackIds: live });
@@ -557,7 +557,7 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
     if (added.length) { const raw = useStore.getState().rows.albums.get(album.id)?.data as AlbumData | undefined; patch('albums', album.id, { covers: [...new Set([...(raw?.covers ?? []), ...added])] }); }
     const name = r.single && live.length === 1 ? '' : r.title.trim();
     if (name && !lib.releaseNames.some((n) => n.name.toLowerCase() === name.toLowerCase())) put('releaseNames', { name }); // a new name joins the reusable list
-    put('releases', { ...r, single: r.single && live.length === 1 ? true : undefined, title: name, trackIds: live }, releaseId); onClose();
+    put('releases', { ...r, single: live.length === 1 ? !!r.single : undefined, title: name, trackIds: live }, releaseId); onClose();
   };
   return (
     <Modal title={releaseId ? 'Edit release' : `New release of ${album.title}`} onClose={onClose} footer={<>
@@ -572,7 +572,7 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
             removeCoverFromAlbum(album.id, h); setGone((x) => [...x, h]); setAdded((x) => x.filter((y) => y !== h));
             if (r.cover === h) setR({ ...r, cover: null });
           }} /></Field>
-      {(live.length === 1 || r.single) && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={!!r.single && live.length === 1} disabled={live.length !== 1} onChange={(e) => setR({ ...r, single: e.target.checked || undefined, title: e.target.checked ? '' : r.title })} />
+      {(live.length === 1 || r.single) && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={!!r.single && live.length === 1} disabled={live.length !== 1} onChange={(e) => setR({ ...r, single: e.target.checked, title: e.target.checked ? '' : r.title })} />
         <span><span className="font-medium">This release is a single</span><span className="block text-xs text-muted">One song that came out on its own. It needs no name, is listed under the album’s releases as a single, shows on the Singles page and opens that song’s stats page. Only a release of exactly one song can be a single.</span></span></label>}
       {!(r.single && live.length === 1) && <Field label="Release name" hint="Pick a name you have used before or type a new one. Leave it blank to call the release after the album.">
         <Select value={r.title} onChange={(v) => setR({ ...r, title: v })} searchable placeholder={`Same as the album (${album.title})`}
