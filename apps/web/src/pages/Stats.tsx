@@ -62,17 +62,11 @@ function Overview({ s, lib, range }: { s: ListenStats; lib: ReturnType<typeof us
   );
 }
 
-function Top({ s, byTime, lib }: { s: ListenStats; byTime: boolean; lib: ReturnType<typeof useLibraryLive> }) {
-  const [view, setView] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem('turbomusic.statsTopView') === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } });
-  const choose = (v: 'grid' | 'list') => { setView(v); try { localStorage.setItem('turbomusic.statsTopView', v); } catch { /* private window */ } };
+function Top({ s, byTime, lib, view }: { s: ListenStats; byTime: boolean; lib: ReturnType<typeof useLibraryLive>; view: 'grid' | 'list' }) {
   const rows = (list: TopRow[], kind: 'artist' | 'album' | 'track') => [...list].sort((a, b) => (byTime ? b.ms - a.ms : b.plays - a.plays)).slice(0, 25).map((r) => ({ key: r.key, label: r.label, sub: r.sub, img: pic(lib, kind, r.id, r.label), value: byTime ? r.ms : r.plays, extra: byTime ? `${r.plays.toLocaleString()} plays` : fmtHours(r.ms), to: r.id ? statsPath(kind, r.id) : undefined }));
   const unit = byTime ? fmtHours : (n: number) => n.toLocaleString();
   return (
     <div className="space-y-4">
-      <div className="flex justify-end" role="group" aria-label="View">
-        <button className={cn('btn !rounded-r-none !py-1 !text-xs', view === 'grid' && 'btn-accent')} aria-pressed={view === 'grid'} onClick={() => choose('grid')}><LayoutGrid size={13} />Grid</button>
-        <button className={cn('btn !rounded-l-none !py-1 !text-xs', view === 'list' && 'btn-accent')} aria-pressed={view === 'list'} onClick={() => choose('list')}><List size={13} />List</button>
-      </div>
       {view === 'grid'
         ? <TopGrid artists={s.topArtists} albums={s.topAlbums} tracks={s.topTracks} byTime={byTime} />
         : <div className="grid gap-4 xl:grid-cols-3">
@@ -251,6 +245,8 @@ export function StatsPage() {
   const [filter, setFilterState] = useState<StatsFilter>(loadFilter);
   const setFilter = (f: StatsFilter) => { setFilterState(f); saveFilter(f); };
   const [byTime, setByTime] = useState(false);
+  const [topView, setTopView] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem('turbomusic.statsTopView') === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } });
+  const chooseView = (v: 'grid' | 'list') => { setTopView(v); try { localStorage.setItem('turbomusic.statsTopView', v); } catch { /* private window */ } };
   const [dialog, setDialog] = useState<'manage' | null>(null);
   const listens = useMemo(() => buildListens(lib), [lib]);
   // the extras (source, skips, platform, time of day, words, library chips), then the range and the shortest play that counts
@@ -280,11 +276,20 @@ export function StatsPage() {
       </div>
       {tab !== 'library' && (
         <div className="space-y-2">
-          <StatsFilters value={filter} onChange={setFilter} listens={listens} />
-          {tab === 'top' && <label className="flex items-center justify-end gap-1.5 text-xs text-muted"><input type="checkbox" checked={byTime} onChange={(e) => setByTime(e.target.checked)} />Rank by time</label>}
+          {/* the filters and the Top tab's own switches (rank by time, grid or list) are one control strip */}
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="min-w-0 flex-1"><StatsFilters value={filter} onChange={setFilter} listens={listens} /></div>
+            {tab === 'top' && <div className="flex shrink-0 items-center gap-3 rounded-theme border border-line bg-surface px-3 py-1.5">
+              <label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={byTime} onChange={(e) => setByTime(e.target.checked)} />Rank by time</label>
+              <div className="flex" role="group" aria-label="View">
+                <button className={cn('btn !rounded-r-none !py-1 !text-xs', topView === 'grid' && 'btn-accent')} aria-pressed={topView === 'grid'} onClick={() => chooseView('grid')}><LayoutGrid size={13} />Grid</button>
+                <button className={cn('btn !rounded-l-none !py-1 !text-xs', topView === 'list' && 'btn-accent')} aria-pressed={topView === 'list'} onClick={() => chooseView('list')}><List size={13} />List</button>
+              </div>
+            </div>}
+          </div>
         </div>)}
       {tab === 'overview' && <Overview s={s} lib={lib} range={range} />}
-      {tab === 'top' && <Top s={s} byTime={byTime} lib={lib} />}
+      {tab === 'top' && <Top s={s} byTime={byTime} lib={lib} view={topView} />}
       {tab === 'activity' && <Activity s={s} />}
       {tab === 'history' && <Timeline listens={shown} lib={lib} />}
       {tab === 'library' && <LibraryTab />}
