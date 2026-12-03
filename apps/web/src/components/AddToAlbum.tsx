@@ -42,17 +42,12 @@ export function ReleaseChoicePicker({ albumId, trackTitle, hasOwnCover, cover, v
     <fieldset className="space-y-2 rounded-theme border border-line p-3">
       <legend className="px-1 text-sm font-medium">Releases of {album.title}</legend>
       <p className="text-xs text-muted">{hasOwnCover
-        ? 'This track has its own cover, so it starts as a release of its own. You can also add it to existing releases.'
+        ? 'This track has its own cover, so it starts as the album’s single. You can also add it to existing releases.'
         : 'This track has no cover of its own, so it joins the default release. Pick others if it belongs on them too.'}</p>
       <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" checked={value.newRelease} onChange={(e) => onChange({ ...value, newRelease: e.target.checked })} />
+        <input type="checkbox" checked={value.newRelease || !!value.asSingle} onChange={(e) => onChange({ ...value, newRelease: e.target.checked, asSingle: false })} />
         <Cover hash={cover} seed={trackTitle} className="h-9 w-9 shrink-0" />
-        <span className="min-w-0 flex-1"><span className="block truncate font-medium">New release: {trackTitle}</span><span className="block text-xs text-muted">{hasOwnCover ? 'uses the track’s cover' : 'no cover'}</span></span>
-      </label>
-      <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" checked={!!value.asSingle} onChange={(e) => onChange({ ...value, asSingle: e.target.checked })} />
-        <Cover hash={cover} seed={trackTitle} className="h-9 w-9 shrink-0" />
-        <span className="min-w-0 flex-1"><span className="block truncate font-medium">Keep it as a single too</span><span className="block text-xs text-muted">a release marked single: no name needed, it stays on the Singles page with its own stats page</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate font-medium">Single in {album.title}</span><span className="block text-xs text-muted">{hasOwnCover ? 'uses the song’s own cover and date; ' : ''}it stays on the Singles page and opens the song’s own page</span></span>
       </label>
       {releases.map((r) => (
         <label key={r.id} className="flex items-center gap-3 text-sm">

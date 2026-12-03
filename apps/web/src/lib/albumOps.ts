@@ -55,8 +55,9 @@ export function planAddToAlbum(lib: Library, raw: TrackData, trackId: string, al
     trackAlbums: [{ albumId: album.id, order: album.trackIds.length }, ...(raw.albums ?? []).filter((l) => l.albumId !== album.id)],
     trackOrder: appendTrack(album.trackIds, trackId),
     releaseAppends,
-    singleRelease: choice.asSingle ? singleReleaseFor(album.id, trackId, raw.cover ?? null, raw.releaseDate ?? null) : null,
-    newRelease: choice.newRelease ? { albumId: album.id, title: raw.title, cover: raw.cover ?? null, releaseDate: raw.releaseDate ?? null, trackIds: [trackId] } : null,
+    // a release of one song IS the song's single on that album (marked single, no name): "new release" and "keep it as a single" are one thing now
+    singleRelease: null,
+    newRelease: choice.newRelease || choice.asSingle ? singleReleaseFor(album.id, trackId, raw.cover ?? null, raw.releaseDate ?? null) : null,
   };
 }
 

@@ -71,11 +71,11 @@ describe('adding a track to an album', () => {
   const album = lib.albumById.get('al')!;
   const raw = (id: string) => data.find((r) => r.id === id)!.data as unknown as TrackData;
 
-  it('with its own cover it becomes a release of its own, carrying that cover', () => {
+  it('with its own cover it becomes the album\'s single (a one-song release marked single, no name), carrying that cover', () => {
     const choice = defaultChoice(lib, album, true);
     expect(choice).toEqual({ releaseIds: [], newRelease: true });
     const plan = planAddToAlbum(lib, raw('s1'), 's1', album, choice);
-    expect(plan.newRelease).toEqual({ albumId: 'al', title: 'Single with cover', cover: 'single-art', releaseDate: null, trackIds: ['s1'] });
+    expect(plan.newRelease).toEqual({ albumId: 'al', title: '', cover: 'single-art', releaseDate: null, trackIds: ['s1'], single: true });
     expect(plan.releaseAppends).toEqual([]);
     expect(plan.trackAlbums[0]).toEqual({ albumId: 'al', order: 3 });
     expect(plan.trackOrder).toEqual([...album.trackIds, 's1']);
