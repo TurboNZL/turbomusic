@@ -2,7 +2,8 @@ import { autoUpdater } from 'electron-updater';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { app } from 'electron';
+import { app, session } from 'electron';
+import { blockmapRedirect } from './blockmapUrl.ts';
 import { debInstallScript, describePkexec, hasNoNewPrivs, NO_NEW_PRIVS_MESSAGE, outsideTree, installedMatches, manualInstallCommand, TERMINALS, terminalInstallScript } from './debInstall.ts';
 import { describeError } from './updateErrors.ts';
 
@@ -37,6 +38,8 @@ export class Updates {
     if (!this.packaged) { this.set({ status: 'disabled', message: 'Updates work in the installed app, not in a development run.' }); return; }
     // the project's releases are often marked pre-release, which the default "latest stable" lookup ignores
     autoUpdater.allowPrerelease = true;
+    // blockmaps live on the `updates` release, not beside the installers (a missing one only means a full download)
+    try { session.defaultSession.webRequest.onBeforeRequest({ urls: ['https://github.com/*/releases/download/*/*.blockmap'] }, (d, cb) => { const to = blockmapRedirect(d.url, REPO.owner, REPO.repo); cb(to ? { redirectURL: to } : {}); }); } catch { /* no session: full downloads */ }
     if (this.channel) autoUpdater.channel = this.channel; // the server edition has its own update feed (server.yml), apart from the desktop app's latest.yml
     autoUpdater.autoDownload = true;
     // a .deb install needs root, which electron-updater asks for with a blocking pkexec call (it freezes the app and fails

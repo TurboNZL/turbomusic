@@ -239,8 +239,8 @@ jobs:
           VERSION='${{ needs.version.outputs.version }}'
           mkdir feeds
           # the update feeds are not for people: they go on a rolling "updates" release, with every file named by its full address on this
-          # release, so the release page lists the downloads. Blockmaps stay here: electron-updater looks for <installer url>.blockmap, so they
-          # must sit beside the installer for differential (smaller) updates to work.
+          # release, so the release page lists only the downloads. Blockmaps (small, for differential updates) go there too, one per installer
+          # and never deleted (the updater also needs the previous version's); the apps redirect their .blockmap requests to it (blockmapUrl.ts).
           for y in files/*.yml; do
             python3 - "$y" "$VERSION" "feeds/$(basename "$y")" <<'PY'
           import os, re, sys
@@ -254,6 +254,7 @@ jobs:
           open(out, "w").write("\n".join(lines) + "\n")
           PY
           done
+          mv files/*.blockmap feeds/ 2>/dev/null || true
           rm -f files/*.yml
           gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes "Commit ${GITHUB_SHA::7}.
 
