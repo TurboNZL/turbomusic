@@ -238,8 +238,9 @@ jobs:
         run: |
           VERSION='${{ needs.version.outputs.version }}'
           mkdir feeds
-          # the update feeds (and blockmaps) are not for people: they go on a rolling "updates" release, with every file named by its full address
-          # on this release, so the release page lists only the downloads. Blockmaps are left out (no differential downloads).
+          # the update feeds are not for people: they go on a rolling "updates" release, with every file named by its full address on this
+          # release, so the release page lists the downloads. Blockmaps stay here: electron-updater looks for <installer url>.blockmap, so they
+          # must sit beside the installer for differential (smaller) updates to work.
           for y in files/*.yml; do
             python3 - "$y" "$VERSION" "feeds/$(basename "$y")" <<'PY'
           import os, re, sys
@@ -247,14 +248,13 @@ jobs:
           base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{ver}/"
           lines = []
           for l in open(src).read().splitlines():
-              if re.match(r"\s*blockMapSize:", l): continue
               m = re.match(r"(\s*(?:- )?(?:url|path):\s*)(\S+)$", l)
               if m and not m.group(2).startswith("http"): l = m.group(1) + base + m.group(2)
               lines.append(l)
           open(out, "w").write("\n".join(lines) + "\n")
           PY
           done
-          rm -f files/*.yml files/*.blockmap
+          rm -f files/*.yml
           gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes "Commit ${GITHUB_SHA::7}.
 
           **turbomusic**: the app (.apk Android, .deb or .AppImage Linux, .exe Windows installer). It can add the server itself from the welcome tour or Settings.

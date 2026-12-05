@@ -7,5 +7,5 @@
   "extraResources": [{ "from": "../web/dist", "to": "web" }],
   "publish": [{ "provider": "generic", "url": "https://github.com/TurboNZL/turbomusic/releases/download/updates", "channel": "server" }],
   "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
-  "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "TurboMusic Server", "artifactName": "turbomusic-server-${version}.${ext}", "differentialPackage": false }
+  "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "TurboMusic Server", "artifactName": "turbomusic-server-${version}.${ext}" }
 }

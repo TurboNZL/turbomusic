@@ -91,7 +91,6 @@
     },
     "nsis": {
       "artifactName": "turbomusic-${version}.${ext}",
-      "differentialPackage": false,
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

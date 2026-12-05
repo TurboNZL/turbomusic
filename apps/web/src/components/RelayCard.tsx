@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { api, useStore } from '../lib/store.ts';
+import { Api } from '../lib/api.ts';
+import { serverAppUrl, useServerApp } from '../lib/serverApp.ts';
 import type { RelayStatus } from '../lib/api.ts';
 import { decodePairCode } from '../lib/pairCode.ts';
 
@@ -8,10 +10,38 @@ const fmt = (mb: number) => (mb === 0 ? 'no limit' : mb >= 1024 ? `${(mb / 1024)
 const bytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
 const STOPS = [0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]; // 0 = no limit sits at the far right below
 
+/**
+ * Relay mode for the server app on this phone: the app is already connected to your main server, so one switch makes the phone's own
+ * server follow it (address and keys come from this device's settings). With no main server, there is nothing to relay.
+ */
+function RelaySwitch() {
+  const { status, up } = useServerApp();
+  const s = useStore((x) => x.settings);
+  const [st, setSt] = useState<RelayStatus | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const local = status?.installed && up ? new Api({ serverUrl: serverAppUrl(status.port), token: status.token }) : null;
+  const isSelf = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(s.serverUrl);
+  const main = !!s.serverUrl && !!s.token && !isSelf;
+  useEffect(() => { if (!local) { setSt(null); return; } let live = true; const go = () => local.relay().then((r) => live && setSt(r)).catch(() => live && setSt(null)); void go(); const t = setInterval(go, 5000); return () => { live = false; clearInterval(t); }; // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status?.installed, status?.port, up]);
+  if (!status?.installed) return null;
+  const flip = async (on: boolean) => {
+    if (!local) return; setBusy(true); setError(null);
+    try { setSt(await local.setRelay(on ? { upstream: s.serverUrl, token: s.token, accessId: s.cfAccessId ?? '', accessSecret: s.cfAccessSecret ?? '', capMb: st?.capMb ?? 2048, topTracks: st?.topTracks ?? true, enabled: true } : { enabled: false })); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card space-y-2 p-3">
+      <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 shrink-0" checked={!!st?.enabled} disabled={busy || !local || (!st?.enabled && !main)} onChange={(e) => void flip(e.target.checked)} />
+        <span><b className="block">Relay mode for the server on this phone</b>
+          <span className="text-xs text-muted">{!local ? 'Start the server app first (above).' : !main ? 'Nothing to relay: this app is not connected to a main server. Connect to yours first (Settings > Server).' : st?.enabled ? `The phone's server is following ${st.upstream}.` : `Makes the phone's server follow ${s.serverUrl}: it copies the library and keeps your most played songs.`}</span></span></label>
+      {error && <div className="rounded-theme bg-bad/15 p-2 text-xs text-bad">{error}</div>}
+    </div>
+  );
+}
+
 /** Make the server you are connected to follow another one: it copies the library, holds a limited amount of the music and fetches the rest when you play it. */
 export function RelayCard() {
   const configured = useStore((s) => !!s.settings.token);
-  const mine = useStore((s) => s.settings);
   const [st, setSt] = useState<RelayStatus | null>(null);
   const [upstream, setUpstream] = useState(''), [token, setToken] = useState(''), [accessId, setAccessId] = useState(''), [accessSecret, setAccessSecret] = useState('');
   const [cap, setCap] = useState(2048), [top, setTop] = useState(true);
@@ -34,12 +64,12 @@ export function RelayCard() {
   const slider = cap === 0 ? STOPS.length - 1 : Math.max(1, STOPS.indexOf(cap) < 0 ? STOPS.findIndex((s) => s >= cap) : STOPS.indexOf(cap));
   const dirty = !!st && (upstream.trim() !== st.upstream || cap !== st.capMb || top !== st.topTracks || accessId !== st.accessId || !!token || !!accessSecret);
 
-  if (!configured) return <p className="text-sm text-muted">Connect to your server first (above).</p>;
-  if (!st) return <p className="text-sm text-muted">This server does not offer relay mode (update it first).</p>;
+  if (!configured) return <div className="space-y-3"><RelaySwitch /><p className="text-sm text-muted">Connect to your server first (above).</p></div>;
+  if (!st) return <div className="space-y-3"><RelaySwitch /><p className="text-sm text-muted">This server does not offer relay mode (update it first).</p></div>;
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-muted">A relay is a small server that follows your main one: it keeps the library in step both ways, holds only as much music as you allow (the songs you play most first) and fetches anything else from the main server when you play it. It is made for a phone running the server app.</p>
-      {mine.serverUrl && mine.token && <div className="flex flex-wrap items-center gap-2"><button className="btn" onClick={() => { setUpstream(mine.serverUrl); setToken(mine.token); setAccessId(mine.cfAccessId ?? ''); setAccessSecret(mine.cfAccessSecret ?? ''); setCodeNote('Filled in from the server this app is connected to.'); }}>Follow the server this app uses</button><span className="text-xs text-muted">Fills in its address and keys from this device. Use it when you are adding a relay and this app already talks to your main server.</span></div>}
+      <RelaySwitch />
+      <p className="text-muted">Advanced: set up by hand which server the connected one follows. A relay is a small server that follows your main one: it keeps the library in step both ways, holds only as much music as you allow (the songs you play most first) and fetches anything else from the main server when you play it. It is made for a phone running the server app.</p>
       <label className="block"><span className="text-xs text-muted">Paste a pairing code from the main server (fills in everything below)</span><input className="input mt-1" placeholder="CUR1-…" value={code} onChange={(e) => fromCode(e.target.value)} />{codeNote && <span className="mt-1 block text-xs text-muted">{codeNote}</span>}</label>
       <label className="block"><span className="text-xs text-muted">Main server address</span><input className="input mt-1" placeholder="https://music.example.com" value={upstream} onChange={(e) => setUpstream(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
