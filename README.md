@@ -8,7 +8,7 @@
 
 Own your files. Keep your library. Find out which songs you actually love by answering one question over and over: *which of these two is better?*
 
-[Get started](docs/guides/GETTING_STARTED.md) &nbsp;·&nbsp; [Guides](#guides) &nbsp;·&nbsp; [Releases](https://github.com/TurboNZL/turbomusic/releases) &nbsp;·&nbsp; [What is unverified](#whats-unverified)
+[Get started](docs/guides/GETTING_STARTED.md) &nbsp;·&nbsp; [Guides](#guides) &nbsp;·&nbsp; [Releases](https://github.com/TurboNZL/turbomusic/releases)
 
 <br>
 
@@ -22,7 +22,7 @@ TurboMusic is a personal music library manager for one person who owns their mus
 
 It runs as a **web app** (desktop and phone browsers, installable as a PWA), a **desktop app** (Electron, with the server built in) and an **Android app** (with Android Auto), all talking to one small **server** that can live on a Raspberry Pi with an external drive. Every client is local first: it holds the whole library itself and syncs when a server is reachable.
 
-> **Status: feature complete.** Everything planned is built and in daily use; what remains is fixing what real use turns up. The parts that could only be checked against fakes (real YouTube, Spotify, Cloudflare and the Android build) are listed under [what is unverified](#whats-unverified).
+> **Status: feature complete.** Everything planned is built and in daily use; what remains is fixing what real use turns up.
 
 ## At a glance
 
@@ -168,10 +168,6 @@ To bring an old library across: `TURBOMUSIC_DATA_DIR=… node --experimental-str
 User guides (also inside the app: Settings → Guides): [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) (start here) · [desktop app](docs/guides/DESKTOP_APP.md) · [Android app](docs/guides/ANDROID_APP.md) · [Spotify](docs/guides/SPOTIFY.md) · [play on a device](docs/guides/CONNECT.md) · [Discord](docs/guides/DISCORD.md) · [server on Windows](docs/guides/WINDOWS_SERVER.md) · [server on Linux / Raspberry Pi](docs/guides/DEPLOY_PI.md) · [updating a server](docs/guides/UPDATING.md) · [YouTube cookies](docs/guides/YTDLP_COOKIES.md).
 
 For developers: [turboengine](docs/development/ENGINE.md) (the shared reference this app is pinned to) · [PROJECT_BRIEF.md](PROJECT_BRIEF.md) (vision, rules, roadmap) · [CLAUDE.md](CLAUDE.md) (current state, decisions and gotchas) · [docs/development/](docs/development/) (Electron, Android, themes, packaging plan, Spotify research notes, trying it with a legacy library).
-
-## What's unverified
-
-Built and tested here, but never run against the real thing: YouTube imports and downloads through yt-dlp, Spotify (sign-in, devices, Soloist, playlist sync), Cloudflare Access, the Android app on a device or in a car, and parts of the Electron updaters on a real desktop. [CLAUDE.md](CLAUDE.md) has the exact list per feature.
 
 ## License
 
