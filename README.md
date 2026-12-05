@@ -1,24 +1,53 @@
+<div align="center">
+
+<img src="apps/web/public/icon.svg" width="96" alt="TurboMusic logo">
+
 # TurboMusic
 
-A personal music library manager for one person who owns their music files and cares about **ranking and curating** them. It keeps your library (artists, albums, releases, tracks, playlists, eras, notes) and ranks your tracks by asking one simple question over and over: *which of these two is better?*
+**Your music library, ranked by you.**
 
-Your answers become an Elo score for every track, shown as a 0–10 rating. Playback follows rules you define ("always play B right after A"), and everything keeps working offline.
+Own your files. Keep your library. Find out which songs you actually love by answering one question over and over: *which of these two is better?*
 
-It runs as a **web app** (desktop and phone browsers, installable as a PWA), as a **desktop app** (Electron, with the server built in) and as an **Android app** (with Android Auto), all talking to one small **server** that can live on a Raspberry Pi with an external drive. Each client is local first: it holds the whole library itself and syncs when a server is reachable.
+[Get started](docs/guides/GETTING_STARTED.md) &nbsp;·&nbsp; [Guides](#guides) &nbsp;·&nbsp; [Releases](https://github.com/TurboNZL/turbomusic/releases) &nbsp;·&nbsp; [What is unverified](#whats-unverified)
 
-> **Status: feature complete.** Everything planned has been built and is in daily use; what remains is fixing what real use turns up. The parts that could only be checked against fakes (real YouTube, Spotify, Cloudflare and the Android build) are listed under [what is unverified](#whats-unverified).
+<br>
 
-> The original app (generated with Dyad) has been **removed** from the repository; it survives in the git history, in the migration tool for its database and in the *Standard v1* UI style and colours (see [Appearance](#appearance)). Everything described here is the code in `packages/` and `apps/`.
+<img src="docs/screenshots/home.png" alt="TurboMusic home page in the dark theme" width="860">
+
+</div>
+
+<br>
+
+TurboMusic is a personal music library manager for one person who owns their music files and cares about **ranking and curating** them. It keeps your library (artists, albums, releases, tracks, playlists, eras, notes) and turns your answers into an Elo score for every track, shown as a 0 to 10 rating. Playback follows rules you define ("always play B right after A"), and everything keeps working offline.
+
+It runs as a **web app** (desktop and phone browsers, installable as a PWA), a **desktop app** (Electron, with the server built in) and an **Android app** (with Android Auto), all talking to one small **server** that can live on a Raspberry Pi with an external drive. Every client is local first: it holds the whole library itself and syncs when a server is reachable.
+
+> **Status: feature complete.** Everything planned is built and in daily use; what remains is fixing what real use turns up. The parts that could only be checked against fakes (real YouTube, Spotify, Cloudflare and the Android build) are listed under [what is unverified](#whats-unverified).
+
+## At a glance
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/rank.png" alt="Head-to-head ranking"><br><b>Rank.</b> Two songs, one winner. Every answer is a vote; ratings are derived from the whole vote log.</td>
+<td width="50%"><img src="docs/screenshots/album.png" alt="An album page"><br><b>Library.</b> Era, album, release and track, with credits as the only notion of "artist".</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/stats.png" alt="Listening statistics"><br><b>Stats.</b> Every play, yours and imported from Spotify, with weekly and monthly recaps and a yearly Wrapped.</td>
+<td width="50%"><img src="docs/screenshots/albums.png" alt="The Liquid Glass look"><br><b>Looks.</b> Dozens of colour themes and UI styles, here Liquid Glass with real refraction.</td>
+</tr>
+</table>
 
 ## Run the server (one folder, no root)
-```
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/TurboNZL/turbomusic/main/scripts/install-server.sh | bash -s -- --root /mnt/data/turbomusic
 ```
-Everything (the program, its own Node, ffmpeg, yt-dlp and the library) lives in that one folder; nothing is installed system-wide. It starts at boot as your own user service and updates from **Settings → Update server**. Moving an existing server: [docs/guides/MIGRATE_SERVER.md](docs/guides/MIGRATE_SERVER.md).
+
+A short wizard asks where to put things, then installs everything (the program, its own Node, ffmpeg, yt-dlp and the library) into that one folder and starts it at boot. Updates come from **Settings → Update server**. Moving an existing server: [docs/guides/MIGRATE_SERVER.md](docs/guides/MIGRATE_SERVER.md).
 
 ## Start here
 
-**[docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md)** is the plain-language way in: install the desktop app (nothing else needed), or set up a home server on a Raspberry Pi with one command. Every guide in `docs/` is also readable inside the app (Settings → Guides).
+**[docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md)** is the plain-language way in: install the desktop app (nothing else needed), or set up a home server with one command. Every guide in `docs/` is also readable inside the app (Settings → Guides).
 
 ## What it does
 
@@ -54,7 +83,7 @@ Everything (the program, its own Node, ffmpeg, yt-dlp and the library) lives in 
 | **Web** (`apps/web`) | Vite + React 19 + Tailwind 3 + zustand + IndexedDB. Served by the server at `/`, or from the dev server. Installable as a PWA on https or localhost. | below |
 | **Windows server** (`apps/electron/src/serverEdition`) | The library server as a tray program for Windows: a setup wizard picks the folders for the database, music, downloads and cache, explains the Spotify options and sets up an optional Cloudflare tunnel. Low memory, no window while it runs. | [docs/guides/WINDOWS_SERVER.md](docs/guides/WINDOWS_SERVER.md) |
 | **Desktop** (`apps/electron`) | The web client in its own window with the server inside it (`127.0.0.1:47814`), the library in a folder you choose. Media keys, Discord "listening to", self-update, and it says in Settings whether the GPU is painting the window. Windows and Linux installers. | [docs/development/ELECTRON.md](docs/development/ELECTRON.md) |
-| **Android** (`apps/android`) | The web client in a WebView plus a native Media3 service so **Android Auto** can browse and play the library; updates itself from GitHub releases. Never compiled in the sandbox that wrote it: CI is the first real build. | [docs/development/ANDROID.md](docs/development/ANDROID.md) |
+| **Android** (`apps/android`) | The web client in a WebView plus a native Media3 service so **Android Auto** can browse and play the library; updates itself from GitHub releases. Built by CI on every release. | [docs/development/ANDROID.md](docs/development/ANDROID.md) |
 | **Server** (`packages/server`) | Hono + `node:sqlite` (no native build), meant for a Raspberry Pi. Sync API, content-addressed audio and image storage with HTTP range, yt-dlp import and download, backup, Play-on-a-device relay. Token auth. | [docs/guides/DEPLOY_PI.md](docs/guides/DEPLOY_PI.md) |
 | **Core** (`packages/core`) | Pure TypeScript shared by all of them: ids (UUIDv7), Elo and vote replay, queue and playback rules, the sync record and its merge rule, entity shapes. | |
 
@@ -71,6 +100,23 @@ Settings → Appearance has two independent choices with a live preview you can 
 - An optional **wallpaper** (generated per theme or your own picture, with a darkness slider). Everything is per device.
 
 How it works: none of this is in this repository any more. The colours, UI styles, layouts, wallpaper and effects live in the **themes** package in [turboengine](https://github.com/TurboNZL/turboengine/tree/main/themes) (named `turbothemes`) (an npm-style package shared by all of the owner's apps), and the app only starts its engine (`apps/web/src/lib/appearance.ts`). New and changed themes are downloaded in the background (Settings → Appearance → Themes) without an app update. To change a theme, edit its folder in that repository; the rules, the list of every palette and style, and the Liquid Glass write-up are in its `docs/`. See [docs/development/APPEARANCE.md](docs/development/APPEARANCE.md).
+
+### More looks
+
+<table>
+<tr>
+<td width="62%"><img src="docs/screenshots/spotify-style.png" alt="The Spotify-inspired style"></td>
+<td width="38%" align="center"><img src="docs/screenshots/phone.png" alt="The phone layout" width="220"></td>
+</tr>
+<tr>
+<td align="center"><sub>A UI style and colours modelled on a well-known streaming app</sub></td>
+<td align="center"><sub>Every layout on a phone: bottom tabs, Settings under More</sub></td>
+</tr>
+</table>
+
+The picker itself (Settings → Appearance) previews each option live:
+
+<img src="docs/screenshots/settings.png" alt="Settings, Appearance tab" width="860">
 
 ## Running it
 
@@ -111,11 +157,23 @@ To bring an old library across: `TURBOMUSIC_DATA_DIR=… node --experimental-str
 
 ## Updating and releases
 
-- **Server on a Pi:** one command, [docs/guides/UPDATING.md](docs/guides/UPDATING.md) (`scripts/update.sh`).
-- **Desktop and Android apps** update themselves from GitHub releases. Merging a pull request into `main` is the whole release process: a pushed branch gets a PR automatically (`auto-pr.yml`), every pushed branch is built by `build.yml` (installers, signed APK, server bundle; kept as workflow artifacts for 30 days), `check.yml` runs only on pushes to `main`, and a push to `main` makes `build.yml` pick the next version (`v2026.10.2`, ...) and publish the files **its pull request already built** when the source tree and the version still match (otherwise it builds them again), so a release takes about a minute instead of the full build. The release is created only once every file is attached, so an updater never finds a half-made one. Docs-only changes do not release. The apps use the newest published release, **including ones marked pre-release**. Settings → This app shows the state; a token is only needed if the repository is private.
+- **Server:** Settings → Server → **Update server**, or one command ([docs/guides/UPDATING.md](docs/guides/UPDATING.md)).
+- **Desktop and Android apps** update themselves from GitHub releases.
+- **Release flow.** Work is pushed straight to `main`. Each push to `main` runs `build.yml` once (a burst of pushes builds the running one and the newest waiting one), which picks the next version (`v2026.12.N`), builds everything and publishes the release only after every file is attached, so an updater never finds a half-made one. `check.yml` runs the tests, the typechecks and the Android unit tests on the same pushes. Docs-only changes do not release.
+- **Release files** are named `turbomusic-<version>.<ext>` (`.apk`, `.deb`, `.AppImage`, `.exe`) and `turbomusic-server-<version>.<ext>` (plus a `.tar.gz` for any machine with Node, and an Android server `.apk`). x86_64 is assumed. The update feeds (`latest.yml`, `server.yml`, blockmaps) live on a rolling release called `updates`, not on the numbered ones.
+- The apps use the newest published release. Settings → This app shows the state; a token is only needed if the repository is private.
 
 ## Guides
 
 User guides (also inside the app: Settings → Guides): [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) (start here) · [desktop app](docs/guides/DESKTOP_APP.md) · [Android app](docs/guides/ANDROID_APP.md) · [Spotify](docs/guides/SPOTIFY.md) · [play on a device](docs/guides/CONNECT.md) · [Discord](docs/guides/DISCORD.md) · [server on Windows](docs/guides/WINDOWS_SERVER.md) · [server on Linux / Raspberry Pi](docs/guides/DEPLOY_PI.md) · [updating a server](docs/guides/UPDATING.md) · [YouTube cookies](docs/guides/YTDLP_COOKIES.md).
 
 For developers: [turboengine](docs/development/ENGINE.md) (the shared reference this app is pinned to) · [PROJECT_BRIEF.md](PROJECT_BRIEF.md) (vision, rules, roadmap) · [CLAUDE.md](CLAUDE.md) (current state, decisions and gotchas) · [docs/development/](docs/development/) (Electron, Android, themes, packaging plan, Spotify research notes, trying it with a legacy library).
+
+## What's unverified
+
+Built and tested here, but never run against the real thing: YouTube imports and downloads through yt-dlp, Spotify (sign-in, devices, Soloist, playlist sync), Cloudflare Access, the Android app on a device or in a car, and parts of the Electron updaters on a real desktop. [CLAUDE.md](CLAUDE.md) has the exact list per feature.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Soloist and yt-dlp are downloaded on demand, not shipped.
+
