@@ -583,12 +583,33 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
       <Field half label="Release date"><input type="date" className="input" value={r.releaseDate ?? ''} onChange={(e) => setR({ ...r, releaseDate: e.target.value || null })} />
         <DateLookup title={lookup.album} artist={lookup.artist} onFound={(d) => setR({ ...r, releaseDate: d })} /></Field>
       <div className="space-y-1"><div className="text-sm text-muted">Tracklist ({live.length})</div>
-        <Sortable items={live} keyOf={(id) => id} onReorder={(next) => setR({ ...r, trackIds: next })} className="space-y-1"
-          render={(id, { handle, index: i }) => (
-            <div className="flex items-center gap-2 rounded-theme bg-raised px-2 py-1.5 text-sm">{handle}<span className="w-5 text-right text-xs text-muted">{i + 1}</span><span className="min-w-0 flex-1 truncate">{lib.trackById.get(id)!.title}</span>
-              {i > 0 && (r.discs ?? []).some((d) => d.trackId === id) && <input className="input !w-28 !py-0.5 text-xs" aria-label="Disc name" placeholder="Disc name" value={(r.discs ?? []).find((d) => d.trackId === id)?.name ?? ''} onChange={(e) => setR({ ...r, discs: (r.discs ?? []).map((d) => (d.trackId === id ? { ...d, name: e.target.value || undefined } : d)) })} />}
-              {i > 0 && <button type="button" className={`btn btn-ghost !px-2 !py-0.5 text-xs ${(r.discs ?? []).some((d) => d.trackId === id) ? 'text-accent' : 'text-muted'}`} aria-pressed={(r.discs ?? []).some((d) => d.trackId === id)} title="A new disc starts at this song" onClick={() => setR({ ...r, discs: (r.discs ?? []).some((d) => d.trackId === id) ? (r.discs ?? []).filter((d) => d.trackId !== id) : [...(r.discs ?? []), { trackId: id }] })}>Disc</button>}
-              <button type="button" className="px-1 text-muted hover:text-bad" aria-label="Remove from release" onClick={() => setR({ ...r, trackIds: removeTrack(live, id) })}>×</button></div>)} />
+        {(() => {
+          // a disc divider is a row of its own between two songs: drag it to where the next disc starts (the first song after it begins that disc)
+          type Row = { k: 't'; id: string } | { k: 'd'; id: string; name?: string };
+          const discOf = new Map((r.discs ?? []).map((d) => [d.trackId, d]));
+          const rows: Row[] = live.flatMap((id, i): Row[] => (i > 0 && discOf.has(id) ? [{ k: 'd', id, name: discOf.get(id)!.name }, { k: 't', id }] : [{ k: 't', id }]));
+          const commit = (next: Row[]) => {
+            const trackIds: string[] = [], discs: { trackId: string; name?: string }[] = [];
+            let pending: { name?: string } | null = null;
+            for (const row of next) {
+              if (row.k === 'd') { if (trackIds.length) pending = pending ?? { name: row.name }; continue; } // a divider before the first song, or two in a row, count once
+              if (pending) discs.push({ trackId: row.id, ...(pending.name ? { name: pending.name } : {}) });
+              pending = null; trackIds.push(row.id);
+            }
+            setR({ ...r, trackIds, discs: discs.length ? discs : undefined });
+          };
+          const free = live.find((id, i) => i > 0 && !discOf.has(id));
+          return <>
+            <Sortable items={rows} keyOf={(x) => (x.k === 'd' ? `d:${x.id}` : x.id)} onReorder={commit} className="space-y-1"
+              render={(x, { handle, index: i }) => x.k === 'd'
+                ? <div className="flex items-center gap-2 rounded-theme border border-dashed border-accent/60 px-2 py-1 text-xs text-accent">{handle}<span className="shrink-0 font-medium">New disc</span>
+                    <input className="input !w-40 !py-0.5 text-xs" aria-label="Disc name" placeholder="Disc name (optional)" value={x.name ?? ''} onChange={(e) => setR({ ...r, discs: (r.discs ?? []).map((d) => (d.trackId === x.id ? { ...d, name: e.target.value || undefined } : d)) })} />
+                    <button type="button" className="ml-auto px-1 text-muted hover:text-bad" aria-label="Remove this disc divider" onClick={() => setR({ ...r, discs: (r.discs ?? []).filter((d) => d.trackId !== x.id) })}>×</button></div>
+                : <div className="flex items-center gap-2 rounded-theme bg-raised px-2 py-1.5 text-sm">{handle}<span className="w-5 text-right text-xs text-muted">{rows.slice(0, i).filter((y) => y.k === 't').length + 1}</span><span className="min-w-0 flex-1 truncate">{lib.trackById.get(x.id)!.title}</span>
+                    <button type="button" className="px-1 text-muted hover:text-bad" aria-label="Remove from release" onClick={() => setR({ ...r, trackIds: removeTrack(live, x.id), discs: (r.discs ?? []).filter((d) => d.trackId !== x.id) })}>×</button></div>} />
+            {free && <button type="button" className="btn btn-ghost !py-0.5 text-xs" onClick={() => setR({ ...r, discs: [...(r.discs ?? []), { trackId: free }] })}>Add a disc divider (then drag it where the next disc starts)</button>}
+          </>;
+        })()}
         <TrackPicker value={null} onChange={(id) => id && setR({ ...r, trackIds: appendTrack(live, id) })} /></div>
       {releaseId && <button className="btn" onClick={() => { patch('albums', album.id, { defaultReleaseId: releaseId, trackOrder: live }); onClose(); }}>Use this tracklist and edition as the album's default</button>}
       {releaseId && <MergeReleaseInto releaseId={releaseId} onDone={onClose} />}
@@ -602,7 +623,7 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
   const { put, remove, patch } = useStore();
   const nav = useNavigate();
   const existing = eraId ? lib.eraById.get(eraId) : undefined;
-  const [e, setE] = useState<EraData>(() => (existing ? { name: existing.name, description: existing.description, cover: existing.cover, covers: (existing as { covers?: string[] }).covers ?? [] } : { name: '', description: '', cover: null, covers: [] }));
+  const [e, setE] = useState<EraData>(() => (existing ? { name: existing.name, description: existing.description, cover: existing.cover, covers: (existing as { covers?: string[] }).covers ?? [], artistId: existing.artistId ?? null, from: existing.from ?? null, to: existing.to ?? null } : { name: '', description: '', cover: null, covers: [] }));
   const [albumIds, setAlbumIds] = useState<string[]>(existing?.albumIds ?? []);
   const [trackIds, setTrackIds] = useState<string[]>(existing?.trackIds ?? []);
   const [playlistIds, setPlaylistIds] = useState<string[]>(existing?.playlistIds ?? []);
@@ -644,6 +665,11 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
         </div></Field>}
       <Field label="Name" hint="An era is a collection of albums, singles and playlists: a phase of an artist, a feud, a scene. Collections can overlap."><input autoFocus className="input" value={e.name} onChange={(x) => setE({ ...e, name: x.target.value })} /></Field>
       <Field label="Description"><textarea className="input" rows={3} value={e.description ?? ''} onChange={(x) => setE({ ...e, description: x.target.value })} /></Field>
+      <Field half label="Artist's era" hint="Tie the era to one artist and give it dates, and it becomes a stretch of that artist's timeline on their page. Leave it empty for an ordinary collection.">
+        <Select value={e.artistId ?? ''} onChange={(v) => setE({ ...e, artistId: v || null })} searchable placeholder="No one in particular"
+          options={[{ value: '', label: 'No one in particular' }, ...[...lib.artists].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]} /></Field>
+      {e.artistId && <><Field half label="From"><input type="date" className="input" value={e.from ?? ''} onChange={(x) => setE({ ...e, from: x.target.value || null })} /></Field>
+        <Field half label="To" hint="Leave empty if it is still going."><input type="date" className="input" value={e.to ?? ''} onChange={(x) => setE({ ...e, to: x.target.value || null })} /></Field></>}
       {list('Albums', albumIds, setAlbumIds, lib.albums, (a) => `${a.title} · ${a.artistName}`)}
       {list('Tracks and singles', trackIds, setTrackIds, lib.tracks, (t) => `${t.title} · ${t.artistName}${t.albumTitle ? ` · ${t.albumTitle}` : ''}`, true)}
       {list('Playlists', playlistIds, setPlaylistIds, lib.playlists, (p) => p.name)}

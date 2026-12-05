@@ -27,6 +27,10 @@ export interface EraData {
   /** tracks in the era on their own (singles); the tracks of its albums are in it through them */
   trackIds?: string[];
   playlistIds?: string[];
+  /** an era of ONE artist: with a start and an end date it is a stretch of that artist's timeline (shown on their page); without them it stays a plain collection */
+  artistId?: string | null;
+  from?: string | null;
+  to?: string | null;
 }
 export interface AlbumData {
   title: string;

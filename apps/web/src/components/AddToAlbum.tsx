@@ -10,6 +10,7 @@ import { useStore } from '../lib/store.ts';
 import { Field, Modal } from './forms.tsx';
 import { plural } from '../lib/cn.ts';
 import { Cover } from './Cover.tsx';
+import { useEditor } from '../lib/editor.ts';
 import { suggestAlbums } from '../lib/albumSuggest.ts';
 
 /** Write what planAddToAlbum worked out: the track's link, the album order and the releases. */
@@ -69,6 +70,8 @@ export function AddToAlbumDialog({ trackId, onClose }: { trackId: string; onClos
   const [choice, setChoice] = useState<ReleaseChoice>({ releaseIds: [], newRelease: false });
   const { put, patch } = useStore();
   const nav = useNavigate();
+  const edit = useEditor((st) => st.open);
+  const [into, setInto] = useState('');
   const [fresh, setFresh] = useState<string | null>(null); // title of the album to create, null = pick an existing one
   if (!track) return null;
   /** A new album built from this single: same credits and genres, one release (the single's own edition, with its cover and date). */
@@ -109,6 +112,12 @@ export function AddToAlbumDialog({ trackId, onClose }: { trackId: string; onClos
             <Field label="Album"><Select value={albumId} options={albumOptions(lib, 'Choose an album…')} onChange={pick} /></Field>
             <button className="btn" onClick={() => setFresh(track.title)}><Plus size={15} />New album from this track</button></>}
       {fresh === null && albumId && <ReleaseChoicePicker albumId={albumId} trackTitle={track.title} hasOwnCover={hasOwnCover} cover={track.cover} value={choice} onChange={setChoice} />}
+      {fresh === null && albumId && (() => {
+        const others = (lib.albumById.get(albumId)?.trackIds ?? []).filter((id) => id !== trackId).map((id) => lib.trackById.get(id)).filter((t) => !!t);
+        return others.length > 0 && <Field label="Or merge it into a song already on this album" hint="For when this single IS one of the album's songs: the two become one song (you choose which details to keep on the next screen) and the single can stay as a release.">
+          <div className="flex gap-2"><div className="min-w-0 flex-1"><Select value={into} onChange={setInto} searchable placeholder="Choose a song…" options={[{ value: '', label: 'Choose a song…' }, ...others.map((t) => ({ value: t.id, label: t.title }))]} /></div>
+            <button className="btn" disabled={!into} onClick={() => { onClose(); edit({ kind: 'merge-tracks', id: `${into},${trackId}` }); }}>Merge…</button></div></Field>;
+      })()}
     </Modal>
   );
 }

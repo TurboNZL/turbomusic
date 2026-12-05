@@ -233,24 +233,25 @@ export function FindGeniusDialog({ onClose }: { onClose: () => void }) {
   const todo = useMemo(() => (size === 'all' ? missing : missing.slice(0, Number(size))), [missing, size]);
   const [rows, setRows] = useState<{ id: string; title: string; artist: string; url: string; matched: string; on: boolean }[]>([]);
   const [missed, setMissed] = useState(0);
+  const [whys, setWhys] = useState<Record<string, number>>({}); // why songs were not matched, with counts
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const stop = useRef(false);
   const running = !!progress && progress.done < progress.total && !error && !stop.current;
   async function run() {
-    stop.current = false; setError(null); setRows([]); setMissed(0); setSaved(null);
+    stop.current = false; setError(null); setRows([]); setMissed(0); setWhys({}); setSaved(null);
     setProgress({ done: 0, total: todo.length });
-    const found: typeof rows = []; let none = 0;
+    const found: typeof rows = []; let none = 0; const why: Record<string, number> = {};
     try {
       for (let i = 0; i < todo.length && !stop.current; i += 8) {
         const chunk = todo.slice(i, i + 8);
         const { results } = await api().geniusLinks(chunk.map((t) => ({ id: t.id, title: t.title.replace(/\s*\[U\]$/, ''), artists: t.leads.map((l) => l.name) })));
         for (const r of results) {
           const t = lib.trackById.get(r.id);
-          if (r.url && t) found.push({ id: r.id, title: t.title, artist: t.artistName, url: r.url, matched: r.matched ?? '', on: true }); else none++;
+          if (r.url && t) found.push({ id: r.id, title: t.title, artist: t.artistName, url: r.url, matched: r.matched ?? '', on: true }); else { none++; const w = r.why ?? 'no exact match'; why[w] = (why[w] ?? 0) + 1; }
         }
-        setRows([...found]); setMissed(none); setProgress({ done: Math.min(todo.length, i + 8), total: todo.length });
+        setRows([...found]); setMissed(none); setWhys({ ...why }); setProgress({ done: Math.min(todo.length, i + 8), total: todo.length });
         await new Promise((r) => setTimeout(r, 400)); // gently: this is somebody else's site
       }
     } catch (e) { setError(fail(e)); }
@@ -268,6 +269,7 @@ export function FindGeniusDialog({ onClose }: { onClose: () => void }) {
         <button className="btn btn-accent" disabled={running || !todo.length || !configured} onClick={() => void run()}>{running ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}{rows.length || missed ? 'Search again' : 'Find links'}</button>
         {running && <button className="btn" onClick={() => { stop.current = true; setProgress((p) => (p ? { ...p } : p)); }}>Stop</button>}
         {progress && <span className="text-sm text-muted" role="status">{progress.done}/{progress.total} songs · {rows.length} found · {missed} not matched</span>}
+        {missed > 0 && <span className="w-full text-xs text-muted">{Object.entries(whys).map(([w, n]) => `${n}× ${w}`).join(' · ')}</span>}
       </div>
       {error && <div className="rounded-theme bg-bad/15 p-3 text-sm text-bad">{error} Genius may be refusing automated searches; try again later or paste links by album.</div>}
       {rows.length > 0 && <div className="max-h-[22rem] overflow-y-auto rounded-theme border border-line">{rows.map((r) => (

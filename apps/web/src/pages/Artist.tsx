@@ -37,6 +37,19 @@ export function ArtistPage() {
   const artist = id ? lib.artistById.get(id) : undefined;
   const newestKey = newest ? 1 : 0;
   // derived once per artist/era/order, not on every scroll step
+  // eras tied to this artist with a start date make a timeline; the releases that fall inside an era's dates are counted for it
+  const artistEras = useMemo(() => {
+    if (!artist) return [];
+    const today = new Date().toISOString().slice(0, 10);
+    const mine = lib.eras.filter((e) => e.artistId === artist.id && e.from).sort((a, b) => a.from!.localeCompare(b.from!));
+    if (!mine.length) return [];
+    const t = (d: string) => Date.parse(d);
+    const lo = t(mine[0].from!), hi = Math.max(...mine.map((e) => t(e.to || today))), span = Math.max(1, hi - lo);
+    const dated = [...lib.albums.filter((a) => a.credits.some((c) => c.artistId === artist.id)), ...lib.singles.filter((s) => s.credits.some((c) => c.artistId === artist.id))];
+    return mine.map((e) => ({ id: e.id, name: e.name, l: ((t(e.from!) - lo) / span) * 100, w: ((t(e.to || today) - t(e.from!)) / span) * 100,
+      span: `${e.from!.slice(0, 7)} – ${e.to ? e.to.slice(0, 7) : 'now'}`,
+      n: dated.filter((x) => x.releaseDate && x.releaseDate >= e.from! && x.releaseDate <= (e.to || today)).length }));
+  }, [artist, lib]);
   const { albums, singles, tracks, features, vaultAlbums, vaultSingles, vaultTracks, eraIds } = useMemo(() => {
     if (!artist) return { albums: [], singles: [], tracks: [], features: [], vaultAlbums: [], vaultSingles: [], vaultTracks: [], eraIds: [] as string[] };
     const credited = (cs: { artistId: string }[]) => cs.some((c) => c.artistId === artist.id);
@@ -87,6 +100,15 @@ export function ArtistPage() {
             <HideButton table="artists" id={artist.id} noun="artist" />
             <button data-menu-trigger className="btn btn-ghost !p-2" aria-label="More actions" aria-haspopup="menu" onClick={(e) => menu.toggle(e.currentTarget, 'artist', artistItems(artist.id), `Actions for ${artist.name}`)}><MoreHorizontal size={16} /></button></div></div>
       </div>
+      {artistEras.length > 0 && <section aria-label="Timeline" className="card space-y-2 p-3">
+        <h2 className="flex items-center gap-1.5 text-sm font-medium"><Layers size={14} />Timeline</h2>
+        <div className="relative h-2 rounded-full bg-raised" aria-hidden>
+          {artistEras.map((e, i) => <span key={e.id} className="absolute top-0 h-full rounded-full" style={{ left: `${e.l}%`, width: `${Math.max(1.5, e.w)}%`, background: `hsl(var(--accent) / ${i % 2 ? 0.55 : 0.9})` }} />)}
+        </div>
+        <ul className="space-y-1 text-sm">
+          {artistEras.map((e) => <li key={e.id}><Link to={`/eras/${e.id}`} className="flex flex-wrap items-baseline gap-x-2 rounded-theme px-1 py-0.5 hover:bg-hover"><span className="font-medium">{e.name}</span><span className="text-xs text-muted">{e.span}</span>{e.n > 0 && <span className="text-xs text-muted">· {e.n} release{e.n === 1 ? '' : 's'}</span>}</Link></li>)}
+        </ul>
+      </section>}
       {eraIds.length > 0 && <section className="flex flex-wrap items-center gap-2" aria-label="Eras">
         <span className="flex items-center gap-1.5 text-sm font-medium"><Layers size={14} />Eras</span>
         {eraIds.map((e) => (

@@ -87,11 +87,19 @@ export function pickGeniusSong(json: unknown, title: string, artists: string[]):
   return null;
 }
 
-export async function lookupGeniusSong(q: { title: string; artists: string[] }, o: { fetchImpl?: Fetch } = {}): Promise<{ url: string; title: string; artist: string } | null> {
+/** Same as `lookupGeniusSong`, but says WHY nothing came back (a refused request, a changed answer, a miss), so "0 found" can be told from "Genius blocked us". */
+export async function lookupGeniusSongWhy(q: { title: string; artists: string[] }, o: { fetchImpl?: Fetch } = {}): Promise<{ hit: { url: string; title: string; artist: string } | null; why?: string }> {
   const f = o.fetchImpl ?? fetch;
   try {
     const res = await f(`https://genius.com/api/search/song?${new URLSearchParams({ q: `${q.artists[0] ?? ''} ${q.title}`.trim(), per_page: '8' })}`, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return null;
-    return pickGeniusSong(await res.json(), q.title, q.artists);
-  } catch { return null; }
+    if (!res.ok) return { hit: null, why: `Genius answered ${res.status}${res.status === 403 || res.status === 429 ? ' (it refuses automatic searches from this server)' : ''}` };
+    const json = await res.json().catch(() => null);
+    if (json == null) return { hit: null, why: 'Genius sent something that was not search results' };
+    const hit = pickGeniusSong(json, q.title, q.artists);
+    return hit ? { hit } : { hit: null, why: 'no exact match' };
+  } catch (e) { return { hit: null, why: `could not reach Genius (${e instanceof Error ? e.message : 'network error'})` }; }
+}
+
+export async function lookupGeniusSong(q: { title: string; artists: string[] }, o: { fetchImpl?: Fetch } = {}): Promise<{ url: string; title: string; artist: string } | null> {
+  return (await lookupGeniusSongWhy(q, o)).hit;
 }

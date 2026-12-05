@@ -34,8 +34,8 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     );
   }
   return (
-    <div className="bt-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={win} role="dialog" aria-label={title} className={`bt-window flex max-h-[92vh] w-full flex-col overflow-hidden ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>
+    <div className="bt-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={win} role="dialog" aria-label={title} className={`bt-window flex max-h-[92dvh] w-full flex-col overflow-hidden ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>
         <div className="bt-titlebar flex items-center"><h2 className="font-semibold">{title}</h2>
           <button className="bt-close" aria-label="Close" onClick={onClose}><X size={18} /></button></div>
         <div className="bt-body grid grid-flow-row-dense grid-cols-1 content-start gap-x-5 gap-y-4 overflow-y-auto p-5 sm:grid-cols-2 [&>*]:col-span-full [&>[data-half]]:col-span-1">{children}</div>

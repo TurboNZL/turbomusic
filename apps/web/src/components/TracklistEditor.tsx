@@ -60,21 +60,41 @@ export function TracklistEditor({ album, lib }: { album: Album; lib: Library }) 
           <button className="btn !py-1 text-xs" onClick={takeOut}><X size={13} />Take out of the album</button>
           <button className="btn !py-1 text-xs text-bad" onClick={deleteForGood}><Trash2 size={13} />Delete {chosen.length}…</button></div>}
       </div>
-      <Sortable items={album.trackIds} keyOf={(id) => id} onReorder={setOrder} className="divide-y divide-line/60" rowClass="bg-surface"
-        render={(id, { handle, index: i }) => {
-          const t = lib.trackById.get(id)!;
-          return (
-            <div className="flex items-center gap-2 px-3 py-2">
-              {handle}
-              <input type="checkbox" aria-label={`Select ${t.title}`} checked={picked.has(id)} onChange={() => toggle(id)} />
-              <span className="w-6 text-center text-sm text-muted">{i + 1}</span>
-              <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{t.title}</div><div className="truncate text-xs text-muted">{t.artistName}</div></div>
-              {discAt(id) && i > 0 && <input className="input !w-32 !py-0.5 text-xs max-sm:!w-20" aria-label="Disc name" placeholder="Disc name" value={discAt(id)?.name ?? ''} onChange={(e) => setDiscs(discs.map((d) => (d.trackId === id ? { ...d, name: e.target.value || undefined } : d)))} />}
-              {i > 0 && <button className={`btn btn-ghost !px-2 !py-1 text-xs ${discAt(id) ? 'text-accent' : 'text-muted'}`} aria-pressed={!!discAt(id)} title={discAt(id) ? 'A new disc starts here (click to remove the divider)' : 'Start a new disc at this song'} onClick={() => toggleDisc(id)}>Disc</button>}
-              <button className="btn btn-ghost !p-1.5 text-bad" aria-label={`Remove ${t.title} from this album`} onClick={() => remove(id)}><X size={15} /></button>
-            </div>
-          );
-        }} />
+      {(() => {
+        // a disc divider is a row of its own: drag it to where the next disc starts (the first song after it begins that disc)
+        type Row = { k: 't'; id: string } | { k: 'd'; id: string; name?: string };
+        const rows: Row[] = album.trackIds.flatMap((id, i): Row[] => (i > 0 && discAt(id) ? [{ k: 'd', id, name: discAt(id)!.name }, { k: 't', id }] : [{ k: 't', id }]));
+        const commit = (next: Row[]) => {
+          const order: string[] = [], nd: { trackId: string; name?: string }[] = [];
+          let pending: { name?: string } | null = null;
+          for (const row of next) {
+            if (row.k === 'd') { if (order.length) pending = pending ?? { name: row.name }; continue; }
+            if (pending) nd.push({ trackId: row.id, ...(pending.name ? { name: pending.name } : {}) });
+            pending = null; order.push(row.id);
+          }
+          patch('albums', album.id, { trackOrder: order, discs: nd });
+        };
+        const free = album.trackIds.find((id, i) => i > 0 && !discAt(id));
+        return <>
+          <Sortable items={rows} keyOf={(x) => (x.k === 'd' ? `d:${x.id}` : x.id)} onReorder={commit} className="divide-y divide-line/60" rowClass="bg-surface"
+            render={(x, { handle, index: i }) => {
+              if (x.k === 'd') return (
+                <div className="flex items-center gap-2 border-y border-dashed border-accent/60 px-3 py-1 text-xs text-accent">{handle}<span className="shrink-0 font-medium">New disc</span>
+                  <input className="input !w-40 !py-0.5 text-xs max-sm:!w-28" aria-label="Disc name" placeholder="Disc name (optional)" value={x.name ?? ''} onChange={(e) => setDiscs(discs.map((d) => (d.trackId === x.id ? { ...d, name: e.target.value || undefined } : d)))} />
+                  <button className="ml-auto px-1 text-muted hover:text-bad" aria-label="Remove this disc divider" onClick={() => toggleDisc(x.id)}><X size={14} /></button></div>);
+              const id = x.id, t = lib.trackById.get(id)!;
+              return (
+                <div className="flex items-center gap-2 px-3 py-2">
+                  {handle}
+                  <input type="checkbox" aria-label={`Select ${t.title}`} checked={picked.has(id)} onChange={() => toggle(id)} />
+                  <span className="w-6 text-center text-sm text-muted">{rows.slice(0, i).filter((y) => y.k === 't').length + 1}</span>
+                  <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{t.title}</div><div className="truncate text-xs text-muted">{t.artistName}</div></div>
+                  <button className="btn btn-ghost !p-1.5 text-bad" aria-label={`Remove ${t.title} from this album`} onClick={() => remove(id)}><X size={15} /></button>
+                </div>);
+            }} />
+          {free && <div className="border-t border-line p-2"><button className="btn btn-ghost !py-0.5 text-xs" onClick={() => toggleDisc(free)}>Add a disc divider (then drag it where the next disc starts)</button></div>}
+        </>;
+      })()}
       <div className="flex flex-wrap items-center gap-3 border-t border-line p-3">
         <div className="w-64 max-w-full"><TrackPicker value={null} onChange={addExisting} /></div>
         <span className="text-xs text-muted">adds an existing track</span>

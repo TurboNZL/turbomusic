@@ -76,7 +76,9 @@ export function HomePage() {
   }, [lib, nowId]); // eslint-disable-line react-hooks/exhaustive-deps
   const restore = usePlayer((st) => st.restore);
   const hereNow = !!saved && saved.t.id === nowId;
-  const cutShort = !!saved && (!!saved.sv.interrupted || (saved.sv.snap.duration > 0 && saved.sv.snap.position > 1 && saved.sv.snap.position < 0.9 * saved.sv.snap.duration));
+  const sn = saved?.sv.snap;
+  const reachedEnd = !!sn && sn.duration > 0 && sn.position >= 0.9 * sn.duration; // a song that played to its end is not "left off", even as the last of the queue
+  const cutShort = !!saved && !reachedEnd && (!!saved.sv.interrupted || (sn!.duration > 0 && sn!.position > 1));
   const last2 = saved && !hereNow && cutShort ? { t: saved.t, at: saved.sv.at, pos: saved.sv.snap.position, interrupted: !!saved.sv.interrupted, queued: saved.sv.snap.queue.user.length + saved.sv.snap.queue.active.length } : null;
   const resume = () => {
     if (saved && !hereNow) { restore(saved.sv.snap, { play: true }); return; }

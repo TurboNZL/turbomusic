@@ -13,7 +13,7 @@ export function MenuDefaultsCard() {
         {GROUP_CHOICES.map((g) => (
           <label key={g.group} className="space-y-1">{g.title}
             <ThemedSelect aria-label={`Pressing ${g.group} does`} value={now[g.group] ?? ''} onChange={(e) => set(g.group, e.target.value)}>
-              <option value="">The usual one</option>
+              <option value="">{`${g.options[0]} (the usual)`}</option>
               {g.options.map((o) => <option key={o} value={o}>{o}</option>)}
             </ThemedSelect></label>))}
       </div>

@@ -13,11 +13,11 @@ export function Rating({ track, size = 'md' }: { track: Track; size?: 'sm' | 'md
   const color = unrated ? 'text-muted' : track.tenStarRank ? 'text-top' : r >= 7 ? 'text-good' : r >= 4 ? 'text-warn' : 'text-bad';
   return (
     <span title={`${comparisons} comparisons · score ${Math.round(track.elo)}${track.thumbs ? ` · ${track.thumbs > 0 ? '+' : ''}${track.thumbs} thumbs` : ''}`}
-      className={cn('inline-flex items-center gap-1 rounded-full border border-line bg-surface font-bold tabular-nums', color,
-        size === 'sm' && 'h-6 px-2 text-[10px]', size === 'md' && 'h-7 px-2.5 text-xs', size === 'lg' && 'h-8 px-3 text-sm')}>
+      className={cn('inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-line bg-surface font-bold tabular-nums', color,
+        size === 'sm' && 'h-6 w-[3.6rem] text-[10px]', size === 'md' && 'h-7 w-[4.4rem] text-xs', size === 'lg' && 'h-8 w-[5.2rem] text-sm')}>
       <Star size={size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />
       {label}
-      {comparisons > 0 && <span className="ml-0.5 font-mono text-[10px] font-normal text-muted">{comparisons}</span>}
+      {comparisons > 0 && <span className="font-mono text-[10px] font-normal text-muted">{comparisons > 999 ? '1k+' : comparisons}</span>}
     </span>
   );
 }

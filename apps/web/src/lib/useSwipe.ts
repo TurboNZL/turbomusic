@@ -26,17 +26,30 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
   const swallow = useRef(false);
   const cb = useRef({ onCommit, onStart }); cb.current = { onCommit, onStart };
 
+  // one write per frame (a phone reports touches faster than it draws), and the stamp variables only when they visibly change:
+  // each custom-property write restyles the card's whole subtree, which is what made dragging stutter on a phone
+  const frame = useRef<{ raf: number; el: HTMLElement; dx: number; dy: number; w: number; r: string; l: string } | null>(null);
+  const flush = () => {
+    const f = frame.current; if (!f) return;
+    f.raf = 0;
+    const { el, dx: x, dy: y, w } = f;
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${(x / w) * 16}deg)`;
+    const p = Math.round(Math.min(1, Math.hypot(x, y) / w * 0.32) * 20) / 20;
+    const d = dirOf(x, y);
+    const r = d > 0 ? String(p) : '0', l = d < 0 ? String(p) : '0';
+    if (r !== f.r) { f.r = r; el.style.setProperty('--sw-r', r); }
+    if (l !== f.l) { f.l = l; el.style.setProperty('--sw-l', l); }
+  };
   const apply = (el: HTMLElement, dx: number, dy: number, w: number) => {
     // the card follows the finger anywhere; it only counts (and only flies off) when let go past the threshold
-    const x = dx, y = dy;
-    el.style.transition = 'none';
-    el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${(x / w) * 16}deg)`;
-    const p = Math.min(1, Math.hypot(x, y) / w * 0.32);
-    const d = dirOf(x, y);
-    el.style.setProperty('--sw-r', d > 0 ? String(p) : '0');
-    el.style.setProperty('--sw-l', d < 0 ? String(p) : '0');
+    let f = frame.current;
+    if (!f || f.el !== el) { el.style.transition = 'none'; el.style.willChange = 'transform'; f = frame.current = { raf: 0, el, dx, dy, w, r: '', l: '' }; }
+    f.dx = dx; f.dy = dy; f.w = w;
+    if (!f.raf) f.raf = requestAnimationFrame(flush);
   };
+  const settle = (el: HTMLElement) => { const f = frame.current; if (f && f.el === el) { if (f.raf) cancelAnimationFrame(f.raf); frame.current = null; } el.style.willChange = ''; };
   const reset = (el: HTMLElement) => {
+    settle(el);
     el.style.transition = SPRING;
     el.style.transform = 'translate3d(0,0,0) rotate(0deg)';
     el.style.setProperty('--sw-r', '0'); el.style.setProperty('--sw-l', '0');
@@ -79,6 +92,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const far = dist >= Math.min(110, s.w * 0.3), thrown = speed > 0.55 && dist > 36;
     const ok = !cancelled && (far || thrown) && (dirs === 'both' || dx > 0);
     if (!ok) { reset(el); return; }
+    settle(el);
     // fly off the way it was dragged or thrown, whichever way that is
     const ux = thrown ? vx / speed : dx / (dist || 1), uy = thrown ? vy / speed : dy / (dist || 1);
     const reach = Math.max(window.innerWidth, window.innerHeight) * 1.6;
