@@ -25,8 +25,9 @@ export class Updates {
   /** A GitHub token with read access to the repository's contents: needed only while the repository is private. Empty clears it. */
   setToken(token: string) {
     const t = token.trim();
-    if (t) autoUpdater.setFeedURL({ provider: 'github', ...REPO, private: true, token: t });
-    else autoUpdater.setFeedURL({ provider: 'github', ...REPO });
+    // the update feeds are small files on the rolling `updates` release (see build.yml); the repository is public, so a token is only for a private fork
+    const url = `https://github.com/${REPO.owner}/${REPO.repo}/releases/download/updates`;
+    autoUpdater.setFeedURL({ provider: 'generic', url, ...(t ? { requestHeaders: { Authorization: `Bearer ${t}` } } : {}), ...(this.channel ? { channel: this.channel } : {}) });
   }
 
   private set(s: UpdateState) { this.state = s; this.onState(s); }

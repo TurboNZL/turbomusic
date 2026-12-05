@@ -4,9 +4,10 @@ import org.json.JSONArray
 
 /** What the update check reads out of GitHub's release list. No Android classes, so it is tested on the JVM. */
 object Releases {
-    /** a release now carries two apps: this one (`turbomusic-<v>-android.apk`) and the server app (`turbomusic-<v>-android-server.apk.bin`: it must not end in .apk, because apps installed before this existed take the first .apk of a release) */
-    const val MAIN_SUFFIX = "-android.apk"
-    const val SERVER_SUFFIX = "-android-server.apk.bin"
+    /** a release carries two apps: this one (`turbomusic-<v>.apk`) and the server app (`turbomusic-server-<v>.apk`) */
+    private const val SERVER_PREFIX = "turbomusic-server"
+    fun isServerApk(name: String) = name.startsWith(SERVER_PREFIX) && name.endsWith(".apk")
+    fun isMainApk(name: String) = name.endsWith(".apk") && !name.startsWith(SERVER_PREFIX)
 
     /** "0.2.10" > "0.2.9": compare number by number */
     fun isNewer(remote: String, local: String): Boolean {
@@ -20,14 +21,14 @@ object Releases {
     }
 
     /** The newest published (not draft) release that carries an .apk, pre-releases included, as its tag and the asset's API address. GitHub lists newest first. */
-    fun newestWithApk(releases: JSONArray, suffix: String = MAIN_SUFFIX): Pair<String, String>? {
+    fun newestWithApk(releases: JSONArray, server: Boolean = false): Pair<String, String>? {
         for (i in 0 until releases.length()) {
             val r = releases.getJSONObject(i)
             if (r.optBoolean("draft")) continue
             val assets = r.optJSONArray("assets") ?: continue
             for (j in 0 until assets.length()) {
                 val a = assets.getJSONObject(j)
-                if (a.getString("name").endsWith(suffix)) return r.getString("tag_name") to a.getString("url")
+                if (a.getString("name").let { if (server) isServerApk(it) else isMainApk(it) }) return r.getString("tag_name") to a.getString("url")
             }
         }
         return null

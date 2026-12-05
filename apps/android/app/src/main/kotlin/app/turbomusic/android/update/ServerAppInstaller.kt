@@ -25,7 +25,7 @@ object ServerAppInstaller {
             val prefs = ServerPrefs(ctx)
             try {
                 val releases = JSONArray(AppUpdater.get("https://api.github.com/repos/${BuildConfig.REPO_OWNER}/${BuildConfig.REPO_NAME}/releases?per_page=20", prefs.updateToken, "application/vnd.github+json").bytes.toString(Charsets.UTF_8))
-                val found = Releases.newestWithApk(releases, Releases.SERVER_SUFFIX)
+                val found = Releases.newestWithApk(releases, server = true)
                 if (found == null) { set(AppUpdater.State("none", message = "No release with the server app has been published yet.")); return@execute }
                 val version = found.first.removePrefix("v")
                 set(AppUpdater.State("downloading", version, 0))

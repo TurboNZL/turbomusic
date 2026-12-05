@@ -11,6 +11,7 @@ const STOPS = [0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]; // 0 =
 /** Make the server you are connected to follow another one: it copies the library, holds a limited amount of the music and fetches the rest when you play it. */
 export function RelayCard() {
   const configured = useStore((s) => !!s.settings.token);
+  const mine = useStore((s) => s.settings);
   const [st, setSt] = useState<RelayStatus | null>(null);
   const [upstream, setUpstream] = useState(''), [token, setToken] = useState(''), [accessId, setAccessId] = useState(''), [accessSecret, setAccessSecret] = useState('');
   const [cap, setCap] = useState(2048), [top, setTop] = useState(true);
@@ -38,6 +39,7 @@ export function RelayCard() {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted">A relay is a small server that follows your main one: it keeps the library in step both ways, holds only as much music as you allow (the songs you play most first) and fetches anything else from the main server when you play it. It is made for a phone running the server app.</p>
+      {mine.serverUrl && mine.token && <div className="flex flex-wrap items-center gap-2"><button className="btn" onClick={() => { setUpstream(mine.serverUrl); setToken(mine.token); setAccessId(mine.cfAccessId ?? ''); setAccessSecret(mine.cfAccessSecret ?? ''); setCodeNote('Filled in from the server this app is connected to.'); }}>Follow the server this app uses</button><span className="text-xs text-muted">Fills in its address and keys from this device. Use it when you are adding a relay and this app already talks to your main server.</span></div>}
       <label className="block"><span className="text-xs text-muted">Paste a pairing code from the main server (fills in everything below)</span><input className="input mt-1" placeholder="CUR1-…" value={code} onChange={(e) => fromCode(e.target.value)} />{codeNote && <span className="mt-1 block text-xs text-muted">{codeNote}</span>}</label>
       <label className="block"><span className="text-xs text-muted">Main server address</span><input className="input mt-1" placeholder="https://music.example.com" value={upstream} onChange={(e) => setUpstream(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-2">

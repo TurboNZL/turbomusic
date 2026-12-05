@@ -10,7 +10,7 @@ Every release has three editions of the desktop software. Pick one; you can add 
 | **TurboMusic** | `turbomusic-` | The window, and a library server you can switch on or off (**Settings → This app → server module**). The simplest choice. |
 | **Server only** | `turbomusic-server-` | No window: Windows gets a tray app with a setup wizard; Linux gets a service ([server on Linux](DEPLOY_PI.md)). |
 
-The Linux `.deb` (Debian, Ubuntu, Kubuntu) and the `.AppImage` (any distribution) each come in both editions. (The separate "App only" download is gone: switch the server module off instead. Installed copies of it keep working but no longer get updates; install `turbomusic-` instead.)
+The Linux `.deb` (Debian, Ubuntu, Kubuntu) and the `.AppImage` (any distribution) each come in both editions. There is one download. Its server half is optional: the welcome tour offers "On this computer", and Settings → This app can add or remove it later. (The old separate "App only" file is no longer published; installed copies keep working but get no updates, so install `turbomusic-` instead.)
 
 ## Install
 Download the installer for your system from the newest [release](https://github.com/TurboNZL/turbomusic/releases/latest). Names look like `turbomusic-<version>-<os>-<arch>.<ext>`:

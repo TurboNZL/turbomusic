@@ -24,13 +24,7 @@
   ],
   "afterPack": "scripts/serverWrapper.cjs",
   "publish": [
-    {
-      "provider": "github",
-      "owner": "TurboNZL",
-      "repo": "turbomusic",
-      "releaseType": "release",
-      "channel": "server"
-    }
+    { "provider": "generic", "url": "https://github.com/TurboNZL/turbomusic/releases/download/updates", "channel": "server" }
   ],
   "artifactName": "turbomusic-server-${version}.${ext}",
   "linux": {

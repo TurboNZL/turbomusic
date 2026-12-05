@@ -9,7 +9,7 @@ export interface DesktopConfig {
   port: number;
   /** draw the window's title bar in the page, in the chosen theme, instead of the system's (off by default; needs a restart) */
   customFrame: boolean;
-  /** the server module is installed: this app runs its own library server. Unset = the edition's default (on in the full edition, off in the app edition). */
+  /** the server module is installed: this app runs its own library server. Unset = off, except that an existing library keeps its server (settleServerModule in main.ts). */
   serverModule?: boolean;
   /** the access token of a server edition on this computer, kept after a one-time administrator prompt read it (a Linux service keeps its token private) */
   localToken?: string;

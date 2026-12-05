@@ -141,6 +141,8 @@ export function PairDevice({ draft }: { draft?: { token: string; cfAccessId: str
   const [open, setOpen] = useState(false);
   const [addr, setAddr] = useState(settings.serverUrl || (typeof location !== 'undefined' && /^https?:/.test(location.origin) && !isAndroidApp() && !desktop() ? location.origin : ''));
   const [code, setCode] = useState('');
+  const [home, setHome] = useState<{ mdns: string | null; lan: string[] }>({ mdns: null, lan: [] });
+  useEffect(() => { if (open && settings.token) api().status().then((st) => setHome({ mdns: st.mdns ?? null, lan: st.lan ?? [] })).catch(() => undefined); }, [open, settings.token]);
   const [note, setNote] = useState<string | null>(null);
   const [entered, setEntered] = useState('');
   const say = (m: string) => { setNote(m); setTimeout(() => setNote(null), 6000); };
@@ -166,6 +168,9 @@ export function PairDevice({ draft }: { draft?: { token: string; cfAccessId: str
           <div className="space-y-2">
             <div className="font-medium">Send this connection to another device</div>
             <label className="block space-y-1">Address the other device should use<input className="input" placeholder="https://music.example.com" value={addr} onChange={(e) => { setAddr(e.target.value); setCode(''); }} /></label>
+            {(home.mdns || home.lan.length > 0) && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-muted">On the same Wi-Fi:</span>
+              {home.mdns && <button className="btn !py-1" onClick={() => { setAddr(home.mdns!); setCode(''); }}>{home.mdns.replace(/^http:\/\//, '')} (a name, easiest)</button>}
+              {home.lan.slice(0, 2).map((l) => <button key={l} className="btn !py-1" onClick={() => { setAddr(l); setCode(''); }}>{l.replace(/^http:\/\//, '')}</button>)}</div>}
             <p className="text-xs text-muted">Use the address that works from where that device will be (the tunnel address for a phone on mobile data, not a home-network one).</p>
             <p className="text-xs text-muted">The code holds: the address above, the access token{hasAccess ? ' and the Cloudflare Access service token (client ID and secret)' : ''}. {hasAccess ? '' : 'No Cloudflare Access service token is set on this device, so none is included.'}</p>
             <button className="btn btn-accent" disabled={!settings.token} onClick={make}>Make a code</button>

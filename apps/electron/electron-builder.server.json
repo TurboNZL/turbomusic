@@ -5,7 +5,7 @@
   "files": ["dist/**", "package.json", "build/icon-256.png"],
   "extraMetadata": { "main": "dist/server-main.mjs", "name": "turbomusic-server", "description": "TurboMusic Server for Windows: the library server in the system tray, with a setup wizard" },
   "extraResources": [{ "from": "../web/dist", "to": "web" }],
-  "publish": [{ "provider": "github", "owner": "TurboNZL", "repo": "turbomusic", "releaseType": "release", "channel": "server" }],
+  "publish": [{ "provider": "generic", "url": "https://github.com/TurboNZL/turbomusic/releases/download/updates", "channel": "server" }],
   "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
   "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "TurboMusic Server", "artifactName": "turbomusic-server-${version}.${ext}", "differentialPackage": false }
 }

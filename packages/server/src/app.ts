@@ -24,6 +24,7 @@ import { streamSSE } from 'hono/streaming';
 import { ConnectHub, parseCommand, parseSnapshot } from './connect.ts';
 import { checkTools } from './tools.ts';
 import { lanAddresses } from './lan.ts';
+import { mdnsState } from './mdns.ts';
 import { SpotifyHistory } from './spotifyHistory.ts';
 import { assessHealth, collectHealth } from './health.ts';
 import { StorageError, StorageMover, describeStorage, isKind } from './storage.ts';
@@ -90,6 +91,7 @@ export function createApp(
       files: { count: files.length, bytes: files.reduce((n, f) => n + f.size, 0) },
       disk: diskUsage(config.dataDir),
       lan: lanAddresses(config.port),
+      mdns: mdnsState.name ? `http://${mdnsState.name}.local:${config.port}` : null,
       tools: { ...(await checkTools({ ytdlp: config.ytdlp, ffmpegDir: config.ffmpegDir })), cookies: !!config.ytdlpArgs?.includes('--cookies') },
     });
   });

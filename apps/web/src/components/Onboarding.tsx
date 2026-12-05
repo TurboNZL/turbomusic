@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Home, Loader2, Monitor, Server, Smartphone, Sparkles, Wifi } from 'lucide-react';
 import { useStore } from '../lib/store.ts';
 import { isAndroidApp } from '../lib/native.ts';
+import { desktop } from '../lib/settings.ts';
 import { decodePairCode } from '../lib/pairCode.ts';
 import { serverAppSupported } from '../lib/serverApp.ts';
 import { ServerAppCard } from './ServerAppCard.tsx';
@@ -28,7 +29,9 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { const h = () => { setReplay(true); setDone(false); setStep('start'); setError(null); }; window.addEventListener(REPLAY_EVENT, h); return () => window.removeEventListener(REPLAY_EVENT, h); }, []);
-  if (!replay && (done || !isAndroidApp() || settings.serverUrl)) return null;
+  const desk = desktop();
+  const deskOffer = !!desk?.setServerModule && !desk.serverModule;
+  if (!replay && (done || !(isAndroidApp() || deskOffer) || settings.serverUrl)) return null;
   if (replay && done) return null;
   const finish = () => { markSeen(); setDone(true); setReplay(false); };
 
@@ -78,6 +81,8 @@ export function Onboarding() {
           </div>
           {phoneServer && <button className="card ob-rise ob-pick flex w-full items-start gap-3 p-4 text-left" style={{ '--i': 1 } as React.CSSProperties} onClick={() => setStep('phone')}>
             <Smartphone className="mt-0.5 shrink-0 text-accent" size={22} /><span><b className="block">On this phone</b><span className="text-sm text-muted">Installs the small TurboMusic server app. Good for trying it; the music stops being reachable when the phone is off Wi-Fi.</span></span></button>}
+          {deskOffer && <button className="card ob-rise ob-pick flex w-full items-start gap-3 p-4 text-left" style={{ '--i': 1 } as React.CSSProperties} onClick={() => { markSeen(); void desk!.setServerModule!(true); }}>
+            <Monitor className="mt-0.5 shrink-0 text-accent" size={22} /><span><b className="block">On this computer</b><span className="text-sm text-muted">Adds the server half to this app, so it also serves your phones and other computers on the same Wi-Fi. The app restarts once.</span></span></button>}
           <div className="card ob-rise space-y-2 p-4 text-sm" style={{ '--i': 2 } as React.CSSProperties}>
             <div className="flex items-center gap-2 font-semibold"><Monitor className="text-accent" size={20} />On a computer at home (best)</div>
             <ol className="ml-4 list-decimal space-y-1 text-muted">
@@ -87,7 +92,7 @@ export function Onboarding() {
             </ol>
             <button className="btn btn-accent w-full" onClick={() => setStep('connect')}>I have the code</button>
           </div>
-          <p className="ob-rise text-xs text-muted" style={{ '--i': 3 } as React.CSSProperties}>The address looks like http://192.168.1.20:47813. A friendlier name is only possible if your router or the computer offers one; the pairing code carries whatever address works, so you never type it.</p>
+          <p className="ob-rise text-xs text-muted" style={{ '--i': 3 } as React.CSSProperties}>The address looks like http://192.168.1.20:47813. When your server announces itself, it also answers to a plain name like turbomusic.local on the same Wi-Fi (shown under Settings &gt; Server &gt; Pair a device). The pairing code carries whatever address works, so you never type it.</p>
         </>}
         {step === 'connect' && <>
           <button className="btn btn-ghost !px-2" onClick={() => { setStep('start'); setError(null); }}><ArrowLeft size={15} />Back</button>

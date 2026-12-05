@@ -23,13 +23,7 @@
     }
   ],
   "publish": [
-    {
-      "provider": "github",
-      "owner": "TurboNZL",
-      "repo": "turbomusic",
-      "releaseType": "release",
-      "channel": "app"
-    }
+    { "provider": "generic", "url": "https://github.com/TurboNZL/turbomusic/releases/download/updates", "channel": "app" }
   ],
   "artifactName": "turbomusic-app-${version}-${os}-${arch}.${ext}",
   "linux": {

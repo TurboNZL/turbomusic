@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../../packages/server/src/config.ts';
 import { startServer } from '../../../packages/server/src/start.ts';
 import { startStaticServer } from '../../../packages/server/src/staticServer.ts';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { findLocalServer, readJsonFile, readText, realProbe, tokenFiles, type LocalServer } from './localServer.ts';
@@ -94,9 +94,16 @@ async function graphics(): Promise<Graphics> {
 
 const userData = () => app.getPath('userData');
 /** the server module is on when the user installed it, or by default in the full edition */
-const serverModuleOn = (saved: boolean | undefined) => saved ?? edition === 'full';
+const serverModuleOn = (saved: boolean | undefined) => saved ?? false;
+/** Installs from before the module became optional have a library here and a server running: keep it (and write it down so it stays). A fresh install starts without one; onboarding offers it. */
+function settleServerModule() {
+  const desk = loadDesktopConfig(userData());
+  if (typeof desk.serverModule === 'boolean') return;
+  if (edition === 'full' && (existsSync(join(desk.dataDir, 'turbomusic.db')) || existsSync(join(desk.dataDir, 'curator.db')))) saveDesktopConfig(userData(), { serverModule: true });
+}
 
 async function boot(): Promise<void> {
+  settleServerModule();
   const desk = loadDesktopConfig(userData());
   const webDir = findWebDir(process.resourcesPath, join(here, '../../web/dist'));
   if (!webDir) throw new Error('The web client has not been built. Run `pnpm --filter @turbomusic/web build` first.');
