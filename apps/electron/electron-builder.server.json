@@ -7,5 +7,5 @@
   "extraResources": [{ "from": "../web/dist", "to": "web" }],
   "publish": [{ "provider": "github", "owner": "TurboNZL", "repo": "turbomusic", "releaseType": "release", "channel": "server" }],
   "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
-  "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "TurboMusic Server", "artifactName": "turbomusic-server-${version}-windows-${arch}-setup.${ext}" }
+  "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "TurboMusic Server", "artifactName": "turbomusic-server-${version}.${ext}", "differentialPackage": false }
 }

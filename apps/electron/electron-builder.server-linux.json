@@ -32,7 +32,7 @@
       "channel": "server"
     }
   ],
-  "artifactName": "turbomusic-server-${version}-${os}-${arch}.${ext}",
+  "artifactName": "turbomusic-server-${version}.${ext}",
   "linux": {
     "target": [
       "AppImage",
@@ -46,7 +46,7 @@
   },
   "deb": {
     "packageName": "turbomusic-server",
-    "artifactName": "turbomusic-server-${version}-linux-${arch}.${ext}",
+    "artifactName": "turbomusic-server-${version}.${ext}",
     "afterInstall": "build/server-postinst.sh",
     "afterRemove": "build/server-postrm.sh",
     "recommends": [

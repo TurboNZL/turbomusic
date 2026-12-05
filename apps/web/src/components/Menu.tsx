@@ -112,13 +112,13 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
     const d = chain.length;
     const parent = d ? itemsOf(d - 1)[chain[d - 1].index] : undefined;
     const content = parent && isLeaf(parent) && parent.flyout ? parent.flyout(onClose) : undefined;
-    return <Panel key="stack" depth={d} items={content ? [] : itemsOf(d)} content={content} api={api} back={parent && isLeaf(parent) ? labelOf(parent) : undefined} />;
+    return <Panel key={`stack-${d}-${d ? chain[d - 1].index : -1}`} depth={d} items={content ? [] : itemsOf(d)} content={content} api={api} back={parent && isLeaf(parent) ? labelOf(parent) : undefined} />;
   }
   return <>
     {[...Array(chain.length + 1).keys()].map((d) => {
       const parent = d ? itemsOf(d - 1)[chain[d - 1].index] : undefined;
       const content = parent && isLeaf(parent) && parent.flyout ? parent.flyout(onClose) : undefined;
-      return <Panel key={d} depth={d} items={d && content ? [] : itemsOf(d)} content={content} api={api} anchor={d ? chain[d - 1].rect : undefined} />;
+      return <Panel key={`${d}-${d ? chain[d - 1].index : -1}`} depth={d} items={d && content ? [] : itemsOf(d)} content={content} api={api} anchor={d ? chain[d - 1].rect : undefined} />;
     })}
   </>;
 }

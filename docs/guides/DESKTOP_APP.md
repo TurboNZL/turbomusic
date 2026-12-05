@@ -7,15 +7,14 @@ Every release has three editions of the desktop software. Pick one; you can add 
 
 | Edition | File name starts with | What it is |
 |---|---|---|
-| **Full** | `turbomusic-` | The window and a library server in one app. The simplest choice. |
-| **App only** | `turbomusic-app-` | Just the window. Connect it to a server (yours at home, or one run by a *Server* download). In **Settings → This app** you can install the **server module** into it later, and remove it again. |
+| **TurboMusic** | `turbomusic-` | The window, and a library server you can switch on or off (**Settings → This app → server module**). The simplest choice. |
 | **Server only** | `turbomusic-server-` | No window: Windows gets a tray app with a setup wizard; Linux gets a service ([server on Linux](DEPLOY_PI.md)). |
 
-The Linux `.deb` (Debian, Ubuntu, Kubuntu) and the `.AppImage` (any distribution) each come in all three editions.
+The Linux `.deb` (Debian, Ubuntu, Kubuntu) and the `.AppImage` (any distribution) each come in both editions. (The separate "App only" download is gone: switch the server module off instead. Installed copies of it keep working but no longer get updates; install `turbomusic-` instead.)
 
 ## Install
 Download the installer for your system from the newest [release](https://github.com/TurboNZL/turbomusic/releases/latest). Names look like `turbomusic-<version>-<os>-<arch>.<ext>`:
-- **Windows:** `…-windows-x64-setup.exe`.
+- **Windows:** `turbomusic-<version>.exe`.
 - **Linux, Debian/Ubuntu/Kubuntu:** the `.deb` (installs system-wide; double-click it or `sudo apt install ./file.deb`).
 - **Linux, any distribution:** the `.AppImage` (make it executable and run it; it needs no root and updates itself).
 

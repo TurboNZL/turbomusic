@@ -26,7 +26,7 @@ function fakeGithub(releases: { tag: string; bytes?: Buffer; digest?: string; na
   const f = (async (url: string) => {
     calls.push(url);
     if (url.includes('/releases?')) {
-      return new Response(JSON.stringify(releases.map((r) => ({ tag_name: r.tag, draft: false, assets: [{ name: r.name ?? `turbomusic-server-${r.tag.slice(1)}-node.tar.gz`, url: `https://api.example/asset/${r.tag}`, browser_download_url: `https://dl.example/${r.tag}.tar.gz`, digest: r.digest ?? (r.bytes ? `sha256:${createHash('sha256').update(r.bytes).digest('hex')}` : null) }] }))));
+      return new Response(JSON.stringify(releases.map((r) => ({ tag_name: r.tag, draft: false, assets: [{ name: r.name ?? `turbomusic-server-${r.tag.slice(1)}.tar.gz`, url: `https://api.example/asset/${r.tag}`, browser_download_url: `https://dl.example/${r.tag}.tar.gz`, digest: r.digest ?? (r.bytes ? `sha256:${createHash('sha256').update(r.bytes).digest('hex')}` : null) }] }))));
     }
     const tag = /\/(v[\d.]+)(\.tar\.gz)?$/.exec(url)?.[1];
     const r = releases.find((x) => x.tag === tag);

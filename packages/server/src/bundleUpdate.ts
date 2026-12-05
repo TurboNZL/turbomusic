@@ -26,7 +26,7 @@ export interface BundleUpdaterOptions {
   keep?: number;
 }
 
-export const BUNDLE_ASSET = /^turbomusic-server-.*-(node|termux)\.tar\.gz$/;
+export const BUNDLE_ASSET = /^turbomusic-server-.*\.tar\.gz$/;
 
 interface Release { tag_name: string; draft?: boolean; assets?: { name: string; url: string; browser_download_url: string; digest?: string | null }[] }
 

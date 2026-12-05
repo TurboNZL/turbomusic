@@ -14,7 +14,7 @@ Written from the server's actual behaviour (`packages/server`). The parts that d
 
 ## Packaged install (no Node, no git): the server .deb or AppImage
 Each release has a headless server for Linux that brings its own runtime:
-- **Debian, Ubuntu, Raspberry Pi OS 64-bit:** `sudo apt install ./turbomusic-server-<version>-linux-<arch>.deb`. It creates a `turbomusic` service user, a systemd service that starts at boot, and keeps the library in `/var/lib/turbomusic`. The address and token: `sudo journalctl -u turbomusic-server -n 20` (token file: `/var/lib/turbomusic/token`). Settings (data folder, port): `/etc/turbomusic/server.env`, then `sudo systemctl restart turbomusic-server`. Removing the package keeps the library.
+- **Debian, Ubuntu, Raspberry Pi OS 64-bit:** `sudo apt install ./turbomusic-server-<version>.deb`. It creates a `turbomusic` service user, a systemd service that starts at boot, and keeps the library in `/var/lib/turbomusic`. The address and token: `sudo journalctl -u turbomusic-server -n 20` (token file: `/var/lib/turbomusic/token`). Settings (data folder, port): `/etc/turbomusic/server.env`, then `sudo systemctl restart turbomusic-server`. Removing the package keeps the library.
 - **Any distribution:** the server `.AppImage`: `chmod +x` it and run it (`--data-dir /path`, `--port`, `--help`).
 Updates for these are by installing the newer file for now (an apt repository is planned). The git-based sections below are the alternative for people who want to track the source.
 

@@ -41,9 +41,9 @@ export function useTrackMenuItems() {
         { label: 'Stats page', icon: <BarChart3 size={15} />, to: statsPath('track', t.id) },
         { label: 'Write a note…', icon: <StickyNote size={15} />, run: open({ kind: 'new-note', id: `track:${t.id}` }) },
         { label: 'Rank it against other songs…', icon: <Swords size={15} />, to: `/vote?place=${t.id}` },
+        ...geniusOptions(t.title, [t.leads.flatMap((l, i) => i ? [] : [l.name, ...(lib.artistById.get(l.id)?.aliases ?? [])])]).map((o) => ({ label: o.label.replace('Open the song page', 'Open on Genius'), icon: <ExternalLink size={15} />, run: () => { window.open(o.url, '_blank', 'noopener'); } }) as MenuItem),
       ]),
       // pressing "Go to" opens the track's own page (its album, or its stats page for a single); the arrow lists the artists too
-      ...group('Lyrics', <ExternalLink size={15} />, geniusOptions(t.title, [t.leads.flatMap((l, i) => i ? [] : [l.name, ...(lib.artistById.get(l.id)?.aliases ?? [])])]).map((o) => ({ label: o.label.replace('Open the song page', 'Open on Genius'), icon: <ExternalLink size={15} />, run: () => { window.open(o.url, '_blank', 'noopener'); } }) as MenuItem)),
       ...group('Go to', <Disc3 size={15} />, [
         { label: t.albumId ? 'Go to album' : 'Go to this single', icon: <Disc3 size={15} />, to: t.albumId ? trackPath(t) : statsPath('track', t.id) },
         ...t.leads.map((l) => ({ label: `Go to ${l.name}`, icon: <User size={15} />, to: `/artists/${l.id}` })),

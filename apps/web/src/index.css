@@ -118,3 +118,19 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 }
 /* a narrow card (a grid of three or four on a phone) keeps its names readable: the button shrinks to its icon */
 @container (max-width: 13rem) { .rk-lbl { display: none; } .rk-text > button { padding-inline: 0.5rem !important; } }
+
+/* first-run tour (Onboarding.tsx): staggered rise, floating colour orbs, a pulsing mark; all still under reduced motion */
+@keyframes ob-rise { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes ob-float { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(24px, -30px) scale(1.12); } }
+@keyframes ob-pulse { 0%, 100% { box-shadow: 0 0 0 0 hsl(var(--accent) / .45); } 50% { box-shadow: 0 0 0 14px hsl(var(--accent) / 0); } }
+.ob-root { isolation: isolate; }
+.ob-rise { opacity: 0; animation: ob-rise .55s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--i, 0) * 90ms); }
+.ob-pick { transition: transform .18s, background-color .18s; }
+.ob-pick:hover { transform: translateY(-2px) scale(1.01); }
+.ob-pick:active { transform: scale(.98); }
+.ob-orb { position: fixed; z-index: -1; border-radius: 9999px; filter: blur(60px); opacity: .35; background: hsl(var(--accent)); animation: ob-float 9s ease-in-out infinite; pointer-events: none; }
+.ob-orb-a { width: 18rem; height: 18rem; top: -5rem; left: -6rem; }
+.ob-orb-b { width: 14rem; height: 14rem; bottom: 2rem; right: -4rem; animation-delay: -3s; opacity: .25; }
+.ob-orb-c { width: 10rem; height: 10rem; top: 45%; left: 55%; animation-delay: -6s; opacity: .18; }
+.ob-logo { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 1.1rem; background: hsl(var(--accent) / .18); animation: ob-pulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ob-rise { animation: none; opacity: 1; } .ob-orb, .ob-logo { animation: none; } }

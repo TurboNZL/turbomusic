@@ -1,3 +1,4 @@
+import { AvgChip } from '../components/AvgChip.tsx';
 import { HiddenToggle } from '../components/HiddenToggle.tsx';
 import { isHiddenAlbum } from '../lib/unimported.ts';
 import { ListToolbar } from '../components/ListToolbar.tsx';
@@ -62,7 +63,7 @@ export function AlbumsPage() {
                   <Cover hash={a.cover} seed={a.title} className="transition-transform group-hover:scale-[1.02]" />
                   <div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div>
                 </Link>
-                <div className="bt-cap flex justify-between text-xs text-muted"><span className="truncate"><ArtistLinks leads={a.leads} /></span>{a.rating != null && <span className="tabular-nums">{a.rating.toFixed(1)}</span>}</div>
+                <div className="bt-cap flex justify-between text-xs text-muted"><span className="truncate"><ArtistLinks leads={a.leads} /></span>{a.rating != null && <AvgChip value={a.rating} size="sm" />}</div>
               </div>
             ))}
           </div>}

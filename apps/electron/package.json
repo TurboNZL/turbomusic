@@ -60,7 +60,7 @@
         "releaseType": "release"
       }
     ],
-    "artifactName": "turbomusic-${version}-${os}-${arch}.${ext}",
+    "artifactName": "turbomusic-${version}.${ext}",
     "linux": {
       "target": [
         "AppImage",
@@ -79,7 +79,7 @@
     },
     "deb": {
       "packageName": "turbomusic",
-      "artifactName": "turbomusic-${version}-linux-${arch}.${ext}"
+      "artifactName": "turbomusic-${version}.${ext}"
     },
     "win": {
       "target": [
@@ -95,7 +95,8 @@
       "icon": "build/icon.png"
     },
     "nsis": {
-      "artifactName": "turbomusic-${version}-windows-${arch}-setup.${ext}",
+      "artifactName": "turbomusic-${version}.${ext}",
+      "differentialPackage": false,
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

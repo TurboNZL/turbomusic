@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { api, useStore } from '../lib/store.ts';
 import type { RelayStatus } from '../lib/api.ts';
+import { decodePairCode } from '../lib/pairCode.ts';
 
 const fmt = (mb: number) => (mb === 0 ? 'no limit' : mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0)} GB` : `${mb} MB`);
 const bytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
@@ -20,6 +21,15 @@ export function RelayCard() {
   useEffect(() => { if (!st?.enabled) return; const t = setInterval(() => { api().relay().then(setSt).catch(() => undefined); }, 5000); return () => clearInterval(t); }, [st?.enabled]);
 
   const run = async (fn: () => Promise<RelayStatus>) => { setBusy(true); setError(null); try { show(await fn()); setToken(''); setAccessSecret(''); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } };
+  const [code, setCode] = useState(''), [codeNote, setCodeNote] = useState<string | null>(null);
+  // a pairing code (Settings > Server > Pair a device, on the main server's own client) carries the address, token and Access token, so nothing is typed
+  const fromCode = (v: string) => {
+    setCode(v);
+    const p = decodePairCode(v.trim());
+    if (!p) { setCodeNote(v.trim() ? 'That is not a pairing code.' : null); return; }
+    setUpstream(p.url); setToken(p.token); setAccessId(p.access?.id ?? ''); setAccessSecret(p.access?.secret ?? '');
+    setCodeNote('Filled in from the code. Press Start following.'); setCode('');
+  };
   const slider = cap === 0 ? STOPS.length - 1 : Math.max(1, STOPS.indexOf(cap) < 0 ? STOPS.findIndex((s) => s >= cap) : STOPS.indexOf(cap));
   const dirty = !!st && (upstream.trim() !== st.upstream || cap !== st.capMb || top !== st.topTracks || accessId !== st.accessId || !!token || !!accessSecret);
 
@@ -28,6 +38,7 @@ export function RelayCard() {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted">A relay is a small server that follows your main one: it keeps the library in step both ways, holds only as much music as you allow (the songs you play most first) and fetches anything else from the main server when you play it. It is made for a phone running the server app.</p>
+      <label className="block"><span className="text-xs text-muted">Paste a pairing code from the main server (fills in everything below)</span><input className="input mt-1" placeholder="CUR1-…" value={code} onChange={(e) => fromCode(e.target.value)} />{codeNote && <span className="mt-1 block text-xs text-muted">{codeNote}</span>}</label>
       <label className="block"><span className="text-xs text-muted">Main server address</span><input className="input mt-1" placeholder="https://music.example.com" value={upstream} onChange={(e) => setUpstream(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block"><span className="text-xs text-muted">Its access token {st.hasToken && '(saved: leave empty to keep)'}</span><input type="password" className="input mt-1" value={token} onChange={(e) => setToken(e.target.value)} /></label>

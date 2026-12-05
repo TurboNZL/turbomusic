@@ -68,8 +68,6 @@ jobs:
         run: cd apps/electron && npm pkg set version="${{ needs.version.outputs.version }}"
       - name: Build the full edition
         run: pnpm --filter @turbomusic/electron run dist --publish never
-      - name: Build the app-only edition (its own update feed, channel app)
-        run: pnpm --filter @turbomusic/electron run dist:app --publish never
       - name: Build the headless server edition (Linux .deb as a systemd service, and .AppImage)
         if: runner.os == 'Linux'
         run: pnpm --filter @turbomusic/electron run dist:server:linux --publish never
@@ -77,9 +75,9 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          for d in release release/app release/server-linux; do
+          for d in release release/server-linux; do
             [ -d "apps/electron/$d" ] || continue
-            find "apps/electron/$d" -maxdepth 1 -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' -o -name '*.yml' \) ! -name 'builder-*' -exec cp {} out/ \;
+            find "apps/electron/$d" -maxdepth 1 -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.yml' \) ! -name 'builder-*' -exec cp {} out/ \;
           done
           ls -l out
       - uses: actions/upload-artifact@v4
@@ -110,7 +108,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          find apps/electron/release/server -maxdepth 1 -type f \( -name '*.exe' -o -name '*.blockmap' -o -name '*.yml' \) ! -name 'builder-*' -exec cp {} out/ \;
+          find apps/electron/release/server -maxdepth 1 -type f \( -name '*.exe' -o -name '*.yml' \) ! -name 'builder-*' -exec cp {} out/ \;
           ls -l out
       - uses: actions/upload-artifact@v4
         with:
@@ -141,7 +139,7 @@ jobs:
           VERSION='${{ needs.version.outputs.version }}'
           gradle -p apps/android :app:assembleRelease -PappVersion="$VERSION"
           mkdir out
-          cp apps/android/app/build/outputs/apk/release/app-release.apk "out/turbomusic-$VERSION-android.apk"
+          cp apps/android/app/build/outputs/apk/release/app-release.apk "out/turbomusic-$VERSION.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: build-android
@@ -205,7 +203,7 @@ jobs:
           cp apps/electron/dist/headless.mjs bundle/
           cp -r apps/web/dist/. bundle/web/
           VERSION='${{ needs.version.outputs.version }}'
-          tar -czf "out/turbomusic-server-$VERSION-node.tar.gz" -C bundle .
+          tar -czf "out/turbomusic-server-$VERSION.tar.gz" -C bundle .
       - uses: actions/upload-artifact@v4
         with:
           name: build-server-bundle
@@ -233,12 +231,15 @@ jobs:
           ls -lh files
           VERSION='${{ needs.version.outputs.version }}'
           # an incomplete release would leave the installed apps without an update feed, so refuse rather than publish part of one
-          for f in "turbomusic-$VERSION-android.apk" "turbomusic-$VERSION-android-server.apk.bin" latest.yml latest-linux.yml app.yml app-linux.yml server.yml server-linux.yml "turbomusic-server-$VERSION-node.tar.gz"; do
+          for f in "turbomusic-$VERSION.apk" "turbomusic-$VERSION-android-server.apk.bin" latest.yml latest-linux.yml server.yml server-linux.yml "turbomusic-server-$VERSION.tar.gz" "turbomusic-$VERSION.deb" "turbomusic-$VERSION.AppImage" "turbomusic-$VERSION.exe" "turbomusic-server-$VERSION.deb" "turbomusic-server-$VERSION.AppImage" "turbomusic-server-$VERSION.exe"; do
             [ -f "files/$f" ] || { echo "missing: $f"; exit 1; }
           done
           grep -q "version: $VERSION" files/latest.yml || { echo "files/latest.yml is not version $VERSION"; exit 1; }
       - name: Create the release (this also creates the tag)
         run: |
           VERSION='${{ needs.version.outputs.version }}'
-          gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes \
-            --notes "Commit ${GITHUB_SHA::7}."
+          gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes "Commit ${GITHUB_SHA::7}.
+
+          **turbomusic**: the app (.apk Android, .deb or .AppImage Linux, .exe Windows installer); it can add the server itself from Settings.
+          **turbomusic-server**: just the server (.deb or .AppImage Linux, .exe Windows installer, .tar.gz for any machine with Node, see the guides).
+          The .yml files are update feeds the installed apps read; you do not need them."

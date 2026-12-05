@@ -33,14 +33,14 @@ export function PlayControls({ ids, source }: { ids: string[]; source: { type: '
     { label: `Play last${sfx}`, icon: <ListEnd size={15} />, disabled: !ids.length, run: () => ordered().forEach((id) => enqueue(id, 'last', label)) },
   ];
   // three real theme buttons side by side (so every look, Liquid Glass included, draws them); only the outer corners stay round
-  const R = 'var(--radius, 0.5rem)';
-  const seg = 'btn !gap-1.5 !rounded-none';
-  const corner = (side: 'l' | 'm' | 'r') => ({ borderRadius: side === 'l' ? `${R} 0 0 ${R}` : side === 'r' ? `0 ${R} ${R} 0` : 0 });
+  const seg = 'btn !gap-1.5';
+  // `!rounded-none` is `!important`, which beat the inline radius and squared the whole pill: the corners are !important classes now
+  const corner = (side: 'l' | 'm' | 'r') => side === 'l' ? '!rounded-[var(--radius,0.5rem)_0_0_var(--radius,0.5rem)]' : side === 'r' ? '!rounded-[0_var(--radius,0.5rem)_var(--radius,0.5rem)_0]' : '!rounded-none';
   return (
     <div className="inline-flex items-stretch gap-px" role="group" aria-label="Play">
-      <button className={cn(seg, 'btn-accent')} style={corner('l')} disabled={!ids.length} onClick={() => { const o = ordered(); play(o[0], o, source); }}><Play size={16} fill="currentColor" />Play</button>
-      <button className={cn(seg, shuffleOn && 'is-on text-accent')} style={corner('m')} aria-pressed={shuffleOn} onClick={toggleShuffle} aria-label="Shuffle" title={shuffleOn ? 'Shuffle is on: Play, Play next and Play last mix the list' : 'Shuffle is off: they keep the list order'}><Shuffle size={16} /></button>
-      <button data-menu-trigger className={cn(seg, '!px-2')} style={corner('r')} aria-haspopup="menu" aria-label="More ways to play" title="Play next, Play last" disabled={!ids.length} onClick={(e) => menu.toggle(e.currentTarget, 'play-options', items(), `Play ${label}`)}><ChevronDown size={16} /></button>
+      <button className={cn(seg, 'btn-accent', corner('l'))} disabled={!ids.length} onClick={() => { const o = ordered(); play(o[0], o, source); }}><Play size={16} fill="currentColor" />Play</button>
+      <button className={cn(seg, shuffleOn && 'is-on text-accent', corner('m'))} aria-pressed={shuffleOn} onClick={toggleShuffle} aria-label="Shuffle" title={shuffleOn ? 'Shuffle is on: Play, Play next and Play last mix the list' : 'Shuffle is off: they keep the list order'}><Shuffle size={16} /></button>
+      <button data-menu-trigger className={cn(seg, '!px-2', corner('r'))} aria-haspopup="menu" aria-label="More ways to play" title="Play next, Play last" disabled={!ids.length} onClick={(e) => menu.toggle(e.currentTarget, 'play-options', items(), `Play ${label}`)}><ChevronDown size={16} /></button>
       {menu.element}
     </div>
   );
