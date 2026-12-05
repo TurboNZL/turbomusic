@@ -99,7 +99,7 @@ export function EntityStatsPage() {
             {(artist || era || playlist) && plural(ids.length, 'track')}
           </div>
           <div className="flex flex-wrap gap-2 pt-1">
-            <PlayControls ids={playable} source={{ type: 'search', id: 'Stats page' }} label="this" />
+            <PlayControls ids={playable} source={{ type: 'search', id: 'Stats page' }} />
             <button className={editing ? 'btn btn-accent' : 'btn'} aria-pressed={editing} onClick={() => setEditing((e) => !e)}><Pencil size={15} />{editing ? 'Close editor' : 'Edit'}</button>
             {kind !== 'artist' && <button className="btn btn-ghost" onClick={() => edit({ kind: 'new-note', id: `${kind}:${id}` })}><StickyNote size={15} />Note</button>}
             <Link className="btn btn-ghost" to={pageOf(kind, id, track)}><ExternalLink size={15} />Open page</Link>

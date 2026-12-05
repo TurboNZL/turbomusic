@@ -5,6 +5,7 @@ import { shuffleWithRules } from '@turbomusic/core';
 import { usePlayer } from '../lib/player.ts';
 import { useLibrary } from '../lib/derive.ts';
 import { cn } from '../lib/cn.ts';
+import { sourceLabel } from '../lib/sourceLabel.ts';
 
 const KEY = 'turbomusic.playlistShuffle';
 export const readShuffle = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
@@ -17,8 +18,9 @@ export function useShuffleSwitch(): [boolean, () => void] {
 }
 
 /** One pill: Play | Shuffle switch | Play next / Play last, for a list of playable track ids. */
-export function PlayControls({ ids, source, label = 'this list', }: { ids: string[]; source: { type: 'playlist' | 'search' | 'album'; id: string | null }; label?: string }) {
+export function PlayControls({ ids, source }: { ids: string[]; source: { type: 'playlist' | 'search' | 'album'; id: string | null }}) {
   const lib = useLibrary();
+  const label = sourceLabel(lib, source)?.text;
   const play = usePlayer((s) => s.play);
   const enqueue = usePlayer((s) => s.enqueue);
   const [shuffleOn, toggleShuffle] = useShuffleSwitch();
@@ -35,7 +37,7 @@ export function PlayControls({ ids, source, label = 'this list', }: { ids: strin
   const seg = 'btn !gap-1.5 !rounded-none';
   const corner = (side: 'l' | 'm' | 'r') => ({ borderRadius: side === 'l' ? `${R} 0 0 ${R}` : side === 'r' ? `0 ${R} ${R} 0` : 0 });
   return (
-    <div className="inline-flex items-stretch gap-px" role="group" aria-label={`Play ${label}`}>
+    <div className="inline-flex items-stretch gap-px" role="group" aria-label="Play">
       <button className={cn(seg, 'btn-accent')} style={corner('l')} disabled={!ids.length} onClick={() => { const o = ordered(); play(o[0], o, source); }}><Play size={16} fill="currentColor" />Play</button>
       <button className={cn(seg, shuffleOn && 'is-on text-accent')} style={corner('m')} aria-pressed={shuffleOn} onClick={toggleShuffle} aria-label="Shuffle" title={shuffleOn ? 'Shuffle is on: Play, Play next and Play last mix the list' : 'Shuffle is off: they keep the list order'}><Shuffle size={16} /></button>
       <button data-menu-trigger className={cn(seg, '!px-2')} style={corner('r')} aria-haspopup="menu" aria-label="More ways to play" title="Play next, Play last" disabled={!ids.length} onClick={(e) => menu.toggle(e.currentTarget, 'play-options', items(), `Play ${label}`)}><ChevronDown size={16} /></button>

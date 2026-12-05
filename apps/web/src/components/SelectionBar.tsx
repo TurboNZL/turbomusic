@@ -40,8 +40,8 @@ export function TrackSelectionBar({ sel, total, allowDelete = false }: { sel: Se
     <SelectionBar count={sel.size} total={total} onAll={sel.selectAll} onClear={() => { setPl(false); sel.clear(); }} noun={sel.size === 1 ? 'song selected' : 'songs selected'}>
       <button type="button" className="btn btn-accent !px-2.5 !py-1 text-xs" disabled={!playable.length} onClick={run(() => play(playable[0], playable, { type: 'search', id: 'Selection' }))}><Play size={14} fill="currentColor" />Play</button>
       <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!playable.length} title="Play them in a random order" onClick={run(() => { const o = shuffleWithRules(playable, lib.rules); play(o[0], o, { type: 'search', id: 'Selection' }); })}><Shuffle size={14} />Shuffle</button>
-      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!playable.length} onClick={run(() => [...playable].reverse().forEach((id) => enqueue(id, 'next')))}><ListStart size={14} />Next</button>
-      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!playable.length} onClick={run(() => playable.forEach((id) => enqueue(id, 'last')))}><ListEnd size={14} />Queue</button>
+      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!playable.length} onClick={run(() => [...playable].reverse().forEach((id) => enqueue(id, 'next', 'Selection')))}><ListStart size={14} />Next</button>
+      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!playable.length} onClick={run(() => playable.forEach((id) => enqueue(id, 'last', 'Selection')))}><ListEnd size={14} />Queue</button>
       <span className="relative">
         <button type="button" data-menu-trigger className={`btn !px-2.5 !py-1 text-xs ${pl ? 'btn-accent' : ''}`} aria-expanded={pl} onClick={() => setPl(!pl)}><ListMusic size={14} />Playlist</button>
         {pl && <div className="bt-menu absolute bottom-full left-1/2 z-10 mb-2 w-64 -translate-x-1/2 rounded-theme shadow-lg" role="menu"><PlaylistFlyout trackIds={ids} /></div>}
@@ -61,8 +61,8 @@ export function EntitySelectionBar({ sel, total, trackIdsOf, hide }: { sel: Sele
     <SelectionBar count={sel.size} total={total} onAll={sel.selectAll} onClear={sel.clear} noun="selected">
       <button type="button" className="btn btn-accent !px-2.5 !py-1 text-xs" disabled={!ids.length} onClick={() => play(ids[0], ids, { type: 'search', id: 'Selection' })}><Play size={14} fill="currentColor" />Play</button>
       <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!ids.length} onClick={() => { const o = shuffleWithRules(ids, lib.rules); play(o[0], o, { type: 'search', id: 'Selection' }); }}><Shuffle size={14} />Shuffle</button>
-      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!ids.length} onClick={() => [...ids].reverse().forEach((id) => enqueue(id, 'next'))}><ListStart size={14} />Next</button>
-      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!ids.length} onClick={() => ids.forEach((id) => enqueue(id, 'last'))}><ListEnd size={14} />Queue</button>
+      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!ids.length} onClick={() => [...ids].reverse().forEach((id) => enqueue(id, 'next', 'Selection'))}><ListStart size={14} />Next</button>
+      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!ids.length} onClick={() => ids.forEach((id) => enqueue(id, 'last', 'Selection'))}><ListEnd size={14} />Queue</button>
       {hide && <button type="button" className="btn !px-2.5 !py-1 text-xs" onClick={() => { for (const id of sel.ordered) hide.set(id, !allHidden); sel.clear(); }}>{allHidden ? <Eye size={14} /> : <EyeOff size={14} />}{allHidden ? 'Show' : 'Hide'}</button>}
     </SelectionBar>
   );

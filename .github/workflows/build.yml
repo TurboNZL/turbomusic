@@ -183,7 +183,7 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ fromJSON(env.KEEP_DAYS) }}
 
-  # the server for the Android app's server module (it runs in Termux on the phone) and for the self-contained server install
+  # the server for the self-contained server install and the Android server app
   # (scripts/install-server.sh and the app's "Update server" both read it)
   server-bundle:
     needs: version
@@ -206,7 +206,6 @@ jobs:
           cp -r apps/web/dist/. bundle/web/
           VERSION='${{ needs.version.outputs.version }}'
           tar -czf "out/turbomusic-server-$VERSION-node.tar.gz" -C bundle .
-          cp "out/turbomusic-server-$VERSION-node.tar.gz" "out/turbomusic-server-$VERSION-termux.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: build-server-bundle

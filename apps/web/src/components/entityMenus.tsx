@@ -14,6 +14,7 @@ import { useEditor } from '../lib/editor.ts';
 import { usePlayer } from '../lib/player.ts';
 import { planConvertToSingle } from '../lib/albumOps.ts';
 import { eraPatches } from '../lib/eraOps.ts';
+import { sourceLabel } from '../lib/sourceLabel.ts';
 import { useStore } from '../lib/store.ts';
 import { group, type MenuItem } from './Menu.tsx';
 
@@ -25,7 +26,8 @@ export function useTrackListActions() {
   const replaceRest = usePlayer((s) => s.replaceRest);
   const appendRest = usePlayer((s) => s.appendRest);
   const hasCurrent = usePlayer((s) => !!s.queue.currentId);
-  return (ids: string[], source: Parameters<typeof play>[2], label?: string): MenuItem[] => {
+  return (ids: string[], source: Parameters<typeof play>[2], name?: string): MenuItem[] => {
+    const label = (source ? sourceLabel(lib, source) : null)?.text ?? name;
     const playable = ids.filter((id) => canPlay(lib.trackById.get(id)));
     const none = !playable.length;
     // the one Shuffle switch (the same one the Play button on playlists and artists uses): Play, Play next and Add to queue all follow it

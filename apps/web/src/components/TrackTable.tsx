@@ -1,3 +1,5 @@
+import { useLibrary } from '../lib/derive.ts';
+import { sourceLabel } from '../lib/sourceLabel.ts';
 import { useEffect } from 'react';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -55,6 +57,8 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
   };
   const menu = useMenu();
   const itemsFor = useTrackMenuItems();
+  const lib = useLibrary(true);
+  const fromLabel = sourceLabel(lib, { type: source, id: sourceId })?.text;
   const sel = useSelection(ids);
   // ?track=<id> (from "Go to track") scrolls that row into view and flashes it
   const focus = useSearchParams()[0].get('track');
@@ -75,7 +79,7 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
         <div key={t.id}>
         {above?.(t, i)}
         <div data-track-id={t.id} data-selected={sel.has(t.id) || undefined} className={cn('bt-row group flex items-center gap-2 px-2 sm:gap-3 sm:px-3', current === t.id && 'bt-row-current')} style={{ paddingBlock: 'var(--row-y)' }}
-          onContextMenu={(e) => menu.onContextMenu(itemsFor(t, () => playRow(t.id)), `Actions for ${t.title}`, t.id)(e)}
+          onContextMenu={(e) => menu.onContextMenu(itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`, t.id)(e)}
           // double-click anywhere on the row that is not a button, link or field plays it
           onDoubleClick={(e) => { if ((e.target as Element).closest('a, button, input, select, textarea, [role="menu"]') || !canPlay(t)) return; window.getSelection()?.removeAllRanges(); playRow(t.id); }}>
           {covers ? <>
@@ -109,8 +113,8 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
           <div className="hidden w-28 justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@container(min-width:42rem)]:flex">
             <button className="p-1 text-muted hover:text-fg" title="Details" onClick={() => edit({ kind: 'track-details', id: t.id })}><Info size={15} /></button>
             <button className="p-1 text-muted hover:text-fg" title="Edit" onClick={() => edit({ kind: 'track', id: t.id })}><Pencil size={15} /></button>
-            <button className="p-1 text-muted hover:text-fg" title="Play next" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'next')}><ListStart size={15} /></button>
-            <button className="p-1 text-muted hover:text-fg" title="Play last" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last')}><ListEnd size={15} /></button>
+            <button className="p-1 text-muted hover:text-fg" title="Play next" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'next', fromLabel)}><ListStart size={15} /></button>
+            <button className="p-1 text-muted hover:text-fg" title="Play last" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last', fromLabel)}><ListEnd size={15} /></button>
           </div>
           <button data-menu-trigger className="p-1 text-muted hover:text-fg" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => play(t.id, ids, { type: source, id: sourceId })), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
           <div className="flex w-[3.7rem] shrink-0 justify-end sm:w-20">{selectable

@@ -6,6 +6,7 @@ import { orderNav, phoneTabs } from '../lib/navOrder.ts';
 import { effectiveUi } from 'turbothemes';
 import { usePlayer } from '../lib/player.ts';
 import { useBottomOffset } from '../lib/useBottomOffset.ts';
+import { useBarHeight } from '../lib/useBarHeight.ts';
 import { togglePlayback } from '../lib/connect.ts';
 import { cn } from '../lib/cn.ts';
 import { usePageDirection } from '../lib/pageDirection.ts';
@@ -205,6 +206,7 @@ export function Layout() {
   const hasPlayer = usePlayer((s) => !!s.queue.currentId);
   /** the side bar scrolls and stops above the player bar, so its last pages (Settings) are never underneath it */
   const sideBottom = useBottomOffset(hasPlayer, 8);
+  useBarHeight();
   // Space always plays/pauses (also the device being controlled), except while typing text. It wins over the focused button's own
   // Space-to-click and over the list navigation, so it runs first (capture) and the matching key-up is swallowed too.
   useEffect(() => {

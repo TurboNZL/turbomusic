@@ -1,12 +1,12 @@
 import { Fragment, useState } from 'react';
-import { Layers, CalendarCheck, CalendarDays, CheckCircle2, ChevronDown, ClipboardPaste, Copy, Eraser, GitMerge, Image as ImageIcon, ImageDown, Link2, Search, Sparkles, StickyNote, Tags, TriangleAlert, UserRound, Volume2, AudioWaveform, PenLine, X } from 'lucide-react';
+import { EyeOff, Eye, Layers, CalendarCheck, CalendarDays, CheckCircle2, ChevronDown, ClipboardPaste, Copy, Eraser, GitMerge, Image as ImageIcon, ImageDown, Link2, Search, Sparkles, StickyNote, Tags, TriangleAlert, UserRound, Volume2, AudioWaveform, PenLine, X } from 'lucide-react';
 import { HealthHero } from '../components/HealthHero.tsx';
-import { AudioQualityCard, MissingAudioCard } from '../components/AudioTools.tsx';
+import { MissingAudioCard } from '../components/AudioTools.tsx';
 import { AlbumSuggestions } from '../components/AlbumSuggestions.tsx';
 import { QuickFix } from '../components/HealthQuick.tsx';
 import { HealthChips, HealthMeters, HealthTiles } from '../components/HealthViews.tsx';
 import { CheckBody } from '../components/HealthBody.tsx';
-import { useMenu } from '../components/Menu.tsx';
+import { useMenu, type MenuItem } from '../components/Menu.tsx';
 import { useTrackMenuItems } from '../components/TrackMenu.tsx';
 import { useAlbumMenuItems, useArtistMenuItems } from '../components/entityMenus.tsx';
 import { usePlayer } from '../lib/player.ts';
@@ -16,7 +16,7 @@ import type { LinkKind } from '../lib/bulkLinks.ts';
 import { fetchCoverFromLinks } from '../lib/cover.ts';
 import { thumbnailUrls, youtubeId } from '../lib/youtube.ts';
 import { suggestKeeper } from '../lib/mergeTracks.ts';
-import { computeHealth, dupeSignature, ignoredDupes, type HealthItem } from '../lib/health.ts';
+import { applyIgnores, computeHealth, dupeSignature, healthIgnored, ignoreKey, ignoredDupes, type HealthItem } from '../lib/health.ts';
 import { updateProfile } from '../lib/profile.ts';
 import { useLibraryLive } from '../lib/derive.ts';
 import { useEditor } from '../lib/editor.ts';
@@ -70,19 +70,24 @@ export function HealthPage() {
   const configured = useStore((s) => !!s.settings.token);
   const [covers, setCovers] = useState<{ running: boolean; done: number; total: number; failed: number } | null>(null);
   const [bulk, setBulk] = useState<LinkKind | null>(null);
-  const checks = computeHealth(lib);
+  const ignoredKeys = healthIgnored(lib);
+  const checks = applyIgnores(computeHealth(lib), ignoredKeys);
+  const setIgnored = (keys: string[]) => updateProfile(lib, (p) => ({ ...p, settings: { ...p.settings, healthIgnored: [...new Set(keys)] } }));
+  const [showIgnored, setShowIgnored] = useState<string | null>(null);
   const menu = useMenu();
   const trackItems = useTrackMenuItems();
   const albumItems = useAlbumMenuItems();
   const artistItems = useArtistMenuItems();
   /** right-click on a problem opens the same menu as anywhere else (tracks, albums, artists; a release opens its album's) */
+  const ignoreItem = (i: HealthItem): MenuItem[] => i.check ? [{ label: 'Ignore this in Health', icon: <EyeOff size={15} />, run: () => setIgnored([...ignoredKeys, ignoreKey(i.check!, i)]) }] : [];
   const ctx = (i: HealthItem): ((e: React.MouseEvent) => void) | undefined => {
-    if (i.kind === 'track') { const t = lib.trackById.get(i.id); return t ? menu.onContextMenu(trackItems(t, () => usePlayer.getState().play(t.id, [t.id], { type: 'search', id: 'Library health' })), t.title) : undefined; }
+    const more = ignoreItem(i);
+    if (i.kind === 'track') { const t = lib.trackById.get(i.id); return t ? menu.onContextMenu([...trackItems(t, () => usePlayer.getState().play(t.id, [t.id], { type: 'search', id: 'Library health' })), ...more], t.title) : undefined; }
     const albumId = i.kind === 'album' || i.kind === 'album-source' ? i.id : i.kind === 'release' ? lib.releases.find((r) => r.id === i.id)?.albumId : undefined;
     const a = albumId ? lib.albumById.get(albumId) : undefined;
-    if (a) return menu.onContextMenu(albumItems(a), a.title);
-    if (i.kind === 'artist' && lib.artistById.has(i.id)) return menu.onContextMenu(artistItems(i.id), i.label);
-    return undefined;
+    if (a) return menu.onContextMenu([...albumItems(a), ...more], a.title);
+    if (i.kind === 'artist' && lib.artistById.has(i.id)) return menu.onContextMenu([...artistItems(i.id), ...more], i.label);
+    return more.length ? menu.onContextMenu(more, i.label) : undefined;
   };
 
   /** Best effort: use the first track's YouTube thumbnail as the cover. Failures are skipped, never fatal. */
@@ -143,7 +148,7 @@ export function HealthPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <HealthHero lib={lib} problems={problems.length} total={checks.length} />
       <CatalogueCard />
-      <div className="grid gap-4 md:grid-cols-2"><MissingAudioCard /><AudioQualityCard /></div>
+      <MissingAudioCard />
       {ordered.map((c, idx) => (
         <Fragment key={c.id}>
         {idx !== firstClear && c.items.length > 0 && (idx === 0 || groupOf(ordered[idx - 1].id) !== groupOf(c.id) || ordered[idx - 1].items.length === 0) && <h2 className="flex items-center gap-2 pt-3 text-sm font-semibold uppercase tracking-wider text-muted"><span className={cn('grid h-6 w-6 place-items-center rounded-full', lookOf(c.id).tone)}>{(() => { const G = lookOf(c.id).icon; return <G size={13} />; })()}</span>{groupOf(c.id)}</h2>}
@@ -155,6 +160,11 @@ export function HealthPage() {
             <span className="flex-1 text-sm font-medium">{c.title}</span>
             <ChevronDown size={16} className={cn('text-muted transition-transform', open === c.id && 'rotate-180')} />
           </button>
+          {(c.ignored?.length ?? 0) > 0 && (open === c.id || c.items.length === 0) && <div className="border-t border-line/60 px-4 py-2 text-xs text-muted">
+            <button className="inline-flex items-center gap-1 hover:text-fg" onClick={() => setShowIgnored(showIgnored === c.id ? null : c.id)}><Eye size={13} />{c.ignored!.length} ignored on purpose · {showIgnored === c.id ? 'hide' : 'show'}</button>
+            {showIgnored === c.id && <div className="mt-2 space-y-1">{c.ignored!.map((i) => <div key={`${i.kind}${i.id}`} className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-fg">{i.label}</span><button className="btn btn-ghost !py-0.5 text-xs" onClick={() => setIgnored(ignoredKeys.filter((k) => k !== ignoreKey(c.id, i)))}>Put back</button></div>)}
+              <button className="btn btn-ghost !py-0.5 text-xs" onClick={() => setIgnored(ignoredKeys.filter((k) => !k.startsWith(`${c.id}:`)))}>Put all back</button></div>}
+          </div>}
           {open === c.id && c.items.length === 0 && <div className="space-y-2 border-t border-line px-4 py-3"><p className="text-xs text-muted">{c.why}</p><p className="text-sm text-good">Nothing to fix here.</p>{c.id === 'needs-source' && <AlbumSuggestions />}</div>}
           {open === c.id && c.items.length > 0 && (
             <div className="border-t border-line">
@@ -165,9 +175,8 @@ export function HealthPage() {
                 <span className="text-xs text-muted">{!configured ? 'Needs a server (Settings).' : covers ? `${covers.done}/${covers.total} done${covers.failed ? `, ${covers.failed} failed` : ''}${covers.running ? '…' : ''}` : 'Uses each album\'s first track link. Check the results; replace any that look wrong.'}</span></div>}
               {(c.bulk || c.matchLinks) && <div className="flex flex-wrap gap-2 px-4 pb-2">{c.matchLinks && <button className="btn btn-accent" onClick={() => edit({ kind: 'match-links', id: '' })}><Search size={15} />Find YouTube Music albums</button>}{c.bulk && <button className="btn" onClick={() => setBulk(c.bulk!)}><ClipboardPaste size={15} />Paste links by album</button>}</div>}
               {c.clearDead && <div className="px-4 pb-2"><button className="btn" onClick={() => confirm(`Forget the dead-link mark on ${c.items.length} tracks?`) && c.items.forEach((i) => patch('tracks', i.id, { youtubeDead: null }))}><Eraser size={15} />Forget these marks</button></div>}
-              {(c.findImages || c.findGenres || c.mergeGenres || c.findGenius) && <div className="flex flex-wrap gap-2 px-4 pb-2">
+              {(c.findImages || c.findGenres || c.mergeGenres) && <div className="flex flex-wrap gap-2 px-4 pb-2">
                 {c.findImages && <button className="btn btn-accent" onClick={() => edit({ kind: 'find-artist-images', id: '' })}><UserRound size={15} />Find pictures online</button>}
-                {c.findGenius && <button className="btn btn-accent" onClick={() => edit({ kind: 'find-genius', id: '' })}><Search size={15} />Find Genius links automatically</button>}
                 {c.findGenres && <button className="btn btn-accent" onClick={() => edit({ kind: 'find-genres', id: '' })}><Tags size={15} />Find genres online</button>}
                 {c.mergeGenres && <button className="btn btn-accent" onClick={() => edit({ kind: 'merge-genres', id: '' })}><GitMerge size={15} />Merge tags…</button>}</div>}
               {c.autoDates && <div className="px-4 pb-2"><button className="btn btn-accent" onClick={() => edit({ kind: 'find-dates', id: '' })}><CalendarCheck size={15} />Find dates automatically</button></div>}
@@ -192,6 +201,10 @@ export function HealthPage() {
                 <button key={`${i.kind}${i.id}`} onContextMenu={ctx(i)} disabled={!['track', 'album', 'artist', 'release'].includes(i.kind)} className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-raised/60 disabled:cursor-default disabled:hover:bg-transparent" onClick={() => openItem(i)}>
                   <span className="truncate">{i.label}</span>{i.detail && <span className="shrink-0 text-xs text-muted">{i.detail}</span>}</button>))}</div>}
               </>)}</CheckBody>
+              <div className="space-y-2 border-t border-line/60 px-4 py-2 text-xs text-muted">
+                <div className="flex flex-wrap items-center gap-2"><span>Some of these are on purpose? Right-click a row and choose “Ignore this in Health”, or</span>
+                  <button className="btn btn-ghost !py-1 text-xs" onClick={() => confirm(`Ignore all ${c.items.length} listed here? They stop counting against your score (you can put them back).`) && setIgnored([...ignoredKeys, ...c.items.map((i) => ignoreKey(c.id, i))])}><EyeOff size={13} />Ignore all {c.items.length}</button></div>
+              </div>
             </div>)}
         </section>
         </Fragment>))}

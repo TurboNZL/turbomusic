@@ -18,7 +18,6 @@ import { AliasesManager, DefaultImages, PlaybackRules, ReleaseNamesManager, Voca
 import { AppearanceLayout, WallpaperCard } from '../components/AppearanceCard.tsx';
 import { Section } from '../components/Section.tsx';
 import { ServerAppCard } from '../components/ServerAppCard.tsx';
-import { TermuxServerCard } from '../components/TermuxServerCard.tsx';
 import { SpotifyCard } from '../components/SpotifyCard.tsx';
 import { BackupCard } from '../components/BackupCard.tsx';
 import { MenuDefaultsCard } from '../components/MenuDefaultsCard.tsx';
@@ -172,7 +171,6 @@ export function SettingsPage() {
       </Section>}
       <MigrateCard />
       <ServerAppCard />
-      <TermuxServerCard />
       <DiscordCard />
       </>}
 

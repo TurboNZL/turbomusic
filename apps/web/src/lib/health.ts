@@ -2,11 +2,10 @@ import { splitFeaturing } from './autofill.ts';
 import { findDuplicates } from './duplicates.ts';
 import { hasLead } from './defaults.ts';
 import type { Library } from './library.ts';
-import { qualityOf } from './audioCheck.ts';
 import { genreKey } from './genreOps.ts';
 
 export type HealthKind = 'album-source' | 'track' | 'album' | 'artist' | 'genre' | 'role' | 'release' | 'noteCategory';
-export interface HealthItem { kind: HealthKind; id: string; label: string; /** the album a track is on (for "this album has no YouTube Music link") */ albumId?: string | null; detail?: string; /** items that belong together (duplicates of one song) share a group */ group?: string; /** why a group was listed (duplicates) */ note?: string }
+export interface HealthItem { kind: HealthKind; id: string; label: string; /** the album a track is on (for "this album has no YouTube Music link") */ albumId?: string | null; detail?: string; /** items that belong together (duplicates of one song) share a group */ group?: string; /** why a group was listed (duplicates) */ note?: string; /** the check that lists it (set by applyIgnores) */ check?: string }
 /** A downloaded file whose length is off by more than 6 seconds and 4% from the song's length at its source (needs a measured length). */
 export const lengthMismatch = (t: { sourceSeconds?: number | null; audioCheck?: { seconds?: number; file?: string } | null; file?: string | null }) => {
   const want = t.sourceSeconds, got = t.audioCheck?.seconds;
@@ -42,8 +41,10 @@ export interface HealthCheck {
   clearDead?: boolean;
   /** how the items are drawn (HealthViews.tsx): picture tiles, removable chips, or a meter per row; unset = the plain list */
   view?: 'tiles' | 'chips' | 'meter';
+  /** things the owner chose to ignore on purpose (not counted, can be put back) */
+  ignored?: HealthItem[];
   /** a tool that looks the missing pictures / genres up online */
-  findImages?: boolean; findGenres?: boolean; findGenius?: boolean;
+  findImages?: boolean; findGenres?: boolean;
   /** a tool that merges overlapping genre tags */
   mergeGenres?: boolean;
 }
@@ -87,14 +88,11 @@ export function computeHealth(lib: Library): HealthCheck[] {
   const dupeGroups = findDuplicates(lib).filter((g) => !isIgnoredDupe(ignored, g.ids) && !settled(g.ids));
   const lowQuality = lib.tracks.filter((x) => x.bitrate && parseInt(x.bitrate) > 0 && parseInt(x.bitrate) < 192);
 
-  const fakes = lib.tracks.filter((x) => { const q = qualityOf(x); return q === 'transcode' || q === 'mismatch'; });
   const noLinkAlbums = new Set(lib.albums.filter((a) => (a as { noYoutube?: boolean }).noYoutube).map((a) => a.id));
   const waiting = lib.albums.filter((a) => (a as { needsSource?: boolean }).needsSource);
   return [
     { id: 'needs-source', title: 'Albums to link to YouTube Music', why: 'Open this to see your best-rated albums with no link yet (already searched for you), and below them the albums that came from a Spotify import and only hold the songs you picked. A YouTube Music link fills in the real tracklist, the cover and the audio, and keeps the songs you already have.', albumLinks: true,
       items: waiting.map((a) => ({ kind: 'album-source' as const, id: a.id, label: `${a.title} · ${a.artistName}`, detail: `${a.trackIds.length} track${a.trackIds.length === 1 ? '' : 's'}` })) },
-    { id: 'fake-quality', view: 'meter', title: 'Audio that is not what it claims', why: 'The file claims a high bit rate but its sound stops where a lower one would (re-encoded from a worse source), or its stored bit rate is not what the file measures. Run “Check audio quality” above first.',
-      items: fakes.map((x) => t(x, qualityOf(x) === 'transcode' ? `claims ${x.audioCheck?.kbps} kbps, content like ${x.audioCheck?.looksLike} (cuts off at ${((x.audioCheck?.cutoffHz ?? 0) / 1000).toFixed(1)} kHz)` : `stored ${x.bitrate}, measures ${x.audioCheck?.kbps} kbps`)) },
     { id: 'no-lead', title: 'No lead artist credit', why: 'The artist comes from the credits: the first credit with the role “Lead artist”. Old records only have it stored separately.',
       addLead: { label: 'Add lead credit from artist' },
       items: [
@@ -117,8 +115,6 @@ export function computeHealth(lib: Library): HealthCheck[] {
       items: lib.albums.filter((a) => noLinkAlbums.has(a.id)).map((a) => ({ kind: 'album' as const, id: a.id, label: `${a.title} · ${a.artistName}`, detail: `${a.trackIds.length} track${a.trackIds.length === 1 ? '' : 's'}` })) },
     { id: 'no-spotify', quick: 'spotifyUrl', title: 'Tracks without a Spotify link', why: 'Optional, but handy for opening the track elsewhere.', bulk: 'spotifyUrl',
       items: lib.tracks.filter((x) => !x.spotifyUrl).map((x) => t(x)) },
-    { id: 'no-genius', quick: 'geniusUrl', findGenius: true, title: 'Tracks without a Genius link', why: 'Optional: lyrics and annotations.', bulk: 'geniusUrl',
-      items: lib.tracks.filter((x) => !x.geniusUrl).map((x) => t(x)) },
     { id: 'release-no-date', quick: 'release-date', title: 'Releases without a date', why: 'Find them automatically: from another dated release of the same album, or from Spotify, iTunes and MusicBrainz. Or open a release and set the date yourself.', autoDates: true,
       items: lib.releases.filter((r) => !r.releaseDate).map((r) => ({ kind: 'release' as const, id: r.id, label: `${r.title} · ${lib.albumById.get(r.albumId)?.title ?? 'unknown album'}` })) },
     { id: 'single-no-date', quick: 'single-date', title: 'Singles without a date', why: 'A single carries its own release date (an album track takes it from its album). Open the single and fill in the date.',
@@ -164,4 +160,19 @@ export function similarGenres(names: string[]): string[] {
     if (a.c === b.c || (a.c.length > b.c.length && ` ${a.k} `.includes(` ${b.k} `)) || (a.n.includes('/') && a.n.split('/').some((p) => genreKey(p).replace(/ /g, '') === b.c))) { out.add(a.n); out.add(b.n); }
   }
   return [...out].sort((x, y) => x.localeCompare(y));
+}
+
+/** Things the owner chose to leave as they are ("some files have to be low quality"): "<check>:<kind>:<id>", kept in the profile's settings so every device agrees. */
+export const ignoreKey = (checkId: string, i: { kind: string; id: string }) => `${checkId}:${i.kind}:${i.id}`;
+export function healthIgnored(lib: Library): string[] {
+  const v = lib.profile?.settings?.healthIgnored;
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+/** Takes the ignored things out of each check (they no longer count against the score) and keeps them in `ignored`. */
+export function applyIgnores(checks: HealthCheck[], ignored: string[]): HealthCheck[] {
+  const set = new Set(ignored);
+  return checks.map((c) => {
+    const items = c.items.map((i) => ({ ...i, check: c.id }));
+    return { ...c, items: items.filter((i) => !set.has(ignoreKey(c.id, i))), ignored: items.filter((i) => set.has(ignoreKey(c.id, i))) };
+  });
 }

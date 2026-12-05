@@ -49,7 +49,7 @@ function MixCard({ title, blurb, tracks, wide, accent, onReroll }: { title: stri
         <div className="min-w-0 flex-1 space-y-1"><h2 className="font-semibold">{title}</h2><p className="text-sm text-muted">{blurb}</p><p className="text-xs text-muted">{plural(tracks.length, 'track')}</p></div>
       </div>
       {tracks.length > 0 ? <div className="flex flex-wrap gap-2">
-        <PlayControls ids={ids} source={{ type: 'search', id: 'Discover mix' }} label="this mix" />
+        <PlayControls ids={ids} source={{ type: 'search', id: 'Discover mix' }} />
         {onReroll && <button className="btn btn-ghost" title="Pick a different set" onClick={onReroll}><RefreshCw size={15} />New mix</button>}
         <button className="btn btn-ghost" disabled={saved} onClick={save}><ListPlus size={15} />{saved ? 'Saved as a playlist' : 'Save as playlist'}</button>
         <button className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide tracks' : 'Show tracks'}</button></div>
@@ -73,7 +73,7 @@ function BucketGrid({ buckets, now, empty }: { buckets: Bucket<Track>[]; now: nu
             <div className="flex items-baseline justify-between gap-2"><h3 className="truncate font-semibold">{b.label}</h3><span className="text-xs tabular-nums text-muted">{b.avg ? `avg ${b.avg.toFixed(1)}` : 'unrated'}</span></div>
             <div className="h-1.5 overflow-hidden rounded-full bg-raised" title={`${b.tracks.length} tracks`}><div className="h-full rounded-full bg-accent" style={{ width: `${(b.tracks.length / top) * 100}%` }} /></div>
             <div className="text-xs text-muted">{plural(b.tracks.length, 'track')}</div>
-            <PlayControls ids={mix.map((t) => t.id)} source={{ type: 'search', id: 'Discover mix' }} label="this mix" />
+            <PlayControls ids={mix.map((t) => t.id)} source={{ type: 'search', id: 'Discover mix' }} />
           </div>);
       })}
     </div>
@@ -150,7 +150,7 @@ export function DiscoverPage() {
             <div className="min-w-0 flex-1"><Link to={`/albums/${a.id}`} className="block truncate font-medium hover:underline">{a.title}</Link><div className="truncate text-xs text-muted">{a.artistName}</div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: `${(u.heard / u.total) * 100}%` }} /></div>
               <div className="mt-0.5 text-xs text-muted">You have heard {u.heard} of {u.total}</div></div>
-            <PlayControls ids={u.missing} source={{ type: 'album', id: a.id }} label={`the other ${u.missing.length}`} />
+            <PlayControls ids={u.missing} source={{ type: 'album', id: a.id }} />
           </li>);
       })}</ul> : <p className="text-sm text-muted">No half-heard albums: every album you started, you finished (or never started).</p>)}
 

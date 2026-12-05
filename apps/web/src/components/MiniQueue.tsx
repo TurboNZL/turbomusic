@@ -1,3 +1,4 @@
+import { queueGroups } from '../lib/queueGroups.ts';
 import { Link } from 'react-router-dom';
 import { ListMusic, Pin, PinOff, Shuffle, Trash2, X } from 'lucide-react';
 import { useLibrary } from '../lib/derive.ts';
@@ -16,7 +17,8 @@ export function MiniQueue({ anchor }: { anchor: HTMLElement | null }) {
   const { closeQueue, setPinned } = usePopups.getState();
   const q = usePlayer((s) => s.queue);
   const dequeue = usePlayer((s) => s.dequeue);
-  const { shuffleQueued, shuffleRest, clearQueued, clearRest } = usePlayer.getState();
+  const { shuffleQueuedRange, shuffleRest, clearQueuedRange, clearRest } = usePlayer.getState();
+  const labels = usePlayer((s) => s.queueLabels);
   const source = usePlayer((s) => s.source);
   const head = (label: string, count: number, onShuffle: () => void, onClear: () => void) => (
     <div className="flex items-center px-3 pt-2"><span className="mr-auto text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</span>
@@ -35,6 +37,7 @@ export function MiniQueue({ anchor }: { anchor: HTMLElement | null }) {
     );
   };
   const from = sourceLabel(lib, source);
+  const groups = queueGroups(lib, labels, q.user.filter((id) => lib.trackById.has(id)));
   const current = q.currentId ? lib.trackById.get(q.currentId) : undefined;
   return (
     <Popover open={open} anchor={anchor} onClose={closeQueue} align="right" pinned={pinned} label="Queue" className="w-80 max-w-[calc(100vw-1.5rem)]">
@@ -46,8 +49,11 @@ export function MiniQueue({ anchor }: { anchor: HTMLElement | null }) {
       <div className="max-h-[55vh] overflow-y-auto py-1">
         {current && <><div className="px-3 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Now playing</div>
           <div className="mx-1 rounded-theme bg-accent/10">{row(current.id, -1, false)}</div></>}
-        {q.user.length > 0 && head('Lineup · added by you', q.user.length, shuffleQueued, clearQueued)}
-        {q.user.map((id, i) => row(id, i, true))}
+        {groups.map((g) => (
+          <div key={`u${g.from}`}>
+            {head(`Lineup · from ${g.label}`, g.ids.length, () => shuffleQueuedRange(g.from, g.ids.length), () => clearQueuedRange(g.from, g.ids.length))}
+            {g.ids.map((id, j) => row(id, g.from + j, true))}
+          </div>))}
         {q.active.length > 0 && head(from ? `Lineup · from ${from.text}` : 'Lineup · the rest of the album or list', q.active.length, shuffleRest, clearRest)}
         {q.active.slice(0, 30).map((id, i) => row(id, i, false))}
         {q.active.length > 30 && <div className="px-3 py-1 text-xs text-muted">and {q.active.length - 30} more</div>}

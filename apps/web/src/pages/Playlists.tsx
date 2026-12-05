@@ -131,7 +131,7 @@ export function PlaylistsPage() {
               <h2 className="text-2xl font-bold leading-tight">{open.name}</h2>
               {open.description && <p className="max-w-xl whitespace-pre-wrap text-sm text-muted">{open.description}</p>}
               <div className="flex flex-wrap gap-2 pt-1">
-                <PlayControls ids={playable} source={{ type: 'playlist', id: open.id }} label="this playlist" />
+                <PlayControls ids={playable} source={{ type: 'playlist', id: open.id }} />
                 {!readOnly && <Link className="btn btn-ghost" to={statsPath('playlist', open.id)}><BarChart3 size={15} />Stats</Link>}
                 {!readOnly && <button className="btn btn-ghost" onClick={() => edit({ kind: 'playlist', id: open.id })}><Pencil size={15} />Edit</button>}
                 <KeepOffline hashes={offlineHashes} />

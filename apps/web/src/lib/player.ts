@@ -48,6 +48,9 @@ interface PlayerState {
   /** reorder the user queue */
   moveQueued(from: number, to: number): void;
   clearQueued(): void;
+  /** drop / shuffle one lineup inside the queue (a run of songs by position) */
+  clearQueuedRange(from: number, count: number): void;
+  shuffleQueuedRange(from: number, count: number): void;
   /** shuffle what is queued by you / what is left of the album or list (rules keep pairs together) */
   shuffleQueued(): void;
   shuffleRest(): void;
@@ -595,6 +598,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({ queue: { ...q, user: moveTrack(q.user, from, to) } });
     },
     clearQueued() { set({ queue: { ...get().queue, user: [] } }); },
+    clearQueuedRange(from, count) { const q = get().queue; set({ queue: { ...q, user: [...q.user.slice(0, from), ...q.user.slice(from + count)] } }); },
+    shuffleQueuedRange(from, count) { const q = get().queue; const mid = shuffleWithRules(q.user.slice(from, from + count), rules()); set({ queue: { ...q, user: [...q.user.slice(0, from), ...mid, ...q.user.slice(from + count)] } }); },
     shuffleQueued() { const q = get().queue; set({ queue: { ...q, user: shuffleWithRules(q.user, rules()) } }); },
     shuffleRest() { const q = get().queue; set({ queue: { ...q, active: shuffleWithRules(q.active, rules()) } }); },
     keepRest() { const q = get().queue; set({ queue: { ...q, user: [...q.user, ...q.active], active: [] } }); },

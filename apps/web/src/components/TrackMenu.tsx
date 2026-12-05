@@ -1,5 +1,5 @@
 import { statsPath } from '../lib/entityStats.ts';
-import { BarChart3, Swords, Info, ListEnd, ListMusic, ListPlus, ListStart, Replace, Pencil, Play, Plus, Minus, Disc3, Disc, Vault, Brain, Flag, FolderInput, GitMerge, RefreshCw, StickyNote, User } from 'lucide-react';
+import { BarChart3, ExternalLink, Swords, Info, ListEnd, ListMusic, ListPlus, ListStart, Replace, Pencil, Play, Plus, Minus, Disc3, Disc, Vault, Brain, Flag, FolderInput, GitMerge, RefreshCw, StickyNote, User } from 'lucide-react';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import type { Track } from '../lib/derive.ts';
 import type { EditTarget } from '../lib/editor.ts';
@@ -12,6 +12,7 @@ import { useStore } from '../lib/store.ts';
 import { group, type MenuItem } from './Menu.tsx';
 import { PlaylistFlyout } from './PlaylistFlyout.tsx';
 import { useLibrary } from '../lib/derive.ts';
+import { geniusOptions } from '../lib/genius.ts';
 import { makeSingleRelease } from '../lib/singleRelease.ts';
 
 /** The per-track menu (the old right-click menu) as menu items; shown by useMenu()/ContextMenu. */
@@ -23,15 +24,15 @@ export function useTrackMenuItems() {
   const replaceRest = usePlayer((s) => s.replaceRest);
   const appendRest = usePlayer((s) => s.appendRest);
   const hasCurrent = usePlayer((s) => !!s.queue.currentId);
-  return (t: Track, onPlay: () => void): MenuItem[] => {
+  return (t: Track, onPlay: () => void, from?: string): MenuItem[] => {
     const memories = t.memories ?? 0;
     const open = (target: EditTarget) => () => edit(target);
     return [
       { label: 'Play', icon: <Play size={15} />, run: onPlay, disabled: !canPlay(t) },
       // one hover menu for everything about what plays after this song: pressing the row adds it to the queue
       ...group('Queue', <ListEnd size={15} />, [
-        { label: 'Play last', icon: <ListEnd size={15} />, run: () => enqueue(t.id, 'last'), disabled: !canPlay(t) } as MenuItem,
-        { label: 'Play next', icon: <ListStart size={15} />, run: () => enqueue(t.id, 'next'), disabled: !canPlay(t) } as MenuItem,
+        { label: 'Play last', icon: <ListEnd size={15} />, run: () => enqueue(t.id, 'last', from), disabled: !canPlay(t) } as MenuItem,
+        { label: 'Play next', icon: <ListStart size={15} />, run: () => enqueue(t.id, 'next', from), disabled: !canPlay(t) } as MenuItem,
       ]),
       { label: 'Add to playlist', icon: <ListMusic size={15} />, flyout: () => <PlaylistFlyout trackId={t.id} /> },
       { counter: { label: 'Memories', icon: <Brain size={15} />, value: memories, onMinus: () => removeMemory(t.id), onPlus: () => addMemory(t.id), minusDisabled: memories < 1 } },
@@ -42,6 +43,7 @@ export function useTrackMenuItems() {
         { label: 'Rank it against other songs…', icon: <Swords size={15} />, to: `/vote?place=${t.id}` },
       ]),
       // pressing "Go to" opens the track's own page (its album, or its stats page for a single); the arrow lists the artists too
+      ...group('Lyrics', <ExternalLink size={15} />, geniusOptions(t.title, [t.leads.flatMap((l, i) => i ? [] : [l.name, ...(lib.artistById.get(l.id)?.aliases ?? [])])]).map((o) => ({ label: o.label.replace('Open the song page', 'Open on Genius'), icon: <ExternalLink size={15} />, run: () => { window.open(o.url, '_blank', 'noopener'); } }) as MenuItem)),
       ...group('Go to', <Disc3 size={15} />, [
         { label: t.albumId ? 'Go to album' : 'Go to this single', icon: <Disc3 size={15} />, to: t.albumId ? trackPath(t) : statsPath('track', t.id) },
         ...t.leads.map((l) => ({ label: `Go to ${l.name}`, icon: <User size={15} />, to: `/artists/${l.id}` })),

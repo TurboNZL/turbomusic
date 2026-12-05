@@ -38,7 +38,7 @@ import { saveRules } from '../lib/profile.ts';
 import { eraPatches } from '../lib/eraOps.ts';
 import { AudioPicker, CreditsEditor, FeaturedEditor, EntityPicker, EraPicker, Field, ImagePicker, Modal, TagInput, TrackPicker } from './forms.tsx';
 import { CrossfadePick } from './CrossfadeCard.tsx';
-import { FindArtistImagesDialog, FindGeniusDialog, FindGenresDialog, MergeGenresDialog } from './FillGaps.tsx';
+import { FindArtistImagesDialog, FindGenresDialog, MergeGenresDialog } from './FillGaps.tsx';
 import { AddToPlaylistDialog, AddAlbumToPlaylistDialog, NewArtistDialog, PlaylistDialog, UploadDialog } from './Dialogs.tsx';
 import { AddToAlbumDialog, ReleaseChoicePicker } from './AddToAlbum.tsx';
 
@@ -706,7 +706,6 @@ export function EditorFor({ target, close }: { target: EditTarget; close: () => 
   if (target.kind === 'playlist') return <PlaylistDialog key={key} playlistId={target.id} onClose={close} />;
   if (target.kind === 'add-to-playlist') return <AddToPlaylistDialog key={key} trackId={target.id} onClose={close} />;
   if (target.kind === 'find-artist-images') return <FindArtistImagesDialog key="find-artist-images" onClose={close} />;
-  if (target.kind === 'find-genius') return <FindGeniusDialog key="find-genius" onClose={close} />;
   if (target.kind === 'find-genres') return <FindGenresDialog key="find-genres" onClose={close} />;
   if (target.kind === 'merge-genres') return <MergeGenresDialog key="merge-genres" onClose={close} />;
   if (target.kind === 'find-dates') return <FindDatesDialog key="find-dates" onClose={close} />;
