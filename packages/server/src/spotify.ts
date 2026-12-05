@@ -330,6 +330,17 @@ export class SpotifyAccount {
     for (let i = 100; i < uris.length; i += 100) await this.write('POST', `/playlists/${id}/items`, { uris: uris.slice(i, i + 100) });
   }
 
+  /** The song code and link of one Spotify track by its id. */
+  async trackIsrc(id: string): Promise<string | null> {
+    const j = await this.get<{ external_ids?: { isrc?: string } }>(`/tracks/${encodeURIComponent(id)}`);
+    return j.external_ids?.isrc ?? null;
+  }
+  /** The Spotify track that carries a song code (Spotify's search understands `isrc:CODE`). */
+  async findByIsrc(isrc: string): Promise<string | null> {
+    const j = await this.get<{ tracks?: { items: { id: string }[] } }>(`/search?type=track&limit=1&q=${encodeURIComponent(`isrc:${isrc}`)}`);
+    const id = j.tracks?.items?.[0]?.id;
+    return id ? `https://open.spotify.com/track/${id}` : null;
+  }
   async search(q: string, limit = 10): Promise<SpotifyTrack[]> {
     const j = await this.get<{ tracks?: { items: { id: string; uri: string; name: string; duration_ms?: number; artists?: { name: string }[]; album?: { name?: string; uri?: string; release_date?: string; images?: { url: string }[]; artists?: { name: string }[] } }[] } }>(`/search?type=track&limit=${Math.min(10, limit)}&q=${encodeURIComponent(q)}`);
     return (j.tracks?.items ?? []).map((t) => ({ uri: t.uri, id: t.id, title: t.name, artists: (t.artists ?? []).map((a) => a.name), album: t.album?.name ?? '', albumUri: t.album?.uri ?? null, albumArtist: t.album?.artists?.[0]?.name ?? null,

@@ -152,6 +152,7 @@ export class Store {
   fileInfo(hash: string): { size: number; mime: string } | undefined {
     return this.db.prepare(`SELECT size, mime FROM files WHERE hash = ?`).get(hash) as { size: number; mime: string } | undefined;
   }
+  removeFile(hash: string): void { this.db.prepare(`DELETE FROM files WHERE hash = ?`).run(hash); }
   listFiles(): { hash: string; size: number }[] {
     return this.db.prepare(`SELECT hash, size FROM files ORDER BY created_at`).all() as { hash: string; size: number }[];
   }

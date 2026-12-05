@@ -11,6 +11,8 @@ import { Matcher, type MatchAlbum } from './match.ts';
 import { LyricsFinder } from './lyrics.ts';
 import { similarArtists } from './recommend.ts';
 import { lookupAlbumDate } from './dates.ts';
+import { Relay } from './relay.ts';
+import { cleanIsrc, songLinks, spotifyTrackId } from './songCodes.ts';
 import { lookupAlbumGenres, lookupArtistImage, lookupGeniusSongWhy } from './lookups.ts';
 import { Soloist } from './soloist.ts';
 import { ImportError, Importer } from './import.ts';
@@ -59,9 +61,11 @@ export function createApp(
   lyricsFinder = new LyricsFinder(),
   mirror = new Mirror(config.dataDir, store),
   spotifyHistory = new SpotifyHistory(config.dataDir, spotify, store),
+  relay = new Relay(config.dataDir, store, { env: process.env }),
 ) {
   const app = new Hono();
   spotifyHistory.start(); // only runs when the automatic check was switched on (it is off until then)
+  relay.start(); // only runs when this server was set up as a relay of another one
 
   // Native apps ignore CORS; browsers need it because the web client may be served from another origin.
   app.use('*', cors({ origin: '*', allowHeaders: ['Authorization', 'Content-Type', 'Range', 'CF-Access-Client-Id', 'CF-Access-Client-Secret'], exposeHeaders: ['Content-Range', 'Accept-Ranges'] }));
@@ -246,6 +250,30 @@ export function createApp(
     const results = [];
     for (const x of songs) { const { hit, why } = await lookupGeniusSongWhy({ title: x.title, artists: x.artists }); results.push({ id: x.id, url: hit?.url ?? null, matched: hit ? `${hit.artist} – ${hit.title}` : null, why: hit ? undefined : why }); }
     return c.json({ results });
+  });
+  // ---- one song on every service: the code (ISRC) from a link, the missing link from the code (songCodes.ts), a few songs per request ----
+  app.post('/api/song-codes', async (c) => {
+    const b = (await c.req.json().catch(() => ({}))) as { items?: unknown };
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 6).flatMap((x: any) => typeof x?.id === 'string' ? [{ id: x.id as string, spotifyUrl: typeof x.spotifyUrl === 'string' ? x.spotifyUrl : null, youtubeMusicUrl: typeof x.youtubeMusicUrl === 'string' ? x.youtubeMusicUrl : null, isrc: cleanIsrc(x.isrc) }] : []);
+    if (!items.length) return c.json({ error: 'nothing to look up' }, 400);
+    const signed = spotify.status().signedIn;
+    const results = [];
+    for (const it of items) {
+      let { isrc, spotifyUrl, youtubeMusicUrl } = it;
+      const notes: string[] = [];
+      try {
+        // 1. the other service's link from the one we have (Odesli matches by the song itself)
+        if (!youtubeMusicUrl && spotifyUrl) { const l = await songLinks(spotifyUrl); if (l?.youtubeMusic) { youtubeMusicUrl = l.youtubeMusic; notes.push('YouTube Music link from the Spotify one'); } }
+        if (!spotifyUrl && youtubeMusicUrl) { const l = await songLinks(youtubeMusicUrl); if (l?.spotify) { spotifyUrl = l.spotify; notes.push('Spotify link from the YouTube Music one'); } }
+        // 2. the code from Spotify, and a Spotify link from the code when the matcher had nothing
+        if (signed) {
+          if (!isrc) { const id = spotifyTrackId(spotifyUrl); if (id) isrc = cleanIsrc(await spotify.trackIsrc(id)); }
+          if (!spotifyUrl && isrc) { spotifyUrl = await spotify.findByIsrc(isrc); if (spotifyUrl) notes.push('Spotify link from the song code'); }
+        }
+      } catch (e) { notes.push(e instanceof Error ? e.message : 'lookup failed'); }
+      results.push({ id: it.id, isrc, spotifyUrl, youtubeMusicUrl, notes });
+    }
+    return c.json({ results, spotify: signed });
   });
   app.post('/api/artist-images', async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as { artists?: unknown };
@@ -486,10 +514,19 @@ export function createApp(
     return new Response(body, { headers: { 'Content-Type': csv ? 'text/csv; charset=utf-8' : 'application/json', 'Content-Disposition': `attachment; filename="turbomusic-${csv ? 'tracks' : 'library'}-${stamp()}.${csv ? 'csv' : 'json'}"` } });
   });
 
+  // ---- relay: this server follows another one, keeps only as much music as the cap allows and fetches the rest when asked (relay.ts) ----
+  app.get('/api/admin/relay', (c) => c.json(relay.status()));
+  app.post('/api/admin/relay', async (c) => {
+    const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    relay.configure({ upstream: typeof b.upstream === 'string' ? b.upstream : undefined, token: typeof b.token === 'string' ? b.token : undefined, accessId: typeof b.accessId === 'string' ? b.accessId : undefined, accessSecret: typeof b.accessSecret === 'string' ? b.accessSecret : undefined, capMb: typeof b.capMb === 'number' ? b.capMb : undefined, topTracks: typeof b.topTracks === 'boolean' ? b.topTracks : undefined, enabled: typeof b.enabled === 'boolean' ? b.enabled : undefined });
+    return c.json(relay.status());
+  });
+  app.post('/api/admin/relay/sync', async (c) => { await relay.syncOnce(); return c.json(relay.status()); });
+
   app.get('/api/files', (c) => c.json(store.listFiles()));
 
-  app.on('HEAD', '/api/files/:hash', (c) => {
-    const info = sha256Hex.test(c.req.param('hash')) ? store.fileInfo(c.req.param('hash')) : undefined;
+  app.on('HEAD', '/api/files/:hash', async (c) => {
+    const info = sha256Hex.test(c.req.param('hash')) ? (store.fileInfo(c.req.param('hash')) ?? (await relay.has(c.req.param('hash'))) ?? undefined) : undefined;
     return info ? new Response(null, { status: 200, headers: { 'Content-Length': String(info.size), 'Content-Type': info.mime } }) : c.body(null, 404);
   });
 
@@ -503,6 +540,7 @@ export function createApp(
     try {
       const size = await saveVerified(config.dataDir, hash, c.req.raw.body as never, config.maxUploadBytes);
       store.addFile(hash, size, c.req.header('Content-Type') ?? 'application/octet-stream');
+      relay.noteUpload(hash);
       return c.json({ ok: true, existed: false, size });
     } catch (e) {
       if (e instanceof UploadError) return c.json({ error: e.message }, e.status as 413 | 422);
@@ -512,8 +550,11 @@ export function createApp(
 
   app.get('/api/files/:hash', async (c) => {
     const hash = c.req.param('hash');
+    // a relay fetches what it does not hold from the main server first
+    if (sha256Hex.test(hash) && relay.enabled && !(store.hasFile(hash) && existsSync(filePath(config.dataDir, hash)))) await relay.ensure(hash);
     let info = sha256Hex.test(hash) ? store.fileInfo(hash) : undefined;
     let path = info && filePath(config.dataDir, hash);
+    if (info) relay.touch(hash);
     if (!info || !path || !existsSync(path)) return c.json({ error: 'not found' }, 404);
 
     // ?kbps=128: a smaller MP3 copy for saving offline (made once, cached; the original when ffmpeg cannot make it). Pictures are never touched.

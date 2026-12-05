@@ -112,6 +112,8 @@ export interface TrackData {
   /** other Spotify links of the same song (a single that later came out on an album has a second one); `spotifyUrl` is the one played */
   spotifyUrls?: string[];
   geniusUrl: string | null;
+  /** the song's recording code (ISRC), read from its Spotify link; never typed by hand, it lets the same song be matched on other services */
+  isrc?: string | null;
   youtubeMusicUrl: string | null;
   /** set by the server when YouTube says that link's video is gone (removed, private, blocked); only counts while `url` is still the track's link */
   youtubeDead?: { url: string; reason: string; at: number } | null;

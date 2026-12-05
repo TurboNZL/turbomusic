@@ -29,6 +29,7 @@ import { UiScaleCard, NowPlayingSettings, RankSettings } from '../components/Vie
 import { NavOrderCard } from '../components/NavOrderCard.tsx';
 import { GuidesTab } from '../components/GuidesTab.tsx';
 import { ServerUpdateCard } from '../components/ServerUpdate.tsx';
+import { RelayCard } from '../components/RelayCard.tsx';
 import { ConnectionTokens, PairDevice, ServerHealthCard } from '../components/ServerHealthCard.tsx';
 import { AppUpdatesCard, DiscordCard, GraphicsLine, MigrateCard } from '../components/AppSettings.tsx';
 
@@ -120,6 +121,8 @@ export function SettingsPage() {
       </Section>
 
       <ServerHealthCard />
+
+      <Section title="Relay: follow another server"><RelayCard /></Section>
 
       <Section title="Now playing widget (OBS, second screen)"><WidgetCard /></Section>
 

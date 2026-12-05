@@ -219,3 +219,74 @@ export function MergeGenresDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+
+/**
+ * The same song on the other service: a Spotify link finds the YouTube Music one (and the other way round), and the song's recording
+ * code (ISRC) is read from Spotify and kept behind the scenes. Nothing is saved until you press the button.
+ */
+export function SongLinksDialog({ onClose }: { onClose: () => void }) {
+  const lib = useLibrary(true);
+  const patch = useStore((s) => s.patch);
+  const configured = useStore((s) => !!s.settings.token);
+  const [what, setWhat] = useState<'links' | 'codes'>('links');
+  const todo = useMemo(() => lib.tracks.filter((t) => what === 'links'
+    ? (!t.youtubeMusicUrl && !!t.spotifyUrl) || (!t.spotifyUrl && !!t.youtubeMusicUrl)
+    : !!t.spotifyUrl && !t.isrc), [lib, what]);
+  type Row = { id: string; title: string; isrc: string | null; spotifyUrl: string | null; youtubeMusicUrl: string | null; notes: string[]; on: boolean };
+  const [rows, setRows] = useState<Row[]>([]);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
+  const [spotifyIn, setSpotifyIn] = useState(true);
+  const stop = useRef(false);
+  const running = !!progress && progress.done < progress.total && !error && !stop.current;
+  async function run() {
+    stop.current = false; setError(null); setRows([]); setSaved(null);
+    const batch = todo.slice(0, 120);
+    setProgress({ done: 0, total: batch.length });
+    const found: Row[] = [];
+    try {
+      for (let i = 0; i < batch.length && !stop.current; i += BATCH) {
+        const chunk = batch.slice(i, i + BATCH);
+        const { results, spotify } = await api().songCodes(chunk.map((t) => ({ id: t.id, spotifyUrl: t.spotifyUrl, youtubeMusicUrl: t.youtubeMusicUrl, isrc: t.isrc })));
+        setSpotifyIn(spotify);
+        for (const r of results) {
+          const t = lib.trackById.get(r.id); if (!t) continue;
+          const gain = (what === 'links' && ((!t.youtubeMusicUrl && r.youtubeMusicUrl) || (!t.spotifyUrl && r.spotifyUrl))) || (!t.isrc && !!r.isrc);
+          if (gain) found.push({ ...r, title: `${t.title} · ${t.artistName}`, on: true });
+        }
+        setRows([...found]); setProgress({ done: Math.min(batch.length, i + BATCH), total: batch.length });
+        await new Promise((r) => setTimeout(r, 1200)); // the matching service allows about ten requests a minute
+      }
+    } catch (e) { setError(fail(e)); }
+  }
+  const on = rows.filter((r) => r.on).length;
+  const apply = () => {
+    for (const r of rows.filter((x) => x.on)) {
+      const t = lib.trackById.get(r.id); if (!t) continue;
+      patch('tracks', r.id, { ...(!t.youtubeMusicUrl && r.youtubeMusicUrl ? { youtubeMusicUrl: r.youtubeMusicUrl } : {}), ...(!t.spotifyUrl && r.spotifyUrl ? { spotifyUrl: r.spotifyUrl } : {}), ...(!t.isrc && r.isrc ? { isrc: r.isrc } : {}) });
+    }
+    setSaved(on);
+  };
+  return (
+    <Modal title="Match songs across services" onClose={onClose} wide
+      footer={saved !== null ? <button className="btn btn-accent ml-auto" onClick={onClose}>Done</button> : <><button className="btn" onClick={onClose}>Close</button><button className="btn btn-accent ml-auto" disabled={!on} onClick={apply}>Save {on} song{on === 1 ? '' : 's'}</button></>}>
+      <p className="text-sm text-muted">A link on one service finds the same song on the other, and the song's recording code (ISRC) is read from Spotify and kept behind the scenes. {!spotifyIn && 'Sign in to Spotify (Settings) for the codes; links can still be matched without it.'} Matches are shown first; nothing is saved until you press the button.</p>
+      {!configured && <div className="rounded-theme bg-warn/15 p-3 text-sm text-warn">This needs your server (Settings).</div>}
+      <label className="flex flex-wrap items-center gap-2 text-sm">Look for
+        <Select className="!w-auto" value={what} disabled={running} onChange={(v) => { setWhat(v as 'links' | 'codes'); setRows([]); setProgress(null); }} options={[{ value: 'links', label: 'The missing YouTube Music / Spotify link' }, { value: 'codes', label: 'Song codes of songs that have a Spotify link' }]} />
+        <span className="text-xs text-muted">{todo.length} song{todo.length === 1 ? '' : 's'} to check; 120 at a time.</span></label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn btn-accent" disabled={running || !todo.length || !configured} onClick={() => void run()}>{running ? <Loader2 size={15} className="animate-spin" /> : <GitMerge size={15} />}{rows.length ? 'Look up again' : 'Look up'}</button>
+        {running && <button className="btn" onClick={() => { stop.current = true; setProgress((p) => (p ? { ...p } : p)); }}>Stop</button>}
+        {progress && <span className="text-sm text-muted" role="status">{progress.done}/{progress.total} songs</span>}
+      </div>
+      {error && <div className="rounded-theme bg-bad/15 p-3 text-sm text-bad">{error}</div>}
+      {rows.length > 0 && <div className="max-h-96 space-y-1 overflow-y-auto">{rows.map((r, i) => (
+        <label key={r.id} className={cn('flex cursor-pointer items-center gap-3 rounded-theme border p-2 text-sm', r.on ? 'border-accent' : 'border-line opacity-60')}>
+          <input type="checkbox" checked={r.on} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}</span><span className="block truncate text-xs text-muted">{[r.notes.join(', '), r.isrc ? `code ${r.isrc}` : ''].filter(Boolean).join(' · ')}</span></span></label>))}</div>}
+      {saved !== null && <div className="flex items-center gap-2 text-sm text-good"><Check size={15} />{saved} song{saved === 1 ? '' : 's'} saved.</div>}
+    </Modal>
+  );
+}

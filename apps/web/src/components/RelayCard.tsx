@@ -1,0 +1,55 @@
+import { useEffect, useState } from 'react';
+import { Loader2, RefreshCw } from 'lucide-react';
+import { api, useStore } from '../lib/store.ts';
+import type { RelayStatus } from '../lib/api.ts';
+
+const fmt = (mb: number) => (mb === 0 ? 'no limit' : mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0)} GB` : `${mb} MB`);
+const bytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
+const STOPS = [0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]; // 0 = no limit sits at the far right below
+
+/** Make the server you are connected to follow another one: it copies the library, holds a limited amount of the music and fetches the rest when you play it. */
+export function RelayCard() {
+  const configured = useStore((s) => !!s.settings.token);
+  const [st, setSt] = useState<RelayStatus | null>(null);
+  const [upstream, setUpstream] = useState(''), [token, setToken] = useState(''), [accessId, setAccessId] = useState(''), [accessSecret, setAccessSecret] = useState('');
+  const [cap, setCap] = useState(2048), [top, setTop] = useState(true);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+
+  const show = (s: RelayStatus) => { setSt(s); setUpstream(s.upstream); setAccessId(s.accessId); setCap(s.capMb); setTop(s.topTracks); };
+  useEffect(() => { if (!configured) return; api().relay().then(show).catch(() => setSt(null)); }, [configured]);
+  useEffect(() => { if (!st?.enabled) return; const t = setInterval(() => { api().relay().then(setSt).catch(() => undefined); }, 5000); return () => clearInterval(t); }, [st?.enabled]);
+
+  const run = async (fn: () => Promise<RelayStatus>) => { setBusy(true); setError(null); try { show(await fn()); setToken(''); setAccessSecret(''); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } };
+  const slider = cap === 0 ? STOPS.length - 1 : Math.max(1, STOPS.indexOf(cap) < 0 ? STOPS.findIndex((s) => s >= cap) : STOPS.indexOf(cap));
+  const dirty = !!st && (upstream.trim() !== st.upstream || cap !== st.capMb || top !== st.topTracks || accessId !== st.accessId || !!token || !!accessSecret);
+
+  if (!configured) return <p className="text-sm text-muted">Connect to your server first (above).</p>;
+  if (!st) return <p className="text-sm text-muted">This server does not offer relay mode (update it first).</p>;
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-muted">A relay is a small server that follows your main one: it keeps the library in step both ways, holds only as much music as you allow (the songs you play most first) and fetches anything else from the main server when you play it. It is made for a phone running the server app.</p>
+      <label className="block"><span className="text-xs text-muted">Main server address</span><input className="input mt-1" placeholder="https://music.example.com" value={upstream} onChange={(e) => setUpstream(e.target.value)} /></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block"><span className="text-xs text-muted">Its access token {st.hasToken && '(saved: leave empty to keep)'}</span><input type="password" className="input mt-1" value={token} onChange={(e) => setToken(e.target.value)} /></label>
+        <span />
+        <label className="block"><span className="text-xs text-muted">Cloudflare Access client ID (only if it is behind one)</span><input className="input mt-1" value={accessId} onChange={(e) => setAccessId(e.target.value)} /></label>
+        <label className="block"><span className="text-xs text-muted">Client secret {st.hasAccessSecret && '(saved)'}</span><input type="password" className="input mt-1" value={accessSecret} onChange={(e) => setAccessSecret(e.target.value)} /></label>
+      </div>
+      <div>
+        <div className="flex items-center justify-between"><span className="text-xs text-muted">Music kept on this server</span><span className="font-medium">{fmt(cap)}</span></div>
+        <input type="range" aria-label="Music kept on this server" className="bt-range bt-hit w-full" style={{ '--p': `${(slider / (STOPS.length - 1)) * 100}%` } as React.CSSProperties} min={1} max={STOPS.length - 1} step={1} value={slider} onChange={(e) => { const i = Number(e.target.value); setCap(i === STOPS.length - 1 ? 0 : STOPS[i]); }} />
+        <div className="flex justify-between text-[11px] text-muted"><span>256 MB</span><span>no limit</span></div>
+      </div>
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 shrink-0" checked={top} onChange={(e) => setTop(e.target.checked)} /><span>Keep my most played songs here ahead of time (from your listening history), as many as fit.</span></label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-accent" disabled={busy || !upstream.trim() || (!st.hasToken && !token)} onClick={() => void run(() => api().setRelay({ upstream, token, accessId, accessSecret, capMb: cap, topTracks: top, enabled: true }))}>{busy ? <Loader2 size={15} className="animate-spin" /> : null}{st.enabled ? (dirty ? 'Save changes' : 'Saved') : 'Start relaying'}</button>
+        {st.enabled && <button className="btn" disabled={busy} onClick={() => void run(() => api().relaySync())}><RefreshCw size={14} />Sync now</button>}
+        {st.enabled && <button className="btn" disabled={busy} onClick={() => void run(() => api().setRelay({ enabled: false }))}>Stop</button>}
+      </div>
+      {error && <div className="rounded-theme bg-bad/15 p-3 text-bad">{error}</div>}
+      {(st.enabled || st.cachedFiles > 0) && <p className="text-xs text-muted" role="status">
+        {st.enabled ? (st.state === 'offline' ? `Cannot reach the main server${st.lastError ? `: ${st.lastError}` : ''}.` : st.state === 'syncing' ? 'Syncing…' : st.lastSync ? `Last synced ${new Date(st.lastSync).toLocaleTimeString()}.` : 'Waiting for the first sync.') : 'Relaying is off.'}
+        {' '}Holding {st.cachedFiles} file{st.cachedFiles === 1 ? '' : 's'} ({bytes(st.cachedBytes)}){st.queuedUploads ? `, ${st.queuedUploads} waiting to go up` : ''}.</p>}
+    </div>
+  );
+}

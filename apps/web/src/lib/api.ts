@@ -24,6 +24,12 @@ export interface ServerUpdate {
   status: 'idle' | 'running' | 'done' | 'error'; log: string[]; restarting: boolean;
 }
 
+/** What GET /api/admin/relay returns (packages/server/src/relay.ts): this server following another one. */
+export interface RelayStatus {
+  upstream: string; accessId: string; capMb: number; topTracks: boolean; enabled: boolean; hasToken: boolean; hasAccessSecret: boolean;
+  state: 'off' | 'idle' | 'syncing' | 'offline'; lastSync: number | null; lastError: string | null; cachedFiles: number; cachedBytes: number; queuedUploads: number;
+}
+
 /** What GET /api/admin/health returns (packages/server/src/health.ts): a cheap look at the machine the server runs on. */
 export interface ServerHealth {
   snapshot: {
@@ -92,7 +98,7 @@ export class Api {
   health() { return fetch(this.url('/api/health'), { headers: this.access }).then((r) => (r.ok ? r.json() : Promise.reject(new ApiError(r.status, 'No server')))); }
   status() { return this.req<ServerStatus>('/api/status'); }
   releaseDates(albums: { id: string; album: string; artist: string }[]) { return this.req<{ results: { id: string; answer: DateAnswerRes | null }[] }>('/api/dates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ albums }) }); }
-  geniusLinks(songs: { id: string; title: string; artists: string[] }[]) { return this.req<{ results: { id: string; url: string | null; matched: string | null; why?: string }[] }>('/api/genius-links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ songs }) }); }
+  songCodes(items: { id: string; spotifyUrl: string | null; youtubeMusicUrl: string | null; isrc?: string | null }[]) { return this.req<{ spotify: boolean; results: { id: string; isrc: string | null; spotifyUrl: string | null; youtubeMusicUrl: string | null; notes: string[] }[] }>('/api/song-codes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); }
   artistImages(artists: { id: string; name: string; aliases?: string[] }[]) { return this.req<{ results: { id: string; hash: string | null; source: string | null; matched: string | null }[] }>('/api/artist-images', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ artists }) }); }
   albumGenres(albums: { id: string; album: string; artist: string }[]) { return this.req<{ results: { id: string; genres: { name: string; source: 'itunes' | 'musicbrainz' }[] }[] }>('/api/album-genres', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ albums }) }); }
   soloist() { return this.req<SoloistInfo>('/api/soloist'); }
@@ -101,6 +107,9 @@ export class Api {
   soloistStart() { return this.req<SoloistInfo>('/api/soloist/start', { method: 'POST' }); }
   soloistStop() { return this.req<SoloistInfo>('/api/soloist/stop', { method: 'POST' }); }
   soloistRemove() { return this.req<SoloistInfo>('/api/soloist', { method: 'DELETE' }); }
+  relay() { return this.req<RelayStatus>('/api/admin/relay'); }
+  setRelay(c: Partial<{ upstream: string; token: string; accessId: string; accessSecret: string; capMb: number; topTracks: boolean; enabled: boolean }>) { return this.req<RelayStatus>('/api/admin/relay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }); }
+  relaySync() { return this.req<RelayStatus>('/api/admin/relay/sync', { method: 'POST' }); }
   serverHealth() { return this.req<ServerHealth>('/api/admin/health'); }
   storageInfo() { return this.req<StorageInfo>('/api/admin/storage'); }
   moveStorage(kind: StorageEntry['kind'], target: string) { return this.req<{ ok: true }>('/api/admin/storage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, target }) }); }

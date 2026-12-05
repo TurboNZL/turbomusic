@@ -44,7 +44,7 @@ export interface HealthCheck {
   /** things the owner chose to ignore on purpose (not counted, can be put back) */
   ignored?: HealthItem[];
   /** a tool that looks the missing pictures / genres up online */
-  findImages?: boolean; findGenres?: boolean;
+  findImages?: boolean; findGenres?: boolean; songLinks?: boolean;
   /** a tool that merges overlapping genre tags */
   mergeGenres?: boolean;
 }
@@ -109,11 +109,11 @@ export function computeHealth(lib: Library): HealthCheck[] {
       items: lib.tracks.filter((x) => !x.file).map((x) => t(x, isDead(x) ? 'dead YouTube link' : x.youtubeMusicUrl ? 'has a YouTube link' : 'no link either')) },
     { id: 'no-source', title: 'Tracks with no audio and no YouTube link', why: 'Nothing to download from. Add a link in the track editor.',
       items: lib.tracks.filter((x) => !x.file && !x.youtubeMusicUrl).map((x) => t(x)) },
-    { id: 'no-youtube', quick: 'youtubeMusicUrl', title: 'Tracks without a YouTube Music link', why: 'The link is what lets the server download (or re-download) the audio. Let the server find the YouTube Music album, paste links by album, or add one in the track editor.', bulk: 'youtubeMusicUrl', matchLinks: true,
+    { id: 'no-youtube', quick: 'youtubeMusicUrl', songLinks: true, title: 'Tracks without a YouTube Music link', why: 'The link is what lets the server download (or re-download) the audio. Let the server find the YouTube Music album, paste links by album, or add one in the track editor.', bulk: 'youtubeMusicUrl', matchLinks: true,
       items: lib.tracks.filter((x) => !x.youtubeMusicUrl && !(x.albumId && noLinkAlbums.has(x.albumId))).map((x) => ({ ...t(x, x.file ? 'has audio' : 'no audio'), albumId: x.albumId })) },
     { id: 'no-youtube-album', unmarkNoYoutube: true, title: 'Albums marked as not on YouTube Music', why: 'You said these have no YouTube Music album, so their tracks are left out of “Tracks without a YouTube Music link”. “Put back” returns an album to that list.',
       items: lib.albums.filter((a) => noLinkAlbums.has(a.id)).map((a) => ({ kind: 'album' as const, id: a.id, label: `${a.title} · ${a.artistName}`, detail: `${a.trackIds.length} track${a.trackIds.length === 1 ? '' : 's'}` })) },
-    { id: 'no-spotify', quick: 'spotifyUrl', title: 'Tracks without a Spotify link', why: 'Optional, but handy for opening the track elsewhere.', bulk: 'spotifyUrl',
+    { id: 'no-spotify', quick: 'spotifyUrl', songLinks: true, title: 'Tracks without a Spotify link', why: 'Optional, but handy for opening the track elsewhere.', bulk: 'spotifyUrl',
       items: lib.tracks.filter((x) => !x.spotifyUrl).map((x) => t(x)) },
     { id: 'release-no-date', quick: 'release-date', title: 'Releases without a date', why: 'Find them automatically: from another dated release of the same album, or from Spotify, iTunes and MusicBrainz. Or open a release and set the date yourself.', autoDates: true,
       items: lib.releases.filter((r) => !r.releaseDate).map((r) => ({ kind: 'release' as const, id: r.id, label: `${r.title} · ${lib.albumById.get(r.albumId)?.title ?? 'unknown album'}` })) },
