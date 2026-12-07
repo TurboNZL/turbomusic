@@ -285,7 +285,7 @@ export function SongLinksDialog({ onClose }: { onClose: () => void }) {
         {progress && <span className="text-sm text-muted" role="status">{progress.done}/{progress.total} songs</span>}
       </div>
       {error && <div className="rounded-theme bg-bad/15 p-3 text-sm text-bad">{error}</div>}
-      {rows.length > 0 && <div className="max-h-96 space-y-1 overflow-y-auto">{rows.map((r, i) => (
+      {rows.length > 0 && <div className="max-h-96 space-y-1 overflow-y-auto rounded-theme bg-surface p-1">{rows.map((r, i) => (
         <label key={r.id} className={cn('flex cursor-pointer items-center gap-3 rounded-theme border p-2 text-sm', r.on ? 'border-accent' : 'border-line opacity-60')}>
           <input type="checkbox" checked={r.on} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}</span><span className="block truncate text-xs text-muted">{[r.notes.join(', '), r.isrc ? `code ${r.isrc}` : ''].filter(Boolean).join(' · ')}</span></span></label>))}</div>}
@@ -307,7 +307,7 @@ export function SpotifyAlbumLinksDialog({ albumId, onClose }: { albumId: string;
   const album = lib.albumById.get(albumId);
   const songs = useMemo(() => (album?.trackIds ?? []).flatMap((id) => lib.trackById.get(id) ?? []), [album, lib]);
   const [all, setAll] = useState(false);
-  const todo = useMemo(() => songs.filter((t) => all || !t.spotifyUrl), [songs, all]);
+  const todo = useMemo(() => songs.filter((t) => all || (!t.spotifyUrl && !(t as { noSpotify?: boolean }).noSpotify)), [songs, all]);
   type Row = { id: string; title: string; hit: SpotifyImportTrack | null; on: boolean };
   const [rows, setRows] = useState<Row[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -334,6 +334,8 @@ export function SpotifyAlbumLinksDialog({ albumId, onClose }: { albumId: string;
     } catch (e) { setError(fail(e)); }
   }
   const on = rows.filter((r) => r.on && r.hit).length;
+  const missing = rows.filter((r) => !r.hit);
+  const markMissing = () => { for (const r of missing) patch('tracks', r.id, { noSpotify: true }); setRows(rows.filter((r) => r.hit)); };
   const apply = () => {
     for (const r of rows) {
       if (!r.on || !r.hit) continue;
@@ -358,11 +360,12 @@ export function SpotifyAlbumLinksDialog({ albumId, onClose }: { albumId: string;
         {!todo.length && <span className="text-sm text-good">Every song here already has a Spotify link.</span>}
       </div>
       {error && <div className="rounded-theme bg-bad/15 p-3 text-sm text-bad">{error}</div>}
-      {rows.length > 0 && <div className="max-h-96 space-y-1 overflow-y-auto">{rows.map((r, i) => (
+      {rows.length > 0 && <div className="max-h-96 space-y-1 overflow-y-auto rounded-theme bg-surface p-1">{rows.map((r, i) => (
         <label key={r.id} className={cn('flex items-center gap-3 rounded-theme border p-2 text-sm', r.hit ? 'cursor-pointer' : 'cursor-default opacity-60', r.on ? 'border-accent' : 'border-line')}>
           <input type="checkbox" disabled={!r.hit} checked={r.on} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}</span>
             <span className="block truncate text-xs text-muted">{r.hit ? `${r.hit.title} · ${r.hit.artists.join(', ')} · ${r.hit.album}` : 'Nothing on Spotify matched'}</span></span></label>))}</div>}
+      {rows.length > 0 && !running && missing.length > 0 && saved === null && <div className="flex flex-wrap items-center gap-3 rounded-theme border border-line bg-raised p-3 text-sm"><span>{missing.length} song{missing.length === 1 ? '' : 's'} not found on Spotify.</span><button className="btn" onClick={markMissing}>Mark them as not on Spotify</button></div>}
       {saved !== null && <div className="flex items-center gap-2 text-sm text-good"><Check size={15} />{saved} link{saved === 1 ? '' : 's'} saved.</div>}
     </Modal>
   );

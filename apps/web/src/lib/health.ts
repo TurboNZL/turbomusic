@@ -114,7 +114,7 @@ export function computeHealth(lib: Library): HealthCheck[] {
     { id: 'no-youtube-album', unmarkNoYoutube: true, title: 'Albums marked as not on YouTube Music', why: 'You said these have no YouTube Music album, so their tracks are left out of “Tracks without a YouTube Music link”. “Put back” returns an album to that list.',
       items: lib.albums.filter((a) => noLinkAlbums.has(a.id)).map((a) => ({ kind: 'album' as const, id: a.id, label: `${a.title} · ${a.artistName}`, detail: `${a.trackIds.length} track${a.trackIds.length === 1 ? '' : 's'}` })) },
     { id: 'no-spotify', quick: 'spotifyUrl', songLinks: true, title: 'Tracks without a Spotify link', why: 'Optional, but handy for opening the track elsewhere.', bulk: 'spotifyUrl',
-      items: lib.tracks.filter((x) => !x.spotifyUrl).map((x) => t(x)) },
+      items: lib.tracks.filter((x) => !x.spotifyUrl && !(x as { noSpotify?: boolean }).noSpotify).map((x) => t(x)) },
     { id: 'release-no-date', quick: 'release-date', title: 'Releases without a date', why: 'Find them automatically: from another dated release of the same album, or from Spotify, iTunes and MusicBrainz. Or open a release and set the date yourself.', autoDates: true,
       items: lib.releases.filter((r) => !r.releaseDate).map((r) => ({ kind: 'release' as const, id: r.id, label: `${r.title} · ${lib.albumById.get(r.albumId)?.title ?? 'unknown album'}` })) },
     { id: 'single-no-date', quick: 'single-date', title: 'Singles without a date', why: 'A single carries its own release date (an album track takes it from its album). Open the single and fill in the date.',

@@ -826,3 +826,8 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 - **Play pill**: the ⌄ menu opens under the arrow (`useMenu().toggle(..., 'left')`).
 - **Order by preference** has Best/Worst song 0-10 sliders: their spread sets the weight of the neighbour votes (0.5 flat .. 3). **Eras**: "Automatic" shows the auto-picked album next to the picture button; an artist's era has a draggable timeline (`EraTimeline.tsx`: releases as dots, other eras as bars, two handles). Not driven in a browser.
 - **Left for the engine chat (owner said wait)**: Liquid Glass rim pixelation, Liquid Glass as default + theme pack, TurboSuite/engine write-up.
+
+## Session addendum: re-read credits, not on Spotify (2026-12-07, pushed to `main`; web typechecked + 410 tests; not driven in a browser)
+- **Re-read credits** applied nothing when YouTube listed only "feat." names: rows with featured names (page or title) are now usable and keep the song's existing leads (`ReparseCredits.tsx`).
+- **Not on Spotify**: `TrackData.noSpotify`; the Spotify links dialog offers "Mark them as not on Spotify" for songs with no match, and marked songs leave that dialog and Health's "Tracks without a Spotify link" (no put-back UI yet: clear the field by hand).
+- Liquid Glass docs (`themes/docs/LIQUID_GLASS.md`): glass is for the navigation layer (menus, dialogs, bars); cards, tables and fields stay quiet fills; `prefers-reduced-transparency` makes glass opaque. No scrim/contrast rule for dialog bodies, so the lists in these two dialogs now sit on a solid surface; a real fix (a denser dialog body) belongs in the engine.

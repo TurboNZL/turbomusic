@@ -107,6 +107,8 @@ export interface TrackData {
   file: string | null;
   initialRating: number | null;
   spotifyUrl: string | null;
+  /** marked by hand: this song is not on Spotify (leaves the "no Spotify link" lists) */
+  noSpotify?: boolean;
   /** a single's release date (YYYY-MM-DD); a track on an album takes its album's date from the default release instead */
   releaseDate?: string | null;
   /** other Spotify links of the same song (a single that later came out on an album has a second one); `spotifyUrl` is the one played */
