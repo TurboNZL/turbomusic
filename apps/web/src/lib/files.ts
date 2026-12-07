@@ -121,23 +121,40 @@ export async function imageSource(hash: string): Promise<{ url: string; local: b
   return { url: api().fileUrl(hash), local: false };
 }
 
+/** Pictures already resolved, newest last: a list drawn again (grid <-> list, back to a page) shows them at once instead of flashing the gradient while IndexedDB answers. */
+const resolved = new Map<string, string>();
+let resolvedRev = -1;
+const MAX_RESOLVED = 600;
+function resolvedUrl(hash: string, rev: number): string | null {
+  if (rev !== resolvedRev) { for (const u of resolved.values()) if (u.startsWith('blob:')) URL.revokeObjectURL(u); resolved.clear(); resolvedRev = rev; }
+  return resolved.get(hash) ?? null;
+}
+function rememberUrl(hash: string, rev: number, url: string) {
+  resolvedUrl(hash, rev);
+  resolved.set(hash, url);
+  if (resolved.size > MAX_RESOLVED) { const [k, u] = resolved.entries().next().value as [string, string]; resolved.delete(k); if (u.startsWith('blob:')) URL.revokeObjectURL(u); }
+}
+
 /** A displayable URL for a file hash: this device's copy if it has one, else the server's. */
 export function useFileUrl(hash: string | null | undefined): string | null {
   const configured = useStore((s) => !!s.settings.token);
   const filesRev = useStore((s) => s.filesRev);
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(() => (hash ? resolvedUrl(hash, filesRev) : null));
   useEffect(() => {
-    let revoke: string | null = null, live = true;
+    let live = true;
+    if (!hash) { setUrl(null); return; }
+    const known = resolvedUrl(hash, filesRev);
+    if (known) { setUrl(known); return; } // seen before: drawn at once, so a list that is drawn again does not flash
     setUrl(null);
-    if (!hash) return;
+    const done = (u: string) => { if (live) { rememberUrl(hash, filesRev, u); setUrl(u); } };
     void localDb().then((db) => db.get('blobs', hash)).then((blob) => {
       if (!live) return;
-      if (blob) setUrl((revoke = URL.createObjectURL(blob)));
-      else if (configured && api().needsHeaderFetch) void blobUrlViaHeaders(hash).then((u) => { if (live) setUrl(u); }, () => { if (live) setUrl(api().fileUrl(hash)); });
-      else if (configured && isAndroidApp()) void cachedImageUrl(hash).then((u) => { if (live) setUrl(u ?? api().fileUrl(hash)); });
-      else if (configured) setUrl(api().fileUrl(hash));
+      if (blob) done(URL.createObjectURL(blob));
+      else if (configured && api().needsHeaderFetch) void blobUrlViaHeaders(hash).then((u) => done(u), () => done(api().fileUrl(hash)));
+      else if (configured && isAndroidApp()) void cachedImageUrl(hash).then((u) => done(u ?? api().fileUrl(hash)));
+      else if (configured) done(api().fileUrl(hash));
     });
-    return () => { live = false; if (revoke) URL.revokeObjectURL(revoke); };
+    return () => { live = false; };
   }, [hash, configured, filesRev]);
   return url;
 }

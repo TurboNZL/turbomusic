@@ -17,8 +17,9 @@ export function Rating({ track, size = 'md' }: { track: Track; size?: 'sm' | 'md
       className={cn('inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-line bg-surface font-bold tabular-nums', color,
         size === 'sm' && 'h-6 w-[3.6rem] text-[10px]', size === 'md' && 'h-7 w-[4.4rem] text-xs', size === 'lg' && 'h-8 w-[5.2rem] text-sm')}>
       <Star size={size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />
-      {label}
-      {comparisons > 0 && <span className={cn('font-mono font-normal leading-none text-muted', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{countText}</span>}
+      {/* fixed slots: the label and the count never move, whatever the numbers are */}
+      <span className="inline-block w-[3ch] text-center">{label}</span>
+      <span className={cn('inline-block text-center font-mono font-normal leading-none text-muted', size === 'sm' ? 'w-3.5' : size === 'md' ? 'w-[1.15rem]' : 'w-6', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{comparisons > 0 ? countText : ''}</span>
     </span>
   );
 }

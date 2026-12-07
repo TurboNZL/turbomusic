@@ -480,7 +480,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (lib().trackById.get(trackId) !== t || get().queue.currentId !== trackId) { if (local) URL.revokeObjectURL(url); return; }
       if (artUrl) URL.revokeObjectURL(artUrl);
       artUrl = local ? url : null;
-      meta.artwork = [{ src: url, sizes: '540x540', type: 'image/jpeg' }];
+      // a MediaMetadata is copied when it is assigned, so the cover has to go in a new one (changing `meta.artwork` afterwards reached nothing)
+      navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artistName, album: t.albumTitle ?? '', artwork: [{ src: url, sizes: '540x540', type: 'image/jpeg' }] });
     });
     navigator.mediaSession.setActionHandler('nexttrack', () => get().next());
     navigator.mediaSession.setActionHandler('previoustrack', () => get().prev());

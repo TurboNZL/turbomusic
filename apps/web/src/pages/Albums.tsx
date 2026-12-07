@@ -45,7 +45,7 @@ export function AlbumsPage() {
   /** every playable track of the albums shown (filters apply), shuffled by the playback rules */
   const playable = useMemo(() => [...new Set(albums.flatMap((a) => a.trackIds))].filter((id) => { const t = lib.trackById.get(id); return !!t && canPlay(t); }), [albums, lib]);
 
-  const CH = useChunks(albums.length, 48, `${q}|${chips.length}|${page.sort}|${page.dir}|${page.view}`); // drawn a screenful at a time
+  const CH = useChunks(albums.length, 48, `${q}|${chips.length}|${page.sort}|${page.dir}`); // drawn a screenful at a time
   const shownAlbums = albums.slice(0, CH.shown);
   return (
     <div>
@@ -54,8 +54,8 @@ export function AlbumsPage() {
       </div>
       <ListToolbar actions={<><HiddenToggle count={hiddenCount} on={showHidden} onChange={setShowHidden} noun="albums" /><PlayControls ids={playable} source={{ type: 'search', id: 'Albums' }} /></>} scope="albums" chips={chips} onChips={setChips} text={q} onText={setQ} sorts={ALBUM_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
       {page.view === 'list'
-        ? <EntityList allIds={albums.map((a) => a.id)} trackIdsOf={(id) => lib.albumById.get(id)?.trackIds ?? []} hide={{ hidden: (id) => !!(lib.albumById.get(id) as { hidden?: boolean } | undefined)?.hidden, set: (id, v) => useStore.getState().patch('albums', id, { hidden: v }) }} rows={shownAlbums.map((a) => ({ id: a.id, to: `/albums/${a.id}`, cover: a.cover, seed: a.title, title: a.title, sub: <ArtistLinks leads={a.leads} />,
-            meta: <>{a.releaseDate?.slice(0, 4)}{a.releaseDate ? ' · ' : ''}{plural(a.trackIds.length, 'track')}{a.rating != null && ` · ${a.rating.toFixed(1)}`}</>, menu: menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id) }))} />
+        ? <EntityList play={(id) => { const ids = (lib.albumById.get(id)?.trackIds ?? []).filter((t) => { const x = lib.trackById.get(t); return !!x && canPlay(x); }); if (ids.length) play(ids[0], ids, { type: 'album', id }); }} allIds={albums.map((a) => a.id)} trackIdsOf={(id) => lib.albumById.get(id)?.trackIds ?? []} hide={{ hidden: (id) => !!(lib.albumById.get(id) as { hidden?: boolean } | undefined)?.hidden, set: (id, v) => useStore.getState().patch('albums', id, { hidden: v }) }} rows={shownAlbums.map((a) => ({ id: a.id, to: `/albums/${a.id}`, cover: a.cover, seed: a.title, title: a.title, sub: <ArtistLinks leads={a.leads} />,
+            meta: <span className="inline-flex items-center gap-2">{a.releaseDate?.slice(0, 4)}{a.releaseDate ? ' · ' : ''}{plural(a.trackIds.length, 'track')}{a.rating != null && <AvgChip value={a.rating} size="sm" />}</span>, menu: menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id) }))} />
         : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
             {shownAlbums.map((a) => (
               <div key={a.id} className="bt-tile group" onContextMenu={(e) => menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id)(e)}>
