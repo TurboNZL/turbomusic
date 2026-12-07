@@ -6,7 +6,7 @@ import { readShuffle, writeShuffle } from './PlayControls.tsx';
 import { openImportIntoAlbum } from '../lib/openImport.ts';
 import { statsPath } from '../lib/entityStats.ts';
 import { SpotifyIcon, YouTubeMusicIcon } from './BrandIcons.tsx';
-import { ListOrdered, FolderInput, PackagePlus, RotateCcw, GitMerge, BarChart3, Disc, Download, FileAudio, ListEnd, ListMusic, ListPlus, ListStart, Pencil, Replace, Play, Plus, Shuffle, User, Layers, Search, Check, Eye, EyeOff, Trash2, Vault, Ban, Bell, BellOff, ClipboardPaste, RefreshCw, FolderOpen, ArrowDownToLine, HeartPulse } from 'lucide-react';
+import { ListOrdered, FolderInput, PackagePlus, RotateCcw, GitMerge, BarChart3, Disc, Download, FileAudio, ListEnd, ListMusic, ListPlus, ListStart, Pencil, Replace, Play, Plus, Shuffle, User, Layers, Search, Check, Eye, EyeOff, Trash2, Vault, Ban, ClipboardPaste, RefreshCw, FolderOpen, ArrowDownToLine, HeartPulse } from 'lucide-react';
 import { keepOffline } from '../lib/files.ts';
 import { shuffleWithRules } from '@turbomusic/core';
 import { useLibrary, type Library } from '../lib/derive.ts';
@@ -108,14 +108,11 @@ export function useAlbumMenuItems() {
       { label: 'Keep offline (save the songs on this device)', icon: <ArrowDownToLine size={15} />, run: () => void keepOffline(ids.flatMap((id) => lib.trackById.get(id)?.file ?? []), () => undefined) } as MenuItem,
       { label: 'Add audio files…', icon: <FileAudio size={15} />, run: () => edit({ kind: 'upload', id: album.id }) } as MenuItem,
       { label: 'New release…', icon: <PackagePlus size={15} />, run: () => edit({ kind: 'new-release', id: album.id }) } as MenuItem,
-      (album as { complete?: boolean }).complete
-        ? { label: 'Suggest a YouTube Music link for it again', icon: <Bell size={15} />, run: () => patch('albums', album.id, { complete: false }) }
-        : { label: 'Stop suggesting a YouTube Music link for it', icon: <BellOff size={15} />, run: () => patch('albums', album.id, { complete: true }) },
       (album as { hidden?: boolean }).hidden
         ? { label: 'Show this album again', icon: <Eye size={15} />, run: () => patch('albums', album.id, { hidden: false }) }
         : { label: 'Hide this album', icon: <EyeOff size={15} />, run: () => patch('albums', album.id, { hidden: true }) },
-      (album as { noYoutube?: boolean }).noYoutube
-        ? { label: 'Has a YouTube Music link after all', icon: <YouTubeMusicIcon size={15} />, run: () => patch('albums', album.id, { noYoutube: false }) }
+      ((album as { noYoutube?: boolean }).noYoutube || (album as { complete?: boolean }).complete)
+        ? { label: 'Has a YouTube Music link after all', icon: <YouTubeMusicIcon size={15} />, run: () => patch('albums', album.id, { noYoutube: false, complete: false }) }
         : { label: 'Not on YouTube Music', icon: <Ban size={15} />, run: () => patch('albums', album.id, { noYoutube: true }) },
       { label: 'Delete album…', icon: <Trash2 size={15} />, run: () => edit({ kind: 'delete-album', id: album.id }) } as MenuItem,
     ]) : []),

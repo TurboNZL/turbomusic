@@ -88,7 +88,7 @@ export function computeHealth(lib: Library): HealthCheck[] {
   const dupeGroups = findDuplicates(lib).filter((g) => !isIgnoredDupe(ignored, g.ids) && !settled(g.ids));
   const lowQuality = lib.tracks.filter((x) => x.bitrate && parseInt(x.bitrate) > 0 && parseInt(x.bitrate) < 192);
 
-  const noLinkAlbums = new Set(lib.albums.filter((a) => (a as { noYoutube?: boolean }).noYoutube).map((a) => a.id));
+  const noLinkAlbums = new Set(lib.albums.filter((a) => (a as { noYoutube?: boolean }).noYoutube || (a as { complete?: boolean }).complete).map((a) => a.id));
   const waiting = lib.albums.filter((a) => (a as { needsSource?: boolean }).needsSource);
   return [
     { id: 'needs-source', title: 'Albums to link to YouTube Music', why: 'Open this to see your best-rated albums with no link yet (already searched for you), and below them the albums that came from a Spotify import and only hold the songs you picked. A YouTube Music link fills in the real tracklist, the cover and the audio, and keeps the songs you already have.', albumLinks: true,
