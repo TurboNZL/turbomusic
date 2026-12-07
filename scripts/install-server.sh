@@ -201,7 +201,7 @@ if [ -n "$CURRENT" ] && [ "$UPDATE" != 1 ] && [ -z "$BUNDLE_FILE" ]; then note "
         const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).filter(x=>!x.draft);
         const num=t=>t.replace(/^v/,"").split(".").map(Number);
         const cmp=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<4;i++){const d=(y[i]||0)-(x[i]||0);if(d)return d}return 0};
-        for(const x of r.sort((a,b)=>cmp(a.tag_name,b.tag_name))){const a=(x.assets||[]).find(a=>/^turbomusic-server-.*-(node|termux)\.tar\.gz$/.test(a.name));
+        for(const x of r.sort((a,b)=>cmp(a.tag_name,b.tag_name))){const a=(x.assets||[]).find(a=>/^turbomusic-server-.*\.tar\.gz$/.test(a.name));
           if(a){console.log([x.tag_name.replace(/^v/,""),a.name,process.argv[2]?a.url:a.browser_download_url,(a.digest||"").replace(/^sha256:/,"")].join(" "));break}}' "$TMP/releases.json" "$TOKEN_ARG")"
       [ -n "$PICK" ] || die "no release has a server bundle yet. Wait for the next release, or use --bundle-file."
       read -r VER NAME URL DIGEST <<<"$PICK"; FILE="$TMP/$NAME"; CLEAN=1
