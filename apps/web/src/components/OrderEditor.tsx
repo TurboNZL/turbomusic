@@ -24,9 +24,13 @@ export function OrderEditor({ album, lib, onDone }: { album: Album; lib: Library
   const playing = usePlayer((s) => s.playing);
   const start = useMemo(() => album.trackIds.filter((x) => lib.trackById.has(x)), [album, lib]);
   const [list, setList] = useState<string[]>(start);
+  // how good the album's best and worst songs feel, 0-10: it sets how far apart neighbours are, so a spread-out album counts for more than a flat one
+  const [ceiling, setCeiling] = useState(8), [floor, setFloor] = useState(4);
+  const gap = list.length > 1 ? Math.max(0, ceiling - floor) / (list.length - 1) : 0;
+  const weight = Math.round(Math.min(3, Math.max(0.5, 0.5 + gap * 1.5)) * 100) / 100; // 0.5 for a flat album, up to 3 for songs a whole point apart
   const save = () => {
     const now = Date.now();
-    list.slice(0, -1).forEach((a, i) => { const data: VoteData = { trackAId: a, trackBId: list[i + 1], winnerId: a, isEqual: false, order: true, timestamp: now + i }; put('votes', data); });
+    list.slice(0, -1).forEach((a, i) => { const data: VoteData = { trackAId: a, trackBId: list[i + 1], winnerId: a, isEqual: false, order: true, weight, timestamp: now + i }; put('votes', data); });
     onDone();
   };
   return (
@@ -35,6 +39,13 @@ export function OrderEditor({ album, lib, onDone }: { album: Album; lib: Library
         <p className="mr-auto text-sm text-muted">Play the songs, then drag your favourite to the top. The order only guides the ratings: it counts less the more you compare these songs the ordinary way.</p>
         <span className="text-xs text-muted">{list.length < 2 ? 'Needs at least two songs' : `${list.length - 1} comparisons will be saved`}</span>
         <button className="btn" onClick={onDone}>Cancel</button><button className="btn btn-accent" disabled={list.length < 2} onClick={save}>Save the order</button>
+      </div>
+      <div className="card grid gap-3 p-3 text-sm sm:grid-cols-2">
+        <label className="space-y-1"><span className="flex justify-between"><span>Best song feels like</span><b className="tabular-nums">{ceiling.toFixed(1)}/10</b></span>
+          <input type="range" min={0} max={10} step={0.5} value={ceiling} onChange={(e) => { const v = Number(e.target.value); setCeiling(v); if (v < floor) setFloor(v); }} className="bt-range w-full" aria-label="How good the best song feels, out of 10" /></label>
+        <label className="space-y-1"><span className="flex justify-between"><span>Worst song feels like</span><b className="tabular-nums">{floor.toFixed(1)}/10</b></span>
+          <input type="range" min={0} max={10} step={0.5} value={floor} onChange={(e) => { const v = Number(e.target.value); setFloor(v); if (v > ceiling) setCeiling(v); }} className="bt-range w-full" aria-label="How good the worst song feels, out of 10" /></label>
+        <p className="text-xs text-muted sm:col-span-2">The wider apart they are, the more each step in your order counts (weight {weight}). An album where everything is about the same, keep them close.</p>
       </div>
       <div className="card overflow-hidden">
         <Sortable items={list} keyOf={(id) => id} onReorder={setList} className="divide-y divide-line/60" rowClass="bg-surface"

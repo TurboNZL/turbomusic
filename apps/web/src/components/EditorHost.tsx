@@ -14,6 +14,7 @@ import { Select, albumOptions } from './Select.tsx';
 import { Cover } from './Cover.tsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { EraTimeline } from './EraTimeline.tsx';
 import { leaveRemoved } from '../lib/leave.ts';
 import type { AlbumData, ArtistData, Credit, EraData, GroupData, ReleaseData, GroupMemberData, PlaybackRule, ProfileData, TrackData } from '@turbomusic/core';
 import { resolveEntity } from '../lib/entities.ts';
@@ -631,7 +632,10 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
       {eraId && <button className="btn text-bad" onClick={() => { if (confirm(`Delete the era “${e.name}”? Everything in it stays in your library.`)) { remove('eras', eraId); onClose(); leaveRemoved(nav, 'era', eraId, { fallback: '/eras' }); } }}>Delete</button>}
       <div className="ml-auto flex gap-2"><button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-accent" disabled={!e.name.trim()} onClick={save}>Save</button></div></>}>
-      <ImagePicker hash={e.cover} onChange={(h) => setE({ ...e, cover: h, covers: h && !(e.covers ?? []).includes(h) ? [...(e.covers ?? []), h] : e.covers })} seed={e.name || 'era'} />
+      <div className="flex flex-wrap items-center gap-3">
+        <ImagePicker hash={e.cover} onChange={(h) => setE({ ...e, cover: h, covers: h && !(e.covers ?? []).includes(h) ? [...(e.covers ?? []), h] : e.covers })} seed={e.name || 'era'} />
+        {!e.cover && (() => { const auto = albumIds.map((id) => lib.albumById.get(id)?.cover).find((c): c is string => !!c); return auto ? <div className="text-center text-xs text-muted"><Cover hash={auto} seed="auto" className="h-16 w-16" /><div className="mt-1">Automatic</div></div> : null; })()}
+      </div>
       {eraPool.length > 0 && <Field label="Pick from its pictures" hint="Your uploads and the covers of what is in this era. The picked one is the era's cover; “Automatic” uses the first album's.">
         <div className="flex flex-wrap gap-2">
           <button type="button" className={`rounded-theme border px-2 py-1 text-xs ${!e.cover ? 'border-accent bg-accent/10' : 'border-line hover:bg-hover'}`} onClick={() => setE({ ...e, cover: null })}>Automatic</button>
@@ -642,6 +646,7 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
       <Field half label="Artist's era" hint="Tie the era to one artist and give it dates, and it becomes a stretch of that artist's timeline on their page. Leave it empty for an ordinary collection.">
         <Select value={e.artistId ?? ''} onChange={(v) => setE({ ...e, artistId: v || null })} searchable placeholder="No one in particular"
           options={[{ value: '', label: 'No one in particular' }, ...[...lib.artists].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]} /></Field>
+      {e.artistId && <Field label="Timeline"><EraTimeline lib={lib} eraId={eraId} artistId={e.artistId} from={e.from ?? null} to={e.to ?? null} onChange={(a, b) => setE({ ...e, from: a, to: b })} /></Field>}
       {e.artistId && <><Field half label="From"><input type="date" className="input" value={e.from ?? ''} onChange={(x) => setE({ ...e, from: x.target.value || null })} /></Field>
         <Field half label="To" hint="Leave empty if it is still going."><input type="date" className="input" value={e.to ?? ''} onChange={(x) => setE({ ...e, to: x.target.value || null })} /></Field></>}
       {list('Albums', albumIds, setAlbumIds, lib.albums, (a) => `${a.title} · ${a.artistName}`)}
