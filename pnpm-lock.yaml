@@ -179,7 +179,7 @@ importers:
         version: 6.30.6(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       turbothemes:
         specifier: github:TurboNZL/turboengine#path:/themes
-        version: https://codeload.github.com/TurboNZL/turboengine/tar.gz/2b9caf50e7fc543a02b752123d83d991b775be6f#path:/themes
+        version: https://codeload.github.com/TurboNZL/turboengine/tar.gz/1c05c50e93db48240d35e8204c494d0ec762d740#path:/themes
       zustand:
         specifier: ^5.0.13
         version: 5.0.13(@types/react@19.2.8)(react@19.2.3)
@@ -2508,8 +2508,8 @@ packages:
   ts-interface-checker@0.1.13:
     resolution: {integrity: sha512-Y/arvbn+rrz3JCKl9C4kVNfTfSm2/mEp5FSz5EsZSANGPSlQrpRI5M4PKF+mJnE52jOO90PnPSc3Ur3bTQw0gA==}
 
-  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/2b9caf50e7fc543a02b752123d83d991b775be6f#path:/themes:
-    resolution: {path: /themes, tarball: https://codeload.github.com/TurboNZL/turboengine/tar.gz/2b9caf50e7fc543a02b752123d83d991b775be6f}
+  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/1c05c50e93db48240d35e8204c494d0ec762d740#path:/themes:
+    resolution: {path: /themes, tarball: https://codeload.github.com/TurboNZL/turboengine/tar.gz/1c05c50e93db48240d35e8204c494d0ec762d740}
     version: 1.0.0
     engines: {node: '>=22.6'}
     hasBin: true
@@ -4903,7 +4903,7 @@ snapshots:
 
   ts-interface-checker@0.1.13: {}
 
-  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/2b9caf50e7fc543a02b752123d83d991b775be6f#path:/themes: {}
+  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/1c05c50e93db48240d35e8204c494d0ec762d740#path:/themes: {}
 
   tslib@2.8.1: {}
 

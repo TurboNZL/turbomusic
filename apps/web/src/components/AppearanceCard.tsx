@@ -71,24 +71,21 @@ const usePreview = create<{ theme: ThemeId | null; ui: UiStyleId | null; setThem
 }));
 
 const label = (id: ThemeId) => listThemes().find((t) => t.id === id)?.label;
-const currentUi = (s: string): UiStyleId => (isUiStyle(s) ? s : 'default');
+const currentUi = (s: string): UiStyleId => (isUiStyle(s) ? s : 'liquid');
 
-/** A compact swatch: four stripes of the theme's own colours and its name. */
-function ThemeTile({ t }: { t: ThemeChoice }) {
+/** A round colour swatch with no text: the theme's background and accent, named only by its tooltip and label. */
+function ThemeSwatch({ t }: { t: ThemeChoice }) {
   const { settings, updateSettings } = useStore();
   const setHover = usePreview((s) => s.setTheme);
   const selected = settings.theme === t.id;
   const d = resolveTheme(t.id);
   return (
-    <button type="button" role="radio" aria-checked={selected} title={t.note ? `${t.label}: ${t.note}` : t.label}
+    <button type="button" role="radio" aria-checked={selected} aria-label={t.label} title={t.label}
       onClick={() => updateSettings({ theme: t.id })}
       onMouseEnter={() => setHover(t.id)} onFocus={() => setHover(t.id)} onBlur={() => setHover(null)}
-      className={cn('flex min-w-0 items-center gap-2 rounded-theme border bg-raised/40 px-1.5 py-1 text-left transition-colors hover:border-accent', selected ? 'border-accent ring-1 ring-accent' : 'border-line')}>
-      <span data-theme={d.id} style={themeStyle(t.id)} className="flex h-5 w-9 shrink-0 overflow-hidden rounded border border-line/60 bg-bg" aria-hidden>
-        <span className="h-full flex-1 bg-bg" /><span className="h-full flex-1 bg-surface" /><span className="h-full flex-1 bg-accent" /><span className="h-full flex-1 bg-top" />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-xs font-medium">{t.label}</span>
-      {selected && <Check size={12} className="shrink-0 text-accent" />}
+      data-theme={d.id} style={themeStyle(t.id)}
+      className={cn('relative h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 transition-shadow hover:border-accent', selected ? 'border-fg ring-2 ring-accent ring-offset-2 ring-offset-bg' : 'border-line')}>
+      <span className="absolute inset-0 bg-bg" /><span className="absolute inset-y-0 right-0 w-1/2 bg-accent" />
     </button>
   );
 }
@@ -109,26 +106,23 @@ export function ColourThemeSection() {
     const twin = counterpart(settings.theme);
     if (twin && resolveTheme(twin).dark === (next === 'dark')) updateSettings({ theme: twin });
   };
-  const groups = [
-    { title: 'TurboMusic', note: 'The app\'s own looks; System follows your device.', list: THEMES.filter((t) => (t.id === 'system' || t.group === 'own') && tonal(t)) },
-    { title: 'Colour themes', note: null, list: THEMES.filter((t) => t.id !== 'system' && (t.group === 'colour' || t.group === undefined) && tonal(t)) },
-    { title: 'Games, apps & devices', note: 'Pair with the matching UI style of the same name.', list: THEMES.filter((t) => t.group === 'inspired' && tonal(t)) },
-    { title: 'Platform palettes', note: 'Copied from a desktop or OS; they pair with the matching UI style.', list: THEMES.filter((t) => t.group === 'platform' && tonal(t)) },
-  ];
+  const swatches = THEMES.filter((t) => t.id !== 'auto' && t.id !== 'system' && tonal(t));
   return (
     <Section title="Colour theme">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto text-sm text-muted">Colours only: the accent comes from the theme. Any theme works with any UI style.</p>
+        <p className="mr-auto text-sm text-muted">Colours only. Hover a swatch to preview it. Any colour works with any look.</p>
         <button type="button" role="switch" aria-checked={tone === 'light'} aria-label="Light or dark colour themes" onClick={() => flip(tone === 'dark' ? 'light' : 'dark')}
           className="flex items-center gap-1 rounded-full border border-line p-0.5 text-xs">
           {(['dark', 'light'] as Tone[]).map((t) => <span key={t} className={cn('flex items-center gap-1 rounded-full px-2.5 py-0.5 capitalize transition-colors', tone === t ? 'bg-accent text-accent-fg' : 'text-muted')}>{t === 'dark' ? <Moon size={12} /> : <Sun size={12} />}{t}</span>)}
         </button>
       </div>
-      {groups.filter((g) => g.list.length).map((g) => (
-        <div key={g.title} className="space-y-1.5">
-          <div className="flex items-baseline gap-2"><h3 className="text-xs font-semibold uppercase tracking-wider text-muted">{g.title}</h3>{g.note && <span className="truncate text-[11px] text-muted">{g.note}</span>}</div>
-          <div role="radiogroup" aria-label={g.title} className={TILE_GRID} onMouseLeave={() => setHover(null)}>{g.list.map((t) => <ThemeTile key={t.id} t={t} />)}</div>
-        </div>))}
+      <div role="radiogroup" aria-label="Colour theme" className="flex flex-wrap gap-3 p-1" onMouseLeave={() => setHover(null)}>
+        {swatches.map((t) => <ThemeSwatch key={t.id} t={t} />)}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {THEMES.filter((t) => t.id === 'auto' || t.id === 'system').map((t) => (
+          <button key={t.id} type="button" className={cn('btn text-xs', settings.theme === t.id && 'btn-accent')} onClick={() => updateSettings({ theme: t.id })} title={t.note}>{t.label}</button>))}
+      </div>
     </Section>
   );
 }
