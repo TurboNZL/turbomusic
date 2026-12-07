@@ -45,6 +45,16 @@ export function ReparseCreditsDialog({ albumId, onClose }: { albumId: string; on
     });
   }, [pv, have, lib]);
   const usable = rows.filter((r) => r.track && r.leads.length);
+  // the release's order as YouTube Music lists it: matched songs in the page's order, then any the page does not list, in their current order
+  const newOrder = useMemo(() => {
+    if (!release || !pv) return null;
+    const mine = new Set(release.trackIds);
+    const listed = [...new Set(rows.flatMap((r) => (r.track && mine.has(r.track.id) ? [r.track.id] : [])))];
+    const rest = release.trackIds.filter((id) => !listed.includes(id));
+    const next = [...listed, ...rest];
+    return next.length === release.trackIds.length && next.some((id, i) => id !== release.trackIds[i]) ? next : null;
+  }, [release, pv, rows]);
+  const [fixOrder, setFixOrder] = useState(true);
 
   async function read() {
     setBusy(true); setError(null); setPv(null);
@@ -55,6 +65,7 @@ export function ReparseCreditsDialog({ albumId, onClose }: { albumId: string; on
   function apply() {
     // the songs keep their own titles (only a "(feat. …)" is taken out of them); the link is kept on the release for next time
     const n = applyListedCredits(lib, put, patch, usable.flatMap((r) => (r.track ? [{ l: { title: splitFeaturing(r.track.title).title, leads: r.leads, featured: [...new Set([...splitFeaturing(r.track.title).featured, ...r.featured])] }, track: r.track }] : [])));
+    if (release && newOrder && fixOrder) patch('releases', release.id, { trackIds: newOrder });
     if (release && !release.youtubeMusicUrl && link) patch('releases', release.id, { youtubeMusicUrl: link });
     else if (single && !single.youtubeMusicUrl && link) patch('tracks', single.id, { youtubeMusicUrl: link });
     setDone(n);
@@ -77,6 +88,7 @@ export function ReparseCreditsDialog({ albumId, onClose }: { albumId: string; on
       {done !== null && <div className="rounded-theme bg-good/10 p-3 text-sm text-good" role="status">Updated {done} songs.</div>}
       {pv && done === null && <>
         {!rows.some((r) => r.leads.length) && <p className="text-sm text-warn">YouTube Music names no artist for the individual songs on this page (it only lists the album’s artist), so there is nothing to update. “Fix artists from a pasted list” takes a copied track list instead.</p>}
+        {newOrder && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={fixOrder} onChange={(e) => setFixOrder(e.target.checked)} /><span><span className="font-medium">Put this release’s songs in YouTube Music’s order</span><span className="block text-xs text-muted">The order differs from the page’s. Only this release changes (not “All tracks”).</span></span></label>}
         <div className="max-h-72 divide-y divide-line/60 overflow-y-auto rounded-theme border border-line text-sm">
           {rows.map((r) => (
             <div key={r.e.id} className="px-3 py-1.5">

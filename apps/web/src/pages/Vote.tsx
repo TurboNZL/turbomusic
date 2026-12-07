@@ -26,6 +26,7 @@ import { useSearchParams } from 'react-router-dom';
 import { RankCard } from '../components/RankCard.tsx';
 import { useCompact, useFitHeight } from '../lib/useFitHeight.ts';
 import { PlaceRank } from '../components/PlaceRank.tsx';
+import { TenCheck } from '../components/TenCheck.tsx';
 import { MODES, ModeButton, ModePicker, type Mode } from '../components/RankModes.tsx';
 import { TierSlider } from '../components/TierSlider.tsx';
 import { useMenu } from '../components/Menu.tsx';
@@ -286,7 +287,7 @@ export function VotePage() {
         <ModeButton mode={mode} onClick={() => setPicking(true)} />
         {mode === 'duel' ? <div ref={setSlot} className="contents" /> : <span className="min-w-0 truncate text-xs text-muted max-sm:hidden">{MODES.find((m) => m.id === mode)?.hint}</span>}
       </div>
-      {mode === 'duel' ? <DuelRank slot={slot} /> : mode === 'place' ? <PlaceRank key={place ?? 'pick'} initialId={place} /> : mode === 'albums' ? <AlbumRank /> : <div className="mx-auto w-full max-w-6xl"><EloQuestions key={mode} kind={mode} embedded /></div>}
+      {mode === 'duel' ? <DuelRank slot={slot} /> : mode === 'place' ? <PlaceRank key={place ?? 'pick'} initialId={place} /> : mode === 'albums' ? <AlbumRank /> : mode === 'tens' ? <TenCheck /> : <div className="mx-auto w-full max-w-6xl"><EloQuestions key={mode} kind={mode} embedded /></div>}
     </div>
   );
 }

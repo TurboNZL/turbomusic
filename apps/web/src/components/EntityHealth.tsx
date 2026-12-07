@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDownToLine, Check, ExternalLink, HeartPulse, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowDownToLine, Check, ExternalLink, HeartPulse, Loader2, RefreshCw } from 'lucide-react';
 import { useLibrary } from '../lib/derive.ts';
 import { api } from '../lib/store.ts';
 import { useEditor, type EditTarget } from '../lib/editor.ts';
@@ -64,6 +64,14 @@ export function EntityHealthDialog({ target, onClose }: { target: string; onClos
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-all', bad.length ? 'bg-warn' : 'bg-good')} style={{ width: `${pct}%` }} /></div>
         </div>
       </div>
+      {(kind === 'album' || kind === 'track') && (() => {
+        const albumId = kind === 'album' ? id : null;
+        const rereadId = kind === 'album' ? id : !lib.trackById.get(id)?.albumId ? id : null; // a song on an album is re-read through its album
+        return <div className="flex flex-wrap gap-2">
+          {albumId && <button className="btn !py-1 text-xs" onClick={() => edit({ kind: 'spotify-album-links', id: albumId })}><ExternalLink size={14} />Find Spotify links…</button>}
+          {rereadId && <button className="btn !py-1 text-xs" onClick={() => edit({ kind: 'reparse-credits', id: rereadId })}><RefreshCw size={14} />Re-read credits and order from YouTube Music…</button>}
+        </div>;
+      })()}
       {note && <div className="rounded-theme bg-raised p-2 text-sm" role="status">{note}</div>}
       {bad.length > 0 && <ul className="space-y-2">{bad.map((r) => { const f = fix(r); return (
         <li key={r.id} className="rounded-theme border border-warn/40 bg-warn/5 p-3">

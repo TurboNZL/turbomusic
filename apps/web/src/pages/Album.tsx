@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Layers, ListOrdered, ListPlus, MoreHorizontal, Loader2, Pencil, Play, Plus, Shuffle } from 'lucide-react';
@@ -37,7 +37,9 @@ export function AlbumPage() {
   const trackItems = useTrackMenuItems();
   const searchingImport = useImportSearching((st) => !!id && st.ids.has(id)); // a hook: it stays above the early return for a missing album
   const [params, setParams] = useSearchParams();
-  const [arranging, setArranging] = useState(false);
+  const [arranging, setArranging] = useState(() => params.get('arrange') === '1');
+  const wantsArrange = params.get('arrange') === '1';
+  useEffect(() => { if (wantsArrange) { setArranging(true); setParams((p) => { p.delete('arrange'); return p; }, { replace: true }); } }, [wantsArrange, setParams]);
   const ordering = params.get('order') === '1';
   const album = id ? lib.albumById.get(id) : undefined;
   const releases = useMemo(() => (album ? lib.releases.filter((r) => r.albumId === album.id).sort((a, b) => (a.releaseDate ?? '9').localeCompare(b.releaseDate ?? '9') || a.title.localeCompare(b.title)) : []), [lib, album]);
@@ -53,24 +55,20 @@ export function AlbumPage() {
   const ids = viewTrackIds(lib, album, view);
   const tracks = ids.map((t) => lib.trackById.get(t)!);
   const playable = tracks.filter(canPlay).map((t) => t.id);
-  // disc dividers (set in "Edit tracks"): a line over the first song of each disc that is in the view
-  const albumDiscs = (useStore.getState().rows.albums.get(album.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs ?? [];
-  const releaseDiscs = release ? (useStore.getState().rows.releases.get(release.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs : undefined;
-  const discs = releaseDiscs?.length ? releaseDiscs : albumDiscs; // a release with its own dividers (a double LP) uses them
+  // disc dividers belong to a release (set in "Edit tracks" while it is shown); "All tracks" has none. The header carries the name exactly as typed.
+  const discs = release ? ((useStore.getState().rows.releases.get(release.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs ?? []) : [];
   const discHeader = (t: { id: string }, i: number) => {
-    if (!discs.length) return null;
-    const breaks = tracks.map((x) => discs.find((d) => d.trackId === x.id)).map((d, k) => (k === 0 || d ? { k, d } : null)).filter((x): x is { k: number; d: { trackId: string; name?: string } | undefined } => !!x);
-    const at = breaks.findIndex((b) => b.k === i);
-    if (at < 0) return null;
-    const name = breaks[at].d?.name;
-    return <div className="border-b border-line/60 bg-raised/40 px-4 py-1 text-xs font-semibold uppercase tracking-wider text-muted">{name ? `Disc ${at + 1}: ${name}` : `Disc ${at + 1}`}</div>;
+    const d = discs.find((x) => x.trackId === t.id);
+    if (!d) return null;
+    const n = tracks.slice(0, i + 1).filter((x) => discs.some((y) => y.trackId === x.id)).length + (discs.some((y) => y.trackId === tracks[0]?.id) ? 0 : 1);
+    return <div className="border-b border-line/60 bg-raised/40 px-4 py-1 text-xs font-semibold uppercase tracking-wider text-muted">{d.name?.trim() || `Disc ${n}`}</div>;
   };
   const cover = release?.cover || album.cover;
   // the header keeps only what you do while listening; everything that edits or imports is in this menu (the ⋯ button and a right-click)
   const fullMenu: MenuItem[] = [
     // the album's menu is the album's: it never changes with the release shown (a release has its own right-click menu in the side panel)
     ...itemsFor(album, album.trackIds, true), { separator: true },
-    { label: arranging ? 'Done editing tracks' : 'Edit the album’s tracks (order, add, remove)', icon: <ListOrdered size={15} />, run: () => { if (arranging) { setArranging(false); return; } setParams({ release: 'all' }, { replace: true }); setArranging(true); } },
+    { label: arranging ? 'Done editing tracks' : view.kind === 'all' ? 'Edit the album’s tracks (order, add, remove)' : 'Edit this release’s tracks (order, discs, add, remove)', icon: <ListOrdered size={15} />, run: () => { setArranging(!arranging); } },
   ];
 
   return (
@@ -147,7 +145,7 @@ export function AlbumPage() {
       </div>
 
       {ordering ? <OrderEditor album={album} lib={lib} onDone={() => setParams((p) => { p.delete('order'); return p; }, { replace: true })} />
-        : arranging && view.kind === 'all' ? <div className="space-y-2"><div className="flex justify-end"><button className="btn btn-accent" onClick={() => setArranging(false)}>Done</button></div><TracklistEditor album={album} lib={lib} /></div>
+        : arranging ? <TracklistEditor key={release?.id ?? 'all'} album={album} lib={lib} release={release ? { id: release.id, trackIds: ids } : undefined} onDone={() => setArranging(false)} />
         : <div className="card overflow-hidden"><TrackTable tracks={tracks} source="album" sourceId={album.id} numbered showAlbum={false} above={discHeader} />{!tracks.length && <div className="px-4 pb-4 text-center text-xs text-muted">Use “Edit tracks” to add some.</div>}</div>}
       {menu.element}
     </DetailLayout>

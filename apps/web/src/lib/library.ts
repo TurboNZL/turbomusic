@@ -188,7 +188,11 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
   if (stretchOn) {
     const compared = rawTracks.filter((t) => (ranked.get(root(t.id))?.comparisons ?? 0) > 0).map((t) => ratings.get(root(t.id)) ?? 0).sort((a, b) => b - a);
     const edge = compared[Math.min(compared.length - 1, Math.max(0, Math.ceil(compared.length * stretchPct / 100) - 1))];
-    if (edge && edge > 1) stretchK = 10 / edge;
+    // songs you called a 10/10 in the "Is it a 10?" game set the edge themselves: the lowest-rated one reads exactly 10; with none, the percentile decides
+    const calls = (profile?.settings?.tenCalls ?? {}) as Record<string, boolean>;
+    const called = rawTracks.filter((t) => calls[t.id] === true && (ranked.get(root(t.id))?.comparisons ?? 0) > 0).map((t) => ratings.get(root(t.id)) ?? 0).filter((r) => r > 1);
+    const useEdge = called.length ? Math.min(...called) : edge;
+    if (useEdge && useEdge > 1) stretchK = 10 / useEdge;
   }
   const bend = (r: number) => (stretchK > 1 ? Math.min(10, r * stretchK) : r);
 

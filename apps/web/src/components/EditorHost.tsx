@@ -545,6 +545,7 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
   // the stored record, not the derived one: a release without a name is stored with a blank title (it is shown under the album's name)
   const existing = releaseId ? useStore.getState().rows.releases.get(releaseId)?.data as ReleaseData | undefined : undefined;
   const album = lib.albumById.get(existing?.albumId ?? albumId ?? '');
+  const nav = useNavigate();
   const [added, setAdded] = useState<string[]>([]);
   const [gone, setGone] = useState<string[]>([]);
   const [r, setR] = useState<ReleaseData | null>(() => existing ? { ...existing, single: lib.singleReleases.some((x) => x.id === releaseId) } : album ? { albumId: album.id, title: '', cover: null, releaseDate: siblingDate(lib.releases.filter((x) => x.albumId === album.id), album.defaultReleaseId), trackIds: [...album.trackIds] } : null);
@@ -580,35 +581,10 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
       <Field half label="YouTube Music link" hint="The album page this release was read from. “Re-read credits from YouTube Music” in the album menu uses it."><input className="input" placeholder="https://music.youtube.com/playlist?list=…" value={r.youtubeMusicUrl ?? ''} onChange={(e) => setR({ ...r, youtubeMusicUrl: e.target.value.trim() || null })} /></Field>
       <Field half label="Release date"><input type="date" className="input" value={r.releaseDate ?? ''} onChange={(e) => setR({ ...r, releaseDate: e.target.value || null })} />
         <DateLookup title={lookup.album} artist={lookup.artist} onFound={(d) => setR({ ...r, releaseDate: d })} /></Field>
-      <div className="space-y-1"><div className="text-sm text-muted">Tracklist ({live.length})</div>
-        {(() => {
-          // a disc divider is a row of its own between two songs: drag it to where the next disc starts (the first song after it begins that disc)
-          type Row = { k: 't'; id: string } | { k: 'd'; id: string; name?: string };
-          const discOf = new Map((r.discs ?? []).map((d) => [d.trackId, d]));
-          const rows: Row[] = live.flatMap((id, i): Row[] => (i > 0 && discOf.has(id) ? [{ k: 'd', id, name: discOf.get(id)!.name }, { k: 't', id }] : [{ k: 't', id }]));
-          const commit = (next: Row[]) => {
-            const trackIds: string[] = [], discs: { trackId: string; name?: string }[] = [];
-            let pending: { name?: string } | null = null;
-            for (const row of next) {
-              if (row.k === 'd') { if (trackIds.length) pending = pending ?? { name: row.name }; continue; } // a divider before the first song, or two in a row, count once
-              if (pending) discs.push({ trackId: row.id, ...(pending.name ? { name: pending.name } : {}) });
-              pending = null; trackIds.push(row.id);
-            }
-            setR({ ...r, trackIds, discs: discs.length ? discs : undefined });
-          };
-          const free = live.find((id, i) => i > 0 && !discOf.has(id));
-          return <>
-            <Sortable items={rows} keyOf={(x) => (x.k === 'd' ? `d:${x.id}` : x.id)} onReorder={commit} className="space-y-1"
-              render={(x, { handle, index: i }) => x.k === 'd'
-                ? <div className="flex items-center gap-2 rounded-theme border border-dashed border-accent/60 px-2 py-1 text-xs text-accent">{handle}<span className="shrink-0 font-medium">New disc</span>
-                    <input className="input !w-40 !py-0.5 text-xs" aria-label="Disc name" placeholder="Disc name (optional)" value={x.name ?? ''} onChange={(e) => setR({ ...r, discs: (r.discs ?? []).map((d) => (d.trackId === x.id ? { ...d, name: e.target.value || undefined } : d)) })} />
-                    <button type="button" className="ml-auto px-1 text-muted hover:text-bad" aria-label="Remove this disc divider" onClick={() => setR({ ...r, discs: (r.discs ?? []).filter((d) => d.trackId !== x.id) })}>×</button></div>
-                : <div className="flex items-center gap-2 rounded-theme bg-raised px-2 py-1.5 text-sm">{handle}<span className="w-5 text-right text-xs text-muted">{rows.slice(0, i).filter((y) => y.k === 't').length + 1}</span><span className="min-w-0 flex-1 truncate">{lib.trackById.get(x.id)!.title}</span>
-                    <button type="button" className="px-1 text-muted hover:text-bad" aria-label="Remove from release" onClick={() => setR({ ...r, trackIds: removeTrack(live, x.id), discs: (r.discs ?? []).filter((d) => d.trackId !== x.id) })}>×</button></div>} />
-            {free && <button type="button" className="btn btn-ghost !py-0.5 text-xs" onClick={() => setR({ ...r, discs: [...(r.discs ?? []), { trackId: free }] })}>Add a disc divider (then drag it where the next disc starts)</button>}
-          </>;
-        })()}
-        <TrackPicker value={null} onChange={(id) => id && setR({ ...r, trackIds: appendTrack(live, id) })} /></div>
+      <div className="space-y-1"><div className="text-sm text-muted">Tracklist ({live.length} {live.length === 1 ? 'song' : 'songs'})</div>
+        {releaseId
+          ? <button type="button" className="btn" onClick={() => { onClose(); nav(`/albums/${album.id}?release=${releaseId}&arrange=1`); }}>Edit this release’s tracks and discs on the album page</button>
+          : <p className="text-xs text-muted">A new release starts with the album’s songs. Save it, then edit its tracks and disc dividers on the album page.</p>}</div>
       {releaseId && !r.single && <button className="btn" onClick={() => { patch('albums', album.id, { defaultReleaseId: releaseId, trackOrder: live }); onClose(); }}>Use this tracklist and edition as the album's default</button>}
       {releaseId && <MergeReleaseInto releaseId={releaseId} onDone={onClose} />}
     </Modal>

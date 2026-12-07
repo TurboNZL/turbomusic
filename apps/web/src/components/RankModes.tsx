@@ -1,8 +1,8 @@
 import type { ComponentType, ReactNode } from 'react';
-import { ChevronLeft, Crown, Disc3, Heart, LayoutGrid, Medal, Swords, Target, ThumbsDown } from 'lucide-react';
+import { ChevronLeft, Crown, Disc3, Heart, Sparkles, LayoutGrid, Medal, Swords, Target, ThumbsDown } from 'lucide-react';
 import { cn } from '../lib/cn.ts';
 
-export type Mode = 'duel' | 'place' | 'albums' | 'triple' | 'quad' | 'odd' | 'benchmark' | 'love';
+export type Mode = 'duel' | 'place' | 'albums' | 'triple' | 'quad' | 'odd' | 'benchmark' | 'love' | 'tens';
 
 export interface ModeDef { id: Mode; label: string; hint: string; blurb: string; tag?: string; Icon: ComponentType<{ size?: number; className?: string }>; hue: number }
 
@@ -15,6 +15,7 @@ export const MODES: ModeDef[] = [
   { id: 'quad', label: 'Best of four', hint: 'Four songs: pick your favourite.', blurb: 'A grid of four and one winner: three matches settled with a single tap.', Icon: LayoutGrid, hue: 118 },
   { id: 'odd', label: 'Odd one out', hint: 'Three songs: which do you like least?', blurb: 'Three songs, and you cut the weakest. The other two each beat it.', Icon: ThumbsDown, hue: -86 },
   { id: 'benchmark', label: 'Against your top 10%', hint: 'A song against your top-10% line.', blurb: 'A challenger against the song on your top-10% line. Does it clear it?', Icon: Crown, hue: 150 },
+  { id: 'tens', label: 'Is it a 10?', hint: 'Call the songs that deserve a 10/10.', blurb: 'Your best songs, one at a time: a 10/10, or not quite? It builds the stretched rating, where your 10s read as 10s.', tag: 'Stretch', Icon: Sparkles, hue: 300 },
   { id: 'love', label: 'Gut check', hint: 'Love it, or meh?', blurb: 'One song with hardly any votes. No thinking: love it or meh.', tag: 'Quick', Icon: Heart, hue: 196 },
 ];
 
@@ -38,6 +39,7 @@ function Art({ mode, big }: { mode: Mode; big?: boolean }) {
       <g key={i}><rect x={x} y={y} width={38} height={38} rx={7} fill={sk} fillOpacity={o} /><rect x={x + 4} y={y + 4} width={30} height={22} rx={4} fill="var(--bg)" fillOpacity={0.35} />{i === 0 && tick(x + 30, y + 8, 6)}</g>))}</svg>;
     case 'odd': return <svg viewBox="0 0 160 100" className={ph} aria-hidden>{card(10, 14, 46, 62, 0.45, -6)}{card(57, 14, 46, 62, 0.45, 0)}<g className="text-bad">{card(104, 20, 46, 62, 0.95, 8, <g><circle cx={140} cy={32} r={7} fill="var(--bg)" /><path d="M137 29 l6 6 M143 29 l-6 6" stroke={sk} strokeWidth={2} strokeLinecap="round" /></g>)}</g></svg>;
     case 'benchmark': return <svg viewBox="0 0 160 100" className={ph} aria-hidden>{[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={14 + i * 14} y={50 + i * 5} width={10} height={36 - i * 5} rx={3} fill={sk} fillOpacity={0.3 + (5 - i) * 0.04} />)}<line x1={8} y1={42} x2={152} y2={42} stroke={sk} strokeWidth={2} strokeDasharray="5 4" opacity={0.9} />{card(108, 8, 40, 52, 0.95, 5, tick(142, 18, 6))}</svg>;
+    case 'tens': return <svg viewBox="0 0 160 100" className={ph} aria-hidden>{card(52, 8, 56, 80, 0.95, 0)}<text x={80} y={66} textAnchor="middle" fontSize={26} fontWeight={800} fill="var(--accent-fg)">10</text></svg>;
     case 'love': return <svg viewBox="0 0 160 100" className={ph} aria-hidden>{card(52, 8, 56, 80, 0.95, 0)}<path d="M80 62 c-10 -7 -16 -12 -16 -19 a8 8 0 0 1 16 -3 a8 8 0 0 1 16 3 c0 7 -6 12 -16 19z" fill="var(--accent-fg)" /></svg>;
     case 'place': return <svg viewBox="0 0 160 100" className={ph} aria-hidden>{[0, 1, 2, 3, 4].map((i) => <rect key={i} x={20} y={12 + i * 17} width={120 - i * 18} height={11} rx={5.5} fill={sk} fillOpacity={i === 2 ? 0 : 0.35 + (4 - i) * 0.05} />)}<rect x={14} y={46} width={104} height={13} rx={6.5} fill={sk} fillOpacity={0.95} /><circle cx={124} cy={52.5} r={8} fill="var(--accent-fg)" /><path d="M121 55 l3 -5 l3 5" fill="none" stroke={sk} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></svg>;
     case 'albums': return <svg viewBox="0 0 160 100" className={ph} aria-hidden><circle cx={100} cy={50} r={38} fill={sk} fillOpacity={0.35} /><circle cx={100} cy={50} r={11} fill="var(--bg)" fillOpacity={0.55} /><circle cx={100} cy={50} r={3} fill={sk} /><g className="rk-art-card"><rect x={22} y={14} width={72} height={72} rx={8} fill={sk} fillOpacity={0.95} /><rect x={29} y={21} width={58} height={44} rx={5} fill="var(--bg)" fillOpacity={0.35} /><rect x={29} y={72} width={34} height={4} rx={2} fill="var(--bg)" fillOpacity={0.5} /></g></svg>;

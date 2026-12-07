@@ -205,9 +205,10 @@ export function useMenu() {
   return {
     at, close,
     onContextMenu: (items: MenuItem[], label: string, key?: string) => (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); setAt({ x: e.clientX, y: e.clientY, items, label, key }); },
-    toggle: (el: HTMLElement, key: string, items: MenuItem[], label: string) => {
+    toggle: (el: HTMLElement, key: string, items: MenuItem[], label: string, align: 'right' | 'left' = 'right') => {
       const r = el.getBoundingClientRect();
-      setAt((cur) => (cur?.key === key ? null : { x: r.right - 224, y: r.bottom + 4, items, label, key }));
+      // 'right' hangs the menu from a ⋯ button at the right edge of a row; 'left' opens it straight under the button's own left edge
+      setAt((cur) => (cur?.key === key ? null : { x: align === 'left' ? r.left : r.right - 224, y: r.bottom + 4, items, label, key }));
     },
     element: at ? <ContextMenu at={at} onClose={close} /> : null,
   };
