@@ -14,7 +14,7 @@ const STOPS = [0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]; // 0 =
  * Relay mode for the server app on this phone: the app is already connected to your main server, so one switch makes the phone's own
  * server follow it (address and keys come from this device's settings). With no main server, there is nothing to relay.
  */
-function RelaySwitch() {
+function RelaySwitch({ onFlip }: { onFlip?: () => void }) {
   const { status, up } = useServerApp();
   const s = useStore((x) => x.settings);
   const [st, setSt] = useState<RelayStatus | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
@@ -25,7 +25,7 @@ function RelaySwitch() {
   }, [status?.installed, status?.port, up]);
   if (!status?.installed) return null;
   const flip = async (on: boolean) => {
-    if (!local) return; setBusy(true); setError(null);
+    if (!local) return; onFlip?.(); setBusy(true); setError(null);
     try { setSt(await local.setRelay(on ? { upstream: s.serverUrl, token: s.token, accessId: s.cfAccessId ?? '', accessSecret: s.cfAccessSecret ?? '', capMb: st?.capMb ?? 2048, topTracks: st?.topTracks ?? true, enabled: true } : { enabled: false })); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
@@ -41,6 +41,9 @@ function RelaySwitch() {
 
 /** Make the server you are connected to follow another one: it copies the library, holds a limited amount of the music and fetches the rest when you play it. */
 export function RelayCard() {
+  // on a phone with the server app the switch is the whole story; the by-hand form (it sets up the server this app is connected to) is behind "Advanced"
+  const phone = !!useServerApp().status?.installed;
+  const [adv, setAdv] = useState(false);
   const configured = useStore((s) => !!s.settings.token);
   const [st, setSt] = useState<RelayStatus | null>(null);
   const [upstream, setUpstream] = useState(''), [token, setToken] = useState(''), [accessId, setAccessId] = useState(''), [accessSecret, setAccessSecret] = useState('');
@@ -64,11 +67,13 @@ export function RelayCard() {
   const slider = cap === 0 ? STOPS.length - 1 : Math.max(1, STOPS.indexOf(cap) < 0 ? STOPS.findIndex((s) => s >= cap) : STOPS.indexOf(cap));
   const dirty = !!st && (upstream.trim() !== st.upstream || cap !== st.capMb || top !== st.topTracks || accessId !== st.accessId || !!token || !!accessSecret);
 
-  if (!configured) return <div className="space-y-3"><RelaySwitch /><p className="text-sm text-muted">Connect to your server first (above).</p></div>;
-  if (!st) return <div className="space-y-3"><RelaySwitch /><p className="text-sm text-muted">This server does not offer relay mode (update it first).</p></div>;
+  if (!configured) return <div className="space-y-3"><RelaySwitch onFlip={() => setAdv(false)} /><p className="text-sm text-muted">Connect to your server first (above).</p></div>;
+  if (!st) return <div className="space-y-3"><RelaySwitch onFlip={() => setAdv(false)} /><p className="text-sm text-muted">This server does not offer relay mode (update it first).</p></div>;
   return (
     <div className="space-y-3 text-sm">
-      <RelaySwitch />
+      <RelaySwitch onFlip={() => setAdv(false)} />
+      {phone && <button className="btn btn-ghost !py-1 text-xs" onClick={() => setAdv(!adv)} aria-expanded={adv}>{adv ? 'Hide' : 'Advanced: set up by hand…'}</button>}
+      {(!phone || adv) && <>
       <p className="text-muted">Advanced: set up by hand which server the connected one follows. A relay is a small server that follows your main one: it keeps the library in step both ways, holds only as much music as you allow (the songs you play most first) and fetches anything else from the main server when you play it. It is made for a phone running the server app.</p>
       <label className="block"><span className="text-xs text-muted">Paste a pairing code from the main server (fills in everything below)</span><input className="input mt-1" placeholder="CUR1-…" value={code} onChange={(e) => fromCode(e.target.value)} />{codeNote && <span className="mt-1 block text-xs text-muted">{codeNote}</span>}</label>
       <label className="block"><span className="text-xs text-muted">Main server address</span><input className="input mt-1" placeholder="https://music.example.com" value={upstream} onChange={(e) => setUpstream(e.target.value)} /></label>
@@ -93,6 +98,7 @@ export function RelayCard() {
       {(st.enabled || st.cachedFiles > 0) && <p className="text-xs text-muted" role="status">
         {st.enabled ? (st.state === 'offline' ? `Cannot reach the main server${st.lastError ? `: ${st.lastError}` : ''}.` : st.state === 'syncing' ? 'Syncing…' : st.lastSync ? `Last synced ${new Date(st.lastSync).toLocaleTimeString()}.` : 'Waiting for the first sync.') : 'Relaying is off.'}
         {' '}Holding {st.cachedFiles} file{st.cachedFiles === 1 ? '' : 's'} ({bytes(st.cachedBytes)}){st.queuedUploads ? `, ${st.queuedUploads} waiting to go up` : ''}.</p>}
+      </>}
     </div>
   );
 }
