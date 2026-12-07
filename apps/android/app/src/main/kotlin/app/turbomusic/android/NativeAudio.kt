@@ -53,7 +53,7 @@ object NativeAudio {
         Item(o.getString("id"), o.optString("key", o.getString("id")), o.getString("url"), o.optString("title"), o.optString("artist"), o.optString("album"), o.optString("art").ifEmpty { null })
     }
 
-    /** `withArt`: only the playing track and its two neighbours carry a cover link, so a track change does not make Media3 fetch a dozen covers over the tunnel while the next song is starting */
+    /** Every item carries its cover link: while the page sleeps the player moves on by itself, and an item built without one showed no cover in the notification. `ArtLoader` caches, and Media3 only asks for the current item's picture. */
     private fun mediaItem(i: Item, withArt: Boolean = true): MediaItem = MediaItem.Builder()
         .setMediaId(i.id)
         .setUri(i.url)
@@ -106,7 +106,6 @@ object NativeAudio {
         val currentId = o.getString("currentId")
         val at = items.indexOfFirst { it.id == currentId }
         if (at < 0) return
-        val near = items.filterIndexed { k, _ -> kotlin.math.abs(k - at) <= 1 }.map { it.id }.toSet()
         val hard = o.optBoolean("hard", false)
         val position = o.optLong("positionMs", 0L)
         val play = o.optBoolean("play", true)
@@ -115,10 +114,10 @@ object NativeAudio {
                 val index = c.currentMediaItemIndex
                 if (index + 1 < c.mediaItemCount) c.removeMediaItems(index + 1, c.mediaItemCount)
                 if (index > 0) c.removeMediaItems(0, index)
-                if (at > 0) c.addMediaItems(0, items.subList(0, at).map { mediaItem(it, it.id in near) })
-                if (at + 1 < items.size) c.addMediaItems(items.subList(at + 1, items.size).map { mediaItem(it, it.id in near) })
+                if (at > 0) c.addMediaItems(0, items.subList(0, at).map { mediaItem(it) })
+                if (at + 1 < items.size) c.addMediaItems(items.subList(at + 1, items.size).map { mediaItem(it) })
             } else {
-                c.setMediaItems(items.map { mediaItem(it, it.id in near) }, at, position)
+                c.setMediaItems(items.map { mediaItem(it) }, at, position)
                 c.prepare()
                 if (play) c.play() else c.pause()
             }
