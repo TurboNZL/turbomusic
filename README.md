@@ -171,5 +171,5 @@ For developers: [turboengine](docs/development/ENGINE.md) (the shared reference 
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Soloist and yt-dlp are downloaded on demand, not shipped.
+[PolyForm Noncommercial 1.0.0](LICENSE): free to read, run and change for yourself and other non-commercial uses; selling it or running it as a paid service needs a separate commercial license from the author. Releases before 2026-12-07 were published under MIT and stay MIT for whoever has them. Soloist and yt-dlp are downloaded on demand, not shipped (they have their own terms).
 

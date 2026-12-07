@@ -1,7 +1,7 @@
 {
   "name": "@turbomusic/electron",
   "version": "0.1.0",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
   "description": "TurboMusic desktop app: the web client plus its own server, with the library on disk",
   "author": "TurboMusic",
