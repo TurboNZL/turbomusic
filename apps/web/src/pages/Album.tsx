@@ -23,7 +23,6 @@ import { useMenu, type MenuItem } from '../components/Menu.tsx';
 import { useImportSearching } from '../lib/openImport.ts';
 import { useAlbumMenuItems } from '../components/entityMenus.tsx';
 import { PlayControls } from '../components/PlayControls.tsx';
-import { HideButton } from '../components/HideButton.tsx';
 import { useReleaseMenuItems } from '../components/releaseMenu.tsx';
 import { useTrackMenuItems } from '../components/TrackMenu.tsx';
 
@@ -82,12 +81,16 @@ export function AlbumPage() {
         {!releases.length && <p className="text-sm text-muted">No releases. A release is an edition of the album (deluxe, streaming, vinyl) with its own date, cover and tracklist.</p>}
         <div className="space-y-1.5" role="radiogroup" aria-label="Release to show">
           {releases.length > 0 && (
-            <button role="radio" aria-checked={view.kind === 'all'} data-selected={view.kind === 'all' || undefined} className="card bt-sel flex w-full items-center gap-3 px-3 py-2 text-left text-sm" onClick={() => choose({ kind: 'all' })}>
-              <Layers size={18} className="shrink-0 text-muted" /><span className="min-w-0 flex-1"><span className="block font-medium">All tracks</span><span className="block text-xs text-muted">{plural(album.trackIds.length, 'track')}</span></span></button>)}
+            <button role="radio" aria-checked={view.kind === 'all'} data-selected={view.kind === 'all' || undefined} className="card bt-sel flex w-full items-center gap-3 px-3 py-2 text-left text-sm" onClick={() => choose({ kind: 'all' })}
+              onContextMenu={menu.onContextMenu([
+                { label: 'Show all tracks', icon: <Layers size={15} />, run: () => choose({ kind: 'all' }) },
+                album.defaultReleaseId === 'all' ? { label: 'Open on the default release again', icon: <Layers size={15} />, run: () => useStore.getState().patch('albums', album.id, { defaultReleaseId: null }) } : { label: 'Make All tracks the default', icon: <Layers size={15} />, run: () => useStore.getState().patch('albums', album.id, { defaultReleaseId: 'all' }) },
+              ], 'Actions for All tracks', 'release:all')}>
+              <Layers size={18} className="shrink-0 text-muted" /><span className="min-w-0 flex-1"><span className="block font-medium">All tracks{album.defaultReleaseId === 'all' && <span className="chip ml-2 !py-0">default</span>}</span><span className="block text-xs text-muted">{plural(album.trackIds.length, 'track')}</span></span></button>)}
           {releases.map((r) => {
             const on = view.kind === 'release' && view.id === r.id;
             const reuse = r.title === album.title; // a release called after its album has no name of its own to show
-            const isDefault = album.defaultReleaseId ? album.defaultReleaseId === r.id : releases.length > 0 && r.id === [...releases].sort((a, b) => b.trackIds.length - a.trackIds.length)[0].id;
+            const isDefault = album.defaultReleaseId === 'all' ? false : album.defaultReleaseId ? album.defaultReleaseId === r.id : releases.length > 0 && r.id === [...releases].sort((a, b) => b.trackIds.length - a.trackIds.length)[0].id;
             return (
               <div key={r.id} data-selected={on || undefined} className="card bt-sel group flex items-center gap-2 py-2 pl-2 pr-1"
                 onContextMenu={menu.onContextMenu(releaseItems(r, { choose: () => choose({ kind: 'release', id: r.id }), isDefault }), `Actions for ${r.title}`, `release:${r.id}`)}>
@@ -111,7 +114,7 @@ export function AlbumPage() {
         <div className="space-y-1.5">
           {singleReleases.map((r) => { const t = lib.trackById.get(r.trackIds[0]); return t && (
             <div key={r.id} className="card group flex items-center gap-2 py-2 pl-2 pr-1"
-              onContextMenu={menu.onContextMenu([...trackItems(lib.trackById.get(r.trackIds[0])!, () => usePlayer.getState().play(t.id, [t.id], { type: 'album', id: album.id })), { separator: true }, ...releaseItems(r, { choose: () => undefined, isDefault: false }).slice(1)], `Actions for ${t.title}`, r.id)}>
+              onContextMenu={menu.onContextMenu([...trackItems(lib.trackById.get(r.trackIds[0])!, () => usePlayer.getState().play(t.id, [t.id], { type: 'album', id: album.id })), { separator: true }, ...releaseItems(r, { choose: () => undefined, isDefault: true }).slice(1)], `Actions for ${t.title}`, r.id)}>
               <Link to={statsPath('track', t.id)} className="flex min-w-0 flex-1 items-center gap-3 text-sm" title="Open this single’s stats page">
                 <Cover hash={r.cover || t.cover || album.cover} seed={t.title} className="h-11 w-11 shrink-0" />
                 <span className="min-w-0 flex-1"><span className="block truncate font-medium">{t.title}</span><span className="block text-xs text-muted">{r.releaseDate ?? 'undated'} · single</span></span></Link>
@@ -136,7 +139,6 @@ export function AlbumPage() {
           <div className="flex flex-wrap items-center gap-2 pt-2">
             <PlayControls ids={playable} source={{ type: 'album', id: album.id }} />
             <KeepOffline iconOnly hashes={tracks.flatMap((t) => (t.file ? [t.file] : []))} />
-            <HideButton table="albums" id={album.id} noun="album" />
             <button data-menu-trigger className="btn btn-ghost !p-2" aria-label="More actions" aria-haspopup="menu" title="Stats, edit, add files, import, merge…" onClick={(e) => menu.toggle(e.currentTarget, 'album', fullMenu, `Actions for ${album.title}`)}><MoreHorizontal size={16} /></button>
             {searchingImport && <span className="flex items-center gap-1.5 text-xs text-muted" role="status"><Loader2 size={14} className="animate-spin" />Searching YouTube Music…</span>}
           </div>

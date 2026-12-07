@@ -27,6 +27,11 @@ import { useMenu } from '../components/Menu.tsx';
 import { useTrackMenuItems } from '../components/TrackMenu.tsx';
 import { useAlbumMenuItems, useArtistMenuItems, usePlaylistMenuItems } from '../components/entityMenus.tsx';
 
+/** a bar of a chart, split so the play in progress shows as its own part: `amount` is what it adds to this chart (milliseconds, or 1 play) */
+function nowSplit(isNow: boolean, value: number, state: 'counted' | 'short' | null, base: { label: string; full?: string }, amount = 0) {
+  if (!isNow || !state) return { ...base, value };
+  return state === 'counted' ? { ...base, value: Math.max(0, value - amount), live: amount } : { ...base, value, short: amount };
+}
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const HOURS = Array.from({ length: 24 }, (_, h) => hourLabel(h));
 const KIND_LABEL: Record<StatsKind, string> = { track: 'Track', artist: 'Artist', album: 'Album', era: 'Era', playlist: 'Playlist' };
@@ -55,6 +60,8 @@ export function EntityStatsPage() {
   const nowPlaying = usePlayer((s) => s.playing);
   const curSecs = usePlayer((s) => Math.floor(s.time / 2) * 2);
   const live = useMemo(() => (ids && curId && ids.includes(curId) ? liveListen(lib, curId, curSecs) : null), [lib, ids, curId, curSecs]);
+  // the song playing now is drawn in the charts (not in a banner): one colour once it counts, another while it is still shorter than the shortest play that counts
+  const liveState: 'counted' | 'short' | null = nowPlaying && live ? (live.ms >= minMs ? 'counted' : 'short') : null;
   const stats = useMemo(() => (ids ? entityStats(lib, ids, minMs, combine, live) : null), [lib, ids, minMs, combine, live]);
   const menu = useMenu();
   const trackItems = useTrackMenuItems(), albumItems = useAlbumMenuItems(), artistItems = useArtistMenuItems(), playlistItems = usePlaylistMenuItems();
@@ -77,6 +84,7 @@ export function EntityStatsPage() {
   const playRows = [...stats.playsByTrack.entries()].sort((a, b) => b[1].plays - a[1].plays || b[1].ms - a[1].ms).slice(0, 10)
     .flatMap(([tid, v]) => { const t = lib.trackById.get(tid); return t ? [{ key: tid, label: t.title, sub: t.artistName, value: v.plays, extra: fmtHours(v.ms), to: statsPath('track', t.id) }] : []; });
 
+  const nowHour = new Date().getHours(), nowWeekday = (new Date().getDay() + 6) % 7;
   const { unit, points: series } = timeSeries(l, {});
   const daily = unit === 'day';
   const peak = l.byHour.indexOf(Math.max(...l.byHour));
@@ -91,7 +99,6 @@ export function EntityStatsPage() {
         <div className="min-w-0 space-y-2">
           <div className="text-xs uppercase tracking-wider text-muted">{KIND_LABEL[kind]} stats</div>
           <h1 className="text-3xl font-bold leading-tight">{title}</h1>
-          {nowPlaying && live && <div className="inline-flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-xs font-medium text-accent" role="status"><span className="flex h-3 items-end gap-0.5" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className="w-0.5 animate-pulse rounded-full bg-accent" style={{ height: `${60 + i * 20}%`, animationDelay: `${i * 160}ms` }} />)}</span>{kind === 'track' ? 'You are listening to this right now' : `Playing now: ${lib.trackById.get(curId!)?.title ?? ''}`}<span className="text-muted">· counted once it passes {Math.round(minMs / 1000)} s</span></div>}
           {ids.some((tid) => lib.trackById.get(tid)?.preReleaseIds.length) && <label className="flex items-center gap-1.5 text-sm text-muted"><input type="checkbox" checked={combine} onChange={(e) => setCombine(e.target.checked)} />Include the plays of pre-release versions ([U])</label>}
           <div className="text-sm text-muted">
             {track && <><ArtistLinks leads={track.leads} featured={track.featured} />{track.albumTitle && <> · <Link to={`/albums/${track.albumId}`} className="hover:text-fg hover:underline">{track.albumTitle}</Link></>}{track.alsoOn.map((a) => <span key={a.id}> · <Link to={`/albums/${a.id}`} className="hover:text-fg hover:underline">{a.title}</Link></span>)}</>}
@@ -141,15 +148,15 @@ export function EntityStatsPage() {
           {kind === 'artist' && <Panel title="Most played albums">{l.topAlbums.length ? <RankList rows={l.topAlbums.slice(0, 10).map((r) => ({ key: r.key, label: r.label, value: r.plays, extra: fmtHours(r.ms), to: r.id ? statsPath('album', r.id) : undefined }))} /> : <p className="text-sm text-muted">No plays yet.</p>}</Panel>}
         </div>)}
 
-      {l.plays > 0 ? (
+      {l.plays > 0 || liveState ? (
         <>
           <Panel title="Listening over time" right={<span className="text-xs text-muted">{daily ? 'time per day' : 'time per month'}</span>}>
-            <Area data={series} format={fmtHours} />
+            <Area data={series} format={fmtHours} now={liveState} />
             <p className="text-sm text-muted">{l.daysActive.toLocaleString()} active day{l.daysActive === 1 ? '' : 's'}, longest streak {l.longestStreak.days} d{l.skips ? `, ${l.skips} skipped` : ''}.</p>
           </Panel>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Time of day" right={<span className="text-xs text-muted">busiest hour: {peak}:00</span>}><Bars data={l.byHour.map((v, h) => ({ label: h % 3 === 0 ? hourLabel(h) : '', full: hourLabel(h), value: v }))} format={fmtHours} highlight={peak} /></Panel>
-            <Panel title="Day of the week"><Bars data={l.byWeekday.map((v, i) => ({ label: WEEKDAYS[i], value: v }))} format={(n) => `${n.toLocaleString()} plays`} highlight={l.byWeekday.indexOf(Math.max(...l.byWeekday))} /></Panel>
+            <Panel title="Time of day" right={<span className="text-xs text-muted">busiest hour: {peak}:00</span>}><Bars data={l.byHour.map((v, h) => nowSplit(h === nowHour, v, liveState, { label: h % 3 === 0 ? hourLabel(h) : '', full: hourLabel(h) }, live?.ms))} format={fmtHours} highlight={peak} /></Panel>
+            <Panel title="Day of the week"><Bars data={l.byWeekday.map((v, i) => nowSplit(i === nowWeekday, v, liveState, { label: WEEKDAYS[i] }, 1))} format={(n) => `${n.toLocaleString()} plays`} highlight={l.byWeekday.indexOf(Math.max(...l.byWeekday))} /></Panel>
           </div>
           <Panel title="Listening clock" right={<span className="text-xs text-muted">plays by weekday and hour</span>}><Heatgrid cells={l.clock} rows={WEEKDAYS} cols={HOURS} /></Panel>
           <Panel title="Calendar" right={<span className="text-xs text-muted">the last 12 months</span>}><Calendar byDay={l.byDay} format={fmtHours} /></Panel>

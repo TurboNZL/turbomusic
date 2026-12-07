@@ -1,13 +1,15 @@
 import { statsPath } from '../lib/entityStats.ts';
-import { BarChart3, ExternalLink, Swords, Info, ListEnd, ListMusic, ListPlus, ListStart, Replace, Pencil, Play, Plus, Minus, Disc3, Disc, Vault, Brain, Flag, FolderInput, GitMerge, RefreshCw, StickyNote, User } from 'lucide-react';
+import { BarChart3, ExternalLink, Swords, Info, ListEnd, ListMusic, ListPlus, ListStart, Replace, Pencil, Play, Plus, Minus, Disc3, Disc, Vault, Brain, Flag, FolderInput, GitMerge, RefreshCw, StickyNote, User, HeartPulse } from 'lucide-react';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import type { Track } from '../lib/derive.ts';
 import type { EditTarget } from '../lib/editor.ts';
 import { useEditor } from '../lib/editor.ts';
 import { usePlayer } from '../lib/player.ts';
 import { addMemory, removeMemory } from '../lib/memories.ts';
+import { Cover } from './Cover.tsx';
 import { trackPath } from '../lib/trackPath.ts';
 import { updateProfile } from '../lib/profile.ts';
+import { checkupTarget } from './EntityHealth.tsx';
 import { useStore } from '../lib/store.ts';
 import { group, type MenuItem } from './Menu.tsx';
 import { PlaylistFlyout } from './PlaylistFlyout.tsx';
@@ -39,13 +41,21 @@ export function useTrackMenuItems() {
       ...group('Info, notes and stats', <Info size={15} />, [
         { label: 'Info', icon: <Info size={15} />, run: open({ kind: 'track-details', id: t.id }) },
         { label: 'Stats page', icon: <BarChart3 size={15} />, to: statsPath('track', t.id) },
+        { label: 'Health check-up', icon: <HeartPulse size={15} />, run: open(checkupTarget('track', t.id)) },
         { label: 'Write a note…', icon: <StickyNote size={15} />, run: open({ kind: 'new-note', id: `track:${t.id}` }) },
         { label: 'Rank it against other songs…', icon: <Swords size={15} />, to: `/vote?place=${t.id}` },
         ...geniusOptions(t.title, [t.leads.flatMap((l, i) => i ? [] : [l.name, ...(lib.artistById.get(l.id)?.aliases ?? [])])]).map((o) => ({ label: o.label.replace('Open the song page', 'Open on Genius'), icon: <ExternalLink size={15} />, run: () => { window.open(o.url, '_blank', 'noopener'); } }) as MenuItem),
       ]),
       // pressing "Go to" opens the track's own page (its album, or its stats page for a single); the arrow lists the artists too
       ...group('Go to', <Disc3 size={15} />, [
-        { label: t.albumId ? 'Go to album' : 'Go to this single', icon: <Disc3 size={15} />, to: t.albumId ? trackPath(t) : statsPath('track', t.id) },
+        ...(t.albumId && t.alsoOn.length
+          // on several albums: one row per album, each with its cover, so you pick which one
+          ? [{ id: t.albumId, title: lib.albumById.get(t.albumId)?.title ?? 'Album' }, ...t.alsoOn].map((al) => ({
+              label: `Go to ${al.title}`,
+              icon: <Cover hash={lib.albumById.get(al.id)?.cover} seed={al.id} className="h-5 w-5" />,
+              to: `/albums/${al.id}?release=all&track=${encodeURIComponent(t.id)}`,
+            }) as MenuItem)
+          : [{ label: t.albumId ? 'Go to album' : 'Go to this single', icon: <Disc3 size={15} />, to: t.albumId ? trackPath(t) : statsPath('track', t.id) } as MenuItem]),
         ...t.leads.map((l) => ({ label: `Go to ${l.name}`, icon: <User size={15} />, to: `/artists/${l.id}` })),
       ]),
       ...group('Edit and organise', <Pencil size={15} />, [

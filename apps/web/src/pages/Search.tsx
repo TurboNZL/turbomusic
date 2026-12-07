@@ -87,7 +87,7 @@ export function SearchPage() {
             <div key={a.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}><Link to={`/albums/${a.id}`} className="block"><Cover hash={a.cover} seed={a.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div></Link>
               <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={a.leads} /></div></div>))}
         </div>{more('albums')}</section>}
-      {visible('singles') && <section>{heading('singles')}<SingleGrid tracks={cap(results.singles!, 'singles')} />{more('singles')}</section>}
+      {visible('singles') && <section>{heading('singles')}<SingleGrid tracks={cap(results.singles!, 'singles')} label="Search results" />{more('singles')}</section>}
       {visible('eras') && <section>{heading('eras')}<div className="flex flex-wrap gap-3">{cap(results.eras!, 'eras').map((e) => (
         <Link key={e.id} to={`/eras/${e.id}`} className="card flex w-56 items-center gap-3 p-2"><Cover hash={e.cover} seed={e.name} className="w-10" /><span className="flex min-w-0 items-center gap-1.5 truncate text-sm"><Layers size={13} className="shrink-0 text-muted" />{e.name}</span></Link>))}</div>{more('eras')}</section>}
       {visible('tracks') && <section>{heading('tracks')}<div className="card overflow-hidden"><TrackTable tracks={cap(results.tracks!, 'tracks')} queue={results.tracks!} source="search" sourceId="Search results" covers keepQueue={!searchPlaysAll} /></div>{more('tracks')}</section>}

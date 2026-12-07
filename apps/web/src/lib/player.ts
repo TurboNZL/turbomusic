@@ -549,6 +549,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
     toggle() {
       if (!get().queue.currentId) return;
+      // A Spotify song whose session was dropped (a long pause: Spotify forgot it, and the poll let go of it) is still the current song on screen, but
+      // nothing is loaded for it any more. Falling through to the <audio> element would resume whatever local song it played last, under this
+      // song's title and "playing on Spotify". Start the song again from where it stopped instead.
+      if (get().engine === 'spotify' && !spotifyEngine.active()) {
+        if (get().playing) { set({ playing: false }); return; }
+        pendingSeek = get().time > 1 ? get().time : null;
+        void load(get().queue.currentId, true);
+        return;
+      }
       if (get().playing) endFade();
       if (spotifyEngine.active()) { if (get().playing) { void spotifyEngine.pause(); set({ playing: false }); } else { void spotifyEngine.resume(); set({ playing: true }); } return; }
       if (native) { if (get().playing) { nativeAudio.pause(); set({ playing: false }); } else { nativeAudio.play(); set({ playing: true }); } return; }

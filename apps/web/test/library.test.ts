@@ -85,16 +85,17 @@ describe('buildLibrary', () => {
     expect(few.trackById.get('t1')!.effectiveRating).toBe(0); // 1 comparison: unrated
   });
 
-  it('the 10/10 line: the named song and everything above it rate 10, the rest stretch to fit under it', () => {
+  it('stretched rating: a switchable curve on top, the top few percent read 10', () => {
     const vs = [1, 2, 3, 4].flatMap((i) => [vote(`a${i}`, 't1', 't2', 't1', i), vote(`b${i}`, 't2', 't3', 't2', i + 10)]);
-    const plain = buildLibrary(rows(...base.slice(0, 3), rec('tracks', 't2', track('Two')), rec('tracks', 't3', track('Three')), ...vs));
+    const mk = (settings?: Record<string, unknown>) => buildLibrary(rows(...base.slice(0, 3), rec('tracks', 't2', track('Two')), rec('tracks', 't3', track('Three')), ...vs, ...(settings ? [rec('profiles', '1', { name: 'p', theme: 'dark', accentColor: '#fff', playbackMode: 'local', settings, playbackRules: [] })] : [])));
+    const plain = mk();
     const p2 = plain.trackById.get('t2')!.rating, p3 = plain.trackById.get('t3')!.rating;
     expect(p2).toBeLessThan(10);
-    const withLine = buildLibrary(rows(...base.slice(0, 3), rec('tracks', 't2', track('Two')), rec('tracks', 't3', track('Three')), ...vs, rec('profiles', '1', { name: 'p', theme: 'dark', accentColor: '#fff', playbackMode: 'local', settings: { tenLine: 't2' }, playbackRules: [] })));
-    expect(withLine.trackById.get('t1')!.rating).toBe(10);
-    expect(withLine.trackById.get('t2')!.rating).toBe(10);
-    expect(withLine.trackById.get('t3')!.rating).toBeCloseTo(p3 * (9.4 / p2), 5);
-    expect(withLine.trackById.get('t3')!.rating).toBeLessThan(9.5);
+    const stretched = mk({ ratingView: 'stretched', stretchTop: 60 });
+    expect(stretched.trackById.get('t1')!.rating).toBe(10);
+    expect(stretched.trackById.get('t2')!.rating).toBe(10);
+    expect(stretched.trackById.get('t3')!.rating).toBeCloseTo(p3 * (10 / p2), 5);
+    expect(mk({ ratingView: 'standard' }).trackById.get('t2')!.rating).toBeCloseTo(p2, 8);
   });
 });
 

@@ -1,7 +1,4 @@
-import { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
 import { useLibrary } from '../lib/derive.ts';
-import { Cover } from './Cover.tsx';
 import { updateProfile } from '../lib/profile.ts';
 
 const MODELS = [
@@ -26,39 +23,23 @@ export function RatingModelCard() {
 }
 
 /**
- * "Draw the 10/10 line": the ranked list of your songs, best first, with a line you place under the last song you would call a 10/10.
- * That song and everything above it rate 10; the songs below are stretched to fill the rest (see `bend` in lib/library.ts). Saved with
- * the library. Without a line the best song rates 10 and the rest follow the curve of your votes, which can leave favourites in the sevens.
+ * "Stretched rating": a second way of reading the same ratings. The top few percent of your compared songs read 10 and the rest are scaled
+ * up with them (see `bend` in lib/library.ts). Saved with the library; off by default; the ordinary rating comes back when it is off.
  */
-export function TenLineCard() {
+export function StretchedRatingCard() {
   const lib = useLibrary(true);
-  const [q, setQ] = useState('');
-  const line = typeof lib.profile?.settings?.tenLine === 'string' ? lib.profile.settings.tenLine : null;
-  const ranked = useMemo(() => lib.tracks.filter((t) => t.comparisons > 0 && !t.versionOf).sort((a, b) => b.elo - a.elo), [lib]);
-  const at = line ? ranked.findIndex((t) => t.id === line) : -1;
-  const f = q.trim().toLowerCase();
-  const shown = f ? ranked.map((t, i) => ({ t, i })).filter(({ t }) => `${t.title} ${t.artistName}`.toLowerCase().includes(f)).slice(0, 60) : ranked.map((t, i) => ({ t, i })).slice(Math.max(0, (at < 0 ? 0 : at) - 8), (at < 0 ? 0 : at) + 40);
-  const set = (id: string | null) => updateProfile(lib, (p) => ({ ...p, settings: { ...p.settings, tenLine: id } }));
+  const on = lib.profile?.settings?.ratingView === 'stretched';
+  const top = typeof lib.profile?.settings?.stretchTop === 'number' ? lib.profile.settings.stretchTop : 5;
+  const save = (patch: Record<string, unknown>) => updateProfile(lib, (p) => ({ ...p, settings: { ...p.settings, ...patch } }));
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-muted">Pick the last song you would still call a 10/10. It and everything above it rate 10; the rest are stretched to fill the scale under it. Your votes never change.</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <span>{at >= 0 ? <>The line is under <b>{ranked[at].title}</b> (#{at + 1}): {at + 1} song{at === 0 ? '' : 's'} rate 10.</> : 'No line: the best song rates 10 and the rest follow your votes.'}</span>
-        {line && <button className="btn btn-ghost !py-1 text-xs" onClick={() => set(null)}><X size={13} />Remove the line</button>}
-      </div>
-      <label className="relative block"><Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input className="input w-full !py-1.5 !pl-9 text-sm" placeholder="Search your ranked songs" aria-label="Search your ranked songs" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      <ol className="max-h-80 overflow-y-auto rounded-theme border border-line">
-        {shown.map(({ t, i }) => (
-          <li key={t.id} className={i === at ? 'border-b-4 border-accent' : 'border-b border-line/50'}>
-            <button type="button" className="flex w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-raised/60" onClick={() => set(t.id)} title="Put the line under this song">
-              <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted">#{i + 1}</span>
-              <Cover hash={t.cover} seed={t.albumTitle ?? t.title} className="h-8 w-8 shrink-0" />
-              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{t.title}</span><span className="block truncate text-xs text-muted">{t.artistName}</span></span>
-              {i === at && <span className="chip !text-accent">last 10/10</span>}
-            </button>
-          </li>))}
-        {!shown.length && <li className="px-3 py-3 text-muted">No ranked song matches.</li>}
-      </ol>
+      <p className="text-muted">The ordinary rating keeps one 10 and lets the rest follow your votes, which can leave favourites in the eights. The <b>stretched rating</b> is a curve on top of it: the best few percent of your songs read 10 and everything below is scaled up in step. Your votes and the ordinary rating are not changed; turn this off and they are back.</p>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={on} onChange={(e) => save({ ratingView: e.target.checked ? 'stretched' : 'standard' })} />Show the stretched rating everywhere</label>
+      <label className={`flex items-center gap-3 ${on ? '' : 'opacity-50'}`}>
+        <span className="shrink-0">Top songs that read 10</span>
+        <input type="range" min={1} max={20} step={1} disabled={!on} value={top} onChange={(e) => save({ stretchTop: Number(e.target.value) })} className="w-48" />
+        <span className="tabular-nums">{top}%</span>
+      </label>
     </div>
   );
 }

@@ -20,12 +20,12 @@ export function fmtDate(d: string): string {
 
 type MenuApi = ReturnType<typeof useMenu>;
 /** One single as a cover tile. The parent owns the shared context menu (`menu`, `itemsFor`) and the list that Play queues (`ids`). */
-export function SingleTile({ t, ids, menu, itemsFor }: { t: Track; ids: string[]; menu: MenuApi; itemsFor: ReturnType<typeof useTrackMenuItems> }) {
+export function SingleTile({ t, ids, menu, itemsFor, label = 'Singles' }: { t: Track; ids: string[]; menu: MenuApi; itemsFor: ReturnType<typeof useTrackMenuItems>; /** where the list comes from, as the queue says it ("All tracks", "Artist: X") */ label?: string }) {
   const play = usePlayer((s) => s.play);
   const edit = useEditor((s) => s.open);
-  const run = () => play(t.id, ids, { type: 'search', id: 'Singles' });
+  const run = () => play(t.id, ids, { type: 'search', id: label });
   return (
-    <div className="bt-tile group" onContextMenu={(e) => menu.onContextMenu(itemsFor(t, run), `Actions for ${t.title}`, t.id)(e)}>
+    <div className="bt-tile group" onContextMenu={(e) => menu.onContextMenu(itemsFor(t, run, label), `Actions for ${t.title}`, t.id)(e)}>
       <div className="relative">
         <Link to={statsPath('track', t.id)} aria-label={`Open ${t.title}`} className="block"><Cover hash={t.singleCover ?? t.cover} seed={t.title} className="transition-transform group-hover:scale-[1.02]" /></Link>
         <button className="btn btn-accent absolute bottom-2 right-2 !rounded-full !p-2.5 opacity-0 shadow-lg transition-opacity focus-visible:opacity-100 group-hover:opacity-100" disabled={!t.file}
@@ -39,14 +39,14 @@ export function SingleTile({ t, ids, menu, itemsFor }: { t: Track; ids: string[]
 }
 
 /** A track that is not on an album, shown as a cover card. Click plays it; right-click or ⋯ has the usual track menu. */
-export function SingleGrid({ tracks }: { tracks: Track[] }) {
+export function SingleGrid({ tracks, queue, label = 'Singles' }: { tracks: Track[]; /** the whole list when `tracks` is only the part drawn so far */ queue?: Track[]; label?: string }) {
   const menu = useMenu();
   const itemsFor = useTrackMenuItems();
-  const ids = tracks.filter(canPlay).map((t) => t.id);
+  const ids = (queue ?? tracks).filter(canPlay).map((t) => t.id);
   return (
     <>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
-        {tracks.map((t) => <SingleTile key={t.id} t={t} ids={ids} menu={menu} itemsFor={itemsFor} />)}
+        {tracks.map((t) => <SingleTile key={t.id} t={t} ids={ids} menu={menu} itemsFor={itemsFor} label={label} />)}
       </div>
       {menu.element}
     </>

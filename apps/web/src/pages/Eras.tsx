@@ -109,7 +109,7 @@ export function EraPage() {
                     <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={i.album.leads} /></div>
                     <div className="bt-cap truncate text-xs text-muted">{isVault(i) && i.album.vaultYears ? yearsLabel(i.album.vaultYears) : i.album.releaseDate ? fmtDate(i.album.releaseDate) : 'No date'}</div>
                   </div>
-                : <SingleTile key={i.id} t={i.track} ids={singleIds} menu={menu} itemsFor={trackMenu} />;
+                : <SingleTile key={i.id} t={i.track} ids={singleIds} menu={menu} itemsFor={trackMenu} label={`Era: ${era.name}`} />;
   const row = (i: EraItem) => {
                 const to = i.kind === 'album' ? `/albums/${i.album.id}` : statsPath('track', i.track.id);
                 const title = i.kind === 'album' ? i.album.title : i.track.title;

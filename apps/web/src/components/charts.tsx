@@ -11,14 +11,20 @@ import { entityFromStatsPath, useEntityContext } from './EntityContext.tsx';
  */
 export const fmtHours = (ms: number) => { const m = Math.round(ms / 60000); return m >= 600 ? `${Math.round(m / 60).toLocaleString()} h` : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 
-/** Vertical bars with a label under each. `value` can be any unit; `format` makes the tooltip. */
-export function Bars({ data, format = String, height = 120, highlight }: { data: { label: string; full?: string; value: number }[]; format?: (n: number) => string; height?: number; highlight?: number }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
+/**
+ * Vertical bars with a label under each. `value` can be any unit; `format` makes the tooltip. A bar can carry two more stacked parts for the song
+ * playing right now: `live` (already counted, a second colour) and `short` (not counted yet, because it is shorter than the shortest play that counts).
+ */
+export function Bars({ data, format = String, height = 120, highlight }: { data: { label: string; full?: string; value: number; live?: number; short?: number }[]; format?: (n: number) => string; height?: number; highlight?: number }) {
+  const max = Math.max(1, ...data.map((d) => d.value + (d.live ?? 0) + (d.short ?? 0)));
+  const px = (v: number) => (v ? Math.max(3, (v / max) * (height - 18)) : 0);
   return (
     <div className="flex items-end gap-[3px]" style={{ height }} role="img" aria-label="Bar chart">
       {data.map((d, i) => (
-        <div key={i} className="group flex h-full min-w-0 flex-1 flex-col justify-end" title={`${d.full ?? d.label}: ${format(d.value)}`}>
-          <div className={cn('w-full rounded-t-[3px] transition-[height] duration-500', i === highlight ? 'bg-accent' : 'bg-accent/55 group-hover:bg-accent')} style={{ height: `${Math.max(d.value ? 3 : 0, (d.value / max) * (height - 18))}px` }} />
+        <div key={i} className="group flex h-full min-w-0 flex-1 flex-col justify-end" title={`${d.full ?? d.label}: ${format(d.value + (d.live ?? 0))}${d.live ? `, of which ${format(d.live)} is playing now` : ''}${d.short ? ` · playing now, not counted yet: ${format(d.short)}` : ''}`}>
+          {d.short ? <div className="w-full rounded-t-[3px] bg-muted/40 transition-[height] duration-500" style={{ height: `${px(d.short)}px`, backgroundImage: 'repeating-linear-gradient(135deg, transparent 0 3px, rgb(0 0 0 / 0.25) 3px 5px)' }} /> : null}
+          {d.live ? <div className={cn('w-full bg-good transition-[height] duration-500', !d.short && 'rounded-t-[3px]')} style={{ height: `${px(d.live)}px` }} /> : null}
+          <div className={cn('w-full transition-[height] duration-500', !d.live && !d.short && 'rounded-t-[3px]', i === highlight ? 'bg-accent' : 'bg-accent/55 group-hover:bg-accent')} style={{ height: `${px(d.value)}px` }} />
           <div className="relative mt-1 h-3 text-[9px] leading-3 text-muted"><span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{d.label}</span></div>
         </div>))}
     </div>
@@ -26,7 +32,7 @@ export function Bars({ data, format = String, height = 120, highlight }: { data:
 }
 
 /** A filled line over time (monthly listening). */
-export function Area({ data, format = String, height = 150 }: { data: { label: string; full?: string; value: number }[]; format?: (n: number) => string; height?: number }) {
+export function Area({ data, format = String, height = 150, now }: { data: { label: string; full?: string; value: number }[]; format?: (n: number) => string; height?: number; /** the song playing right now: a dot on the last point, green once it counts, grey while it is still shorter than the shortest play that counts */ now?: 'counted' | 'short' | null }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 600, H = height, pad = 6;
   const max = Math.max(1, ...data.map((d) => d.value));
@@ -42,6 +48,7 @@ export function Area({ data, format = String, height = 150 }: { data: { label: s
         <line x1={pad} x2={W - pad} y1={H - 18} y2={H - 18} stroke="hsl(var(--line))" />
         <path d={area} fill="url(#area-fill)" />
         <path d={line} fill="none" stroke="hsl(var(--accent))" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {now && pts.length > 0 && <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r={5} fill={now === 'counted' ? 'hsl(var(--good))' : 'hsl(var(--muted))'} stroke="hsl(var(--bg))" strokeWidth={2}><title>{now === 'counted' ? 'Playing now (counted)' : 'Playing now (not counted yet)'}</title></circle>}
         {pts.map(([x, y], i) => <g key={i}>
           <rect x={x - (W / data.length) / 2} y={0} width={W / data.length} height={H} fill="transparent" onMouseEnter={() => setHover(i)} />
           {(hover === i || data.length < 40) && <circle cx={x} cy={y} r={hover === i ? 4 : 2} fill="hsl(var(--accent))" />}

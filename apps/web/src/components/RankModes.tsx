@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import { ChevronDown, Crown, Disc3, Heart, LayoutGrid, Medal, Swords, Target, ThumbsDown } from 'lucide-react';
+import { ChevronLeft, Crown, Disc3, Heart, LayoutGrid, Medal, Swords, Target, ThumbsDown } from 'lucide-react';
 import { cn } from '../lib/cn.ts';
 
 export type Mode = 'duel' | 'place' | 'albums' | 'triple' | 'quad' | 'odd' | 'benchmark' | 'love';
@@ -84,7 +84,7 @@ export function ModeButton({ mode, onClick }: { mode: Mode; onClick: () => void 
   const m = MODES.find((x) => x.id === mode) ?? MODES[0];
   return (
     <button type="button" className="btn order-1 !gap-2 !py-1 text-sm font-semibold" onClick={onClick} title="Choose how to rank" aria-label={`Ranking: ${m.label}. Change how to rank`}>
-      <m.Icon size={15} className="text-accent" />{m.label}<ChevronDown size={14} className="text-muted" />
+      <ChevronLeft size={14} className="-ml-1 text-muted" /><m.Icon size={15} className="text-accent" />{m.label}
     </button>
   );
 }

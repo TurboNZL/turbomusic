@@ -5,8 +5,8 @@ import { canPlay } from '../lib/spotifyPlayer.ts';
 import { readShuffle, writeShuffle } from './PlayControls.tsx';
 import { openImportIntoAlbum } from '../lib/openImport.ts';
 import { statsPath } from '../lib/entityStats.ts';
-import { YouTubeMusicIcon } from './BrandIcons.tsx';
-import { ListOrdered, FolderInput, PackagePlus, RotateCcw, GitMerge, BarChart3, Disc, Download, FileAudio, ListEnd, ListMusic, ListPlus, ListStart, Pencil, Replace, Play, Plus, Shuffle, User, Layers, Search, Check, Eye, EyeOff, Trash2, Vault, Ban, Bell, BellOff, ClipboardPaste, RefreshCw, FolderOpen, ArrowDownToLine } from 'lucide-react';
+import { SpotifyIcon, YouTubeMusicIcon } from './BrandIcons.tsx';
+import { ListOrdered, FolderInput, PackagePlus, RotateCcw, GitMerge, BarChart3, Disc, Download, FileAudio, ListEnd, ListMusic, ListPlus, ListStart, Pencil, Replace, Play, Plus, Shuffle, User, Layers, Search, Check, Eye, EyeOff, Trash2, Vault, Ban, Bell, BellOff, ClipboardPaste, RefreshCw, FolderOpen, ArrowDownToLine, HeartPulse } from 'lucide-react';
 import { keepOffline } from '../lib/files.ts';
 import { shuffleWithRules } from '@turbomusic/core';
 import { useLibrary, type Library } from '../lib/derive.ts';
@@ -14,6 +14,7 @@ import { useEditor } from '../lib/editor.ts';
 import { usePlayer } from '../lib/player.ts';
 import { planConvertToSingle } from '../lib/albumOps.ts';
 import { eraPatches } from '../lib/eraOps.ts';
+import { checkupTarget } from './EntityHealth.tsx';
 import { sourceLabel } from '../lib/sourceLabel.ts';
 import { useStore } from '../lib/store.ts';
 import { group, type MenuItem } from './Menu.tsx';
@@ -87,6 +88,7 @@ export function useAlbumMenuItems() {
     ...actions(ids, { type: 'album', id: album.id }, album.title),
     { separator: true },
     { label: 'Stats page', icon: <BarChart3 size={15} />, to: statsPath('album', album.id) },
+    { label: 'Health check-up', icon: <HeartPulse size={15} />, run: () => edit(checkupTarget('album', album.id)) },
     // editing and organising live in one flyout (pressing the row edits the album)
     ...group('Edit and organise', <Pencil size={15} />, [
       { label: 'Edit album…', icon: <Pencil size={15} />, run: () => edit({ kind: 'album', id: album.id }) } as MenuItem,
@@ -98,6 +100,7 @@ export function useAlbumMenuItems() {
     ]),
     ...group('Import and merge', <YouTubeMusicIcon size={15} />, [
       { label: 'Import a release from YouTube Music…', icon: <YouTubeMusicIcon size={15} />, run: () => void openImportIntoAlbum(album.id), keepOpen: true },
+      { label: 'Find Spotify links…', icon: <SpotifyIcon size={15} />, run: () => edit({ kind: 'spotify-album-links', id: album.id }) },
       ...(full && lib.releases.filter((r) => r.albumId === album.id).length === 1 ? [{ label: 'Add to another album…', icon: <FolderInput size={15} />, run: () => edit({ kind: 'merge-album', id: album.id }) }] : []),
       { label: 'Re-read credits from YouTube Music…', icon: <RefreshCw size={15} />, run: () => edit({ kind: 'reparse-credits', id: album.id }) },
       { label: 'Merge with another album…', icon: <GitMerge size={15} />, run: () => edit({ kind: 'merge-with', id: `album:${album.id}` }) },
@@ -141,6 +144,7 @@ export function useArtistMenuItems() {
       ...actions(ids, { type: 'search', id: `Artist: ${lib.artistById.get(artistId)?.name ?? ''}` }, lib.artistById.get(artistId)?.name),
       { separator: true },
       { label: 'Stats page', icon: <BarChart3 size={15} />, to: statsPath('artist', artistId) },
+      { label: 'Health check-up', icon: <HeartPulse size={15} />, run: () => edit(checkupTarget('artist', artistId)) },
       ...group('Edit and organise', <Pencil size={15} />, [
         { label: 'Edit artist…', icon: <Pencil size={15} />, run: () => edit({ kind: 'artist', id: artistId }) } as MenuItem,
         ((lib.artistById.get(artistId) as { hidden?: boolean } | undefined)?.hidden
@@ -169,6 +173,7 @@ export function usePlaylistMenuItems() {
       ...(isQuickPlaylist(playlist.id) ? [] : [
         { separator: true } as MenuItem,
         { label: 'Stats page', icon: <BarChart3 size={15} />, to: statsPath('playlist', playlist.id) },
+        { label: 'Health check-up', icon: <HeartPulse size={15} />, run: () => edit(checkupTarget('playlist', playlist.id)) },
         ...group('Edit and organise', <Pencil size={15} />, [
           { label: 'Edit playlist…', icon: <Pencil size={15} />, run: () => edit({ kind: 'playlist', id: playlist.id }) } as MenuItem,
           ...(playlist.kind === 'albums' ? [] : [

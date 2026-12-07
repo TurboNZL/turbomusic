@@ -115,6 +115,8 @@ const featuredOf = (credits: Credit[], leads: Lead[], artistById: Map<string, { 
  * How much highly rated music a set of tracks holds: each track adds how far its rating is above 5.5. An average alone puts a one-hit
  * wonder (one 10 and nothing else) above a consistently good album; this rewards the number of good tracks, and a mediocre track adds nothing.
  */
+/** how much a song without a rating weighs in its album's average, next to 1 for a rated one */
+export const UNRATED_WEIGHT = 0.5;
 export const ratingStrength = (ratings: number[]) => ratings.reduce((n, r) => n + Math.max(0, r - 5.5), 0);
 
 const namesOf = (leads: Lead[]) => (leads.length ? leads.map((l) => l.name).join(', ') : 'Unknown artist');
@@ -177,11 +179,18 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
   // a typed-in rating is no longer a floor under the vote rating: it only stands in (fading out) while a song has fewer than three comparisons (see `eff` below)
   const noInitials = new Map<string, number>();
   const ratings = useElo ? balancedRatings(ranked, noInitials) : preferenceRatings(ranked as ReturnType<typeof fitPreferences>, noInitials);
-  // "the 10/10 line": the song you named as your last 10/10 and everything above it rate 10; the songs below are stretched to fill 0..9.4, so a
-  // library with few songs you dislike still reads as you rate it (without the line, the best songs can sit in the sevens)
-  const lineId = typeof profile?.settings?.tenLine === 'string' ? root(profile.settings.tenLine) : null;
-  const lineAt = lineId ? ratings.get(lineId) : undefined;
-  const bend = (r: number) => (lineAt !== undefined && lineAt >= 4 && lineAt < 9.99 && r > 0.001 ? (r >= lineAt - 1e-9 ? 10 : r * (9.4 / lineAt)) : r);
+  // "Stretched rating" (Settings > Library, off by default): a curve on top of the ordinary rating so more than one song can read 10. The top
+  // `stretchTop` percent of your compared songs (default 5) rate 10 and everyone below is scaled up in proportion. Votes and the stored
+  // ratings are untouched; switching it off gives the ordinary rating back.
+  const stretchOn = profile?.settings?.ratingView === 'stretched';
+  const stretchPct = typeof profile?.settings?.stretchTop === 'number' ? Math.min(100, Math.max(1, profile.settings.stretchTop)) : 5;
+  let stretchK = 1;
+  if (stretchOn) {
+    const compared = rawTracks.filter((t) => (ranked.get(root(t.id))?.comparisons ?? 0) > 0).map((t) => ratings.get(root(t.id)) ?? 0).sort((a, b) => b - a);
+    const edge = compared[Math.min(compared.length - 1, Math.max(0, Math.ceil(compared.length * stretchPct / 100) - 1))];
+    if (edge && edge > 1) stretchK = 10 / edge;
+  }
+  const bend = (r: number) => (stretchK > 1 ? Math.min(10, r * stretchK) : r);
 
   const albumTitles = new Map(rawAlbums.map((a) => [a.id, a.title]));
   const allReleases = live<ReleaseData>(rows.releases).map((r) => ({ ...r, named: !!r.title?.trim(), title: r.title?.trim() || albumTitles.get(r.albumId) || '' }));
@@ -292,8 +301,9 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
     const leads = leadsOf(a.credits ?? [], a.artistId, artistById);
     const raw = rawAlbums.find((x) => x.id === a.id)!;
     return { ...a, artistId, leads, artistName: namesOf(leads), trackIds: ids, eraIds: erasOfAlbum.get(a.id) ?? [], releaseDate: albumDate.get(a.id) ?? null, coverPool: coverPool(raw, releases.filter((r) => r.albumId === a.id)),
-      // an unrated track counts as 0, so one great track does not make a whole album look great; an album with no rated track at all has no rating
-      rating: rated.length ? rated.reduce((s, x) => s + x, 0) / ids.length : null, strength: ratingStrength(rated) };
+      // the average of the songs that have a rating, weighed down by half a song for every song that has none yet: one great track does not make a
+      // whole album look great, yet a song you have not compared does not drag it to zero either; an album with no rated track at all has no rating
+      rating: rated.length ? rated.reduce((s, x) => s + x, 0) / (rated.length + UNRATED_WEIGHT * (ids.length - rated.length)) : null, strength: ratingStrength(rated) };
   });
 
   return {

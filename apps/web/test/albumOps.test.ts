@@ -111,7 +111,7 @@ describe('switching between releases on the album page', () => {
     expect(viewTrackIds(lib, album, { kind: 'all' }).sort()).toEqual(['bonus', 't1', 't2']);
   });
   it('opens on the default release when it holds every track, otherwise on all tracks', () => {
-    expect(initialView(lib, album)).toEqual({ kind: 'all' }); // r1 lacks "bonus"
+    expect(initialView(lib, album)).toEqual({ kind: 'release', id: 'r1' }); // the default release always opens first
     const full = buildLibrary(rows(...data.map((r) => (r.id === 'r1' ? rec('releases', 'r1', { ...(r.data as object), trackIds: ['t1', 't2', 'bonus'] }) : r))));
     expect(initialView(full, full.albumById.get('al')!)).toEqual({ kind: 'release', id: 'r1' });
   });

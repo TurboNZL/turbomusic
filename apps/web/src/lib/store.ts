@@ -27,9 +27,11 @@ interface State {
   init(): Promise<void>;
   updateSettings(patch: Partial<DeviceSettings>): void;
   /** create/replace a record (full `data`); returns its id */
-  put(table: RecordTable, data: object, id?: string, opts?: { forget?: string[] }): string;
-  patch(table: RecordTable, id: string, partial: object): void;
-  remove(table: RecordTable, id: string): void;
+  put(table: RecordTable, data: object, id?: string, opts?: { forget?: string[]; quiet?: boolean }): string;
+  patch(table: RecordTable, id: string, partial: object, opts?: { quiet?: boolean }): void;
+  remove(table: RecordTable, id: string, opts?: { quiet?: boolean }): void;
+  /** announce changes that were made `quiet`ly: the derived library is rebuilt once, now */
+  refresh(): void;
   /** restore from a backup: merge keeps whichever side is newer, replace makes this device match the backup (what it lacks becomes deleted) */
   importRecords(records: SyncRecord[], mode: 'merge' | 'replace'): Promise<{ applied: number; removed: number }>;
   syncNow(): Promise<void>;
@@ -230,25 +232,27 @@ export const useStore = create<State>((set, get) => {
       keepCover(table, data, id, opts?.forget ?? []);
       const rec = stamp(table, id, data, false);
       get().rows[table].set(id, rec);
-      touch(table);
+      if (!opts?.quiet) touch(table); // a quiet write is saved and queued to sync now, but the screens (and the library derived from it) hear of it at `refresh()`
       void write(rec, true).then(() => setSync({ pending: get().sync.pending + 1 }));
       schedulePush();
       return id;
     },
 
-    patch(table, id, partial) {
+    patch(table, id, partial, opts) {
       const cur = get().rows[table].get(id);
       if (!cur || cur.deleted) return;
-      get().put(table, { ...cur.data, ...partial }, id);
+      get().put(table, { ...cur.data, ...partial }, id, opts);
     },
 
-    remove(table, id) {
+    refresh() { bump(); },
+
+    remove(table, id, opts) {
       const cur = get().rows[table].get(id);
       if (!cur) return;
       if (table === 'releases') keepCover(table, { ...(cur.data as object), cover: null }, id, []);
       const rec = stamp(table, id, cur.data, true);
       get().rows[table].set(id, rec);
-      touch(table);
+      if (!opts?.quiet) touch(table);
       void write(rec, true);
       schedulePush();
     },

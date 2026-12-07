@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Select } from './Select.tsx';
 import { artistRows } from '../lib/listSort.ts';
 import { Check, ImageDown, Loader2, Tags, GitMerge } from 'lucide-react';
@@ -8,6 +8,9 @@ import { useFileUrl } from '../lib/files.ts';
 import { cn } from '../lib/cn.ts';
 import { matchGenre, planGenreMerge, type GenreMatch } from '../lib/genreOps.ts';
 import { Modal } from './forms.tsx';
+import { pickSpotifyMatch, spotifyQueries } from '../lib/spotifyMatch.ts';
+import { withLink } from '../lib/spotifyLinks.ts';
+import type { SpotifyImportTrack } from '../lib/api.ts';
 
 const BATCH = 6;
 const fail = (e: unknown) => ((e as Error).message === 'Failed to fetch' ? 'Cannot reach the server.' : (e as Error).message);
@@ -287,6 +290,80 @@ export function SongLinksDialog({ onClose }: { onClose: () => void }) {
           <input type="checkbox" checked={r.on} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}</span><span className="block truncate text-xs text-muted">{[r.notes.join(', '), r.isrc ? `code ${r.isrc}` : ''].filter(Boolean).join(' · ')}</span></span></label>))}</div>}
       {saved !== null && <div className="flex items-center gap-2 text-sm text-good"><Check size={15} />{saved} song{saved === 1 ? '' : 's'} saved.</div>}
+    </Modal>
+  );
+}
+
+
+/**
+ * Spotify links for one album: each song of the album that has none is searched on Spotify (title and artist, then the same words plain), and the
+ * answer only counts when the title is the same and an artist is shared. The copy on the album's own name wins over a compilation. Nothing is
+ * saved until the button is pressed.
+ */
+export function SpotifyAlbumLinksDialog({ albumId, onClose }: { albumId: string; onClose: () => void }) {
+  const lib = useLibrary(true);
+  const patch = useStore((s) => s.patch);
+  const configured = useStore((s) => !!s.settings.token);
+  const album = lib.albumById.get(albumId);
+  const songs = useMemo(() => (album?.trackIds ?? []).flatMap((id) => lib.trackById.get(id) ?? []), [album, lib]);
+  const [all, setAll] = useState(false);
+  const todo = useMemo(() => songs.filter((t) => all || !t.spotifyUrl), [songs, all]);
+  type Row = { id: string; title: string; hit: SpotifyImportTrack | null; on: boolean };
+  const [rows, setRows] = useState<Row[]>([]);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const stop = useRef(false);
+  useEffect(() => { if (configured) void api().spotifyStatus().then((s) => setSignedIn(s.signedIn)).catch(() => setSignedIn(null)); }, [configured]);
+  const running = !!progress && progress.done < progress.total && !error && !stop.current;
+  async function run() {
+    stop.current = false; setError(null); setSaved(null); setRows([]);
+    setProgress({ done: 0, total: todo.length });
+    const out: Row[] = [];
+    try {
+      for (let i = 0; i < todo.length && !stop.current; i++) {
+        const t = todo[i];
+        const song = { title: t.title, artists: t.leads.map((l) => l.name), album: album?.title };
+        let hit: SpotifyImportTrack | null = null;
+        for (const q of spotifyQueries(song)) { hit = pickSpotifyMatch(song, (await api().spotifySearch(q)).tracks); if (hit) break; }
+        out.push({ id: t.id, title: t.title, hit, on: !!hit });
+        setRows([...out]); setProgress({ done: i + 1, total: todo.length });
+        await new Promise((r) => setTimeout(r, 250)); // a gentle pace: Spotify limits how fast a key can ask
+      }
+    } catch (e) { setError(fail(e)); }
+  }
+  const on = rows.filter((r) => r.on && r.hit).length;
+  const apply = () => {
+    for (const r of rows) {
+      if (!r.on || !r.hit) continue;
+      const t = lib.trackById.get(r.id); if (!t) continue;
+      const fields = withLink(t, `https://open.spotify.com/track/${r.hit.id}`);
+      if (fields) patch('tracks', r.id, fields);
+    }
+    setSaved(on);
+  };
+  if (!album) return <Modal title="Find Spotify links" onClose={onClose} footer={<button className="btn ml-auto" onClick={onClose}>Close</button>}><p className="text-sm text-muted">That album is not in the library any more.</p></Modal>;
+  return (
+    <Modal title={`Spotify links: ${album.title}`} onClose={onClose} wide
+      footer={saved !== null ? <button className="btn btn-accent ml-auto" onClick={onClose}>Done</button> : <><button className="btn" onClick={onClose}>Close</button><button className="btn btn-accent ml-auto" disabled={!on} onClick={apply}>Save {on} link{on === 1 ? '' : 's'}</button></>}>
+      <p className="text-sm text-muted">Each song of this album is searched on Spotify. A match needs the same title and a shared artist, and the copy on this album wins over a compilation. Nothing is saved until you press the button.</p>
+      {!configured && <div className="rounded-theme bg-warn/15 p-3 text-sm text-warn">This needs your server (Settings).</div>}
+      {configured && signedIn === false && <div className="rounded-theme bg-warn/15 p-3 text-sm text-warn">Sign in to Spotify first (Settings &gt; Spotify).</div>}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} disabled={running} onChange={(e) => { setAll(e.target.checked); setRows([]); setProgress(null); }} />Also look again for songs that already have a link<span className="text-xs text-muted">({todo.length} song{todo.length === 1 ? '' : 's'} to look up)</span></label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn btn-accent" disabled={running || !todo.length || !configured || signedIn === false} onClick={() => void run()}>{running ? <Loader2 size={15} className="animate-spin" /> : <GitMerge size={15} />}{rows.length ? 'Look up again' : 'Look up'}</button>
+        {running && <button className="btn" onClick={() => { stop.current = true; setProgress((p) => (p ? { ...p } : p)); }}>Stop</button>}
+        {progress && <span className="text-sm text-muted" role="status">{progress.done}/{progress.total} songs</span>}
+        {!todo.length && <span className="text-sm text-good">Every song here already has a Spotify link.</span>}
+      </div>
+      {error && <div className="rounded-theme bg-bad/15 p-3 text-sm text-bad">{error}</div>}
+      {rows.length > 0 && <div className="max-h-96 space-y-1 overflow-y-auto">{rows.map((r, i) => (
+        <label key={r.id} className={cn('flex items-center gap-3 rounded-theme border p-2 text-sm', r.hit ? 'cursor-pointer' : 'cursor-default opacity-60', r.on ? 'border-accent' : 'border-line')}>
+          <input type="checkbox" disabled={!r.hit} checked={r.on} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}</span>
+            <span className="block truncate text-xs text-muted">{r.hit ? `${r.hit.title} · ${r.hit.artists.join(', ')} · ${r.hit.album}` : 'Nothing on Spotify matched'}</span></span></label>))}</div>}
+      {saved !== null && <div className="flex items-center gap-2 text-sm text-good"><Check size={15} />{saved} link{saved === 1 ? '' : 's'} saved.</div>}
     </Modal>
   );
 }

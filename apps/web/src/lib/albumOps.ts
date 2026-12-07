@@ -67,9 +67,8 @@ export type AlbumView = { kind: 'all' } | { kind: 'release'; id: string };
 /** The default release when it holds every track of the album, else all tracks (so nothing seems to vanish). */
 export function initialView(lib: Library, album: Album): AlbumView {
   const d = defaultRelease(lib, album);
-  if (!d) return { kind: 'all' };
-  const inRelease = new Set(d.trackIds);
-  return album.trackIds.every((id) => inRelease.has(id)) ? { kind: 'release', id: d.id } : { kind: 'all' };
+  if (!d || album.defaultReleaseId === 'all') return { kind: 'all' };
+  return { kind: 'release', id: d.id };
 }
 
 /** Track ids shown for a view, in order. A release lists only tracks that still exist. */

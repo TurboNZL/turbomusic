@@ -38,7 +38,8 @@ import { saveRules } from '../lib/profile.ts';
 import { eraPatches } from '../lib/eraOps.ts';
 import { AudioPicker, CreditsEditor, FeaturedEditor, EntityPicker, EraPicker, Field, ImagePicker, Modal, TagInput, TrackPicker } from './forms.tsx';
 import { CrossfadePick } from './CrossfadeCard.tsx';
-import { FindArtistImagesDialog, FindGenresDialog, SongLinksDialog, MergeGenresDialog } from './FillGaps.tsx';
+import { FindArtistImagesDialog, FindGenresDialog, SongLinksDialog, MergeGenresDialog, SpotifyAlbumLinksDialog } from './FillGaps.tsx';
+import { EntityHealthDialog } from './EntityHealth.tsx';
 import { AddToPlaylistDialog, AddAlbumToPlaylistDialog, NewArtistDialog, PlaylistDialog, UploadDialog } from './Dialogs.tsx';
 import { AddToAlbumDialog, ReleaseChoicePicker } from './AddToAlbum.tsx';
 
@@ -163,8 +164,7 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
       {albumSel && genresFromAlbum && <Field label="Genres (from the album)"><div className="flex flex-wrap gap-1.5">{(selAlbum?.genres ?? []).length ? selAlbum!.genres.map((g) => <span key={g} className="chip">{g}</span>) : <span className="text-sm text-muted">The album has no genre yet.</span>}</div></Field>}
       {(!albumSel || !genresFromAlbum) && <Field label="Genres"><TagInput value={t.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>}
       <Field label="Eras" hint={albumSel ? 'Optional. Puts just this track in an era; the album’s own eras apply to all its tracks and are set on the album.' : 'Optional. A single can be in several eras.'}><EraPicker value={eraIds} onChange={setEraIds} artistIds={(follows ? albumCredits : credits).map((c) => c.artistId)} /></Field>
-      <Field label="Cover" hint={albumSel ? "Optional. Without one the track shows its album's cover. If you add a track that has one to another album, it becomes a release of its own." : 'The single’s artwork.'}>
-        <ImagePicker hash={t.cover ?? null} onChange={(h) => set('cover', h)} seed={t.title || 'track'} /></Field>
+      {!albumSel && <Field label="Cover" hint="The single’s artwork."><ImagePicker hash={t.cover ?? null} onChange={(h) => set('cover', h)} seed={t.title || 'track'} /></Field>}
       {!albumSel && <Field half label="Release date" hint="When the single came out. A track on an album uses its album's release date."><input type="date" className="input" value={t.releaseDate ?? ''} onChange={(e) => set('releaseDate', e.target.value || null)} />
         <DateLookup title={t.title} artist={lib.artistById.get(credits.find((c) => c.artistId && (c.role ?? []).some((r) => r.toLowerCase() === LEAD_ROLE.toLowerCase()))?.artistId ?? credits.find((c) => c.artistId)?.artistId ?? '')?.name ?? ''} onFound={(d) => set('releaseDate', d)} /></Field>}
       {!albumSel && <VaultFields vault={!!t.vault} years={t.vaultYears ?? ''} onChange={(v) => setT((p) => ({ ...p!, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined }))} />}
@@ -172,7 +172,6 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
       <Field half label="YouTube Music URL" hint="Used to download the audio"><input className="input" value={t.youtubeMusicUrl ?? ''} onChange={(e) => set('youtubeMusicUrl', e.target.value || null)} /></Field>
       <Field half label="Spotify URLs" hint="The first one is the one played through Spotify. Add more when the same song is also another Spotify track (a single that later came out on an album has its own link).">
         <SpotifyLinks primary={t.spotifyUrl ?? null} others={t.spotifyUrls ?? []} onChange={(f) => setT((p) => ({ ...p!, ...f }))} /></Field>
-      <Field half label="Genius URL"><input className="input" value={t.geniusUrl ?? ''} onChange={(e) => set('geniusUrl', e.target.value || null)} /></Field>
       <div className="space-y-2 rounded-theme border border-line p-3">
         <div className="text-sm font-medium">Same song, different recording</div>
         {!track.versions.length && <>
@@ -434,8 +433,7 @@ function NewTrackDialog({ albumId, onClose }: { albumId: string; onClose: () => 
         <Select value={albumSel} options={albumOptions(lib, 'No album')} onChange={(v) => pickAlbum(v, !!cover)} /></Field>}
       {album && <ReleaseChoicePicker albumId={album.id} trackTitle={title || 'New track'} hasOwnCover={!!cover} cover={cover} value={choice} onChange={setChoice} />}
       {!album && <Field label="Eras" hint="Optional. A single can be in several eras."><EraPicker value={eraIds} onChange={setEraIds} artistIds={credits.map((c) => c.artistId)} /></Field>}
-      <Field label="Cover" hint={album ? "Optional. Without one the track shows its album's cover. With one, it is added as a release of its own." : "The single's artwork."}>
-        <ImagePicker hash={cover} onChange={(h) => { setCover(h); if (album) setChoice(defaultChoice(lib, album, !!h)); }} seed={title || 'new'} /></Field>
+      {!album && <Field label="Cover" hint="The single's artwork."><ImagePicker hash={cover} onChange={(h) => setCover(h)} seed={title || 'new'} /></Field>}
       <Field label="Credits" hint={album ? "Starts from the album's credits" : undefined}><CreditsEditor requireLead value={credits} onChange={setCredits} /></Field>
       <Field label="Audio file" hint="From this device. Or use a YouTube link below."><AudioPicker hash={file} onChange={(f, b) => { setFile(f); setBitrate(b); }} /></Field>
       <Field half label="YouTube Music URL" hint="Lets the server download the audio"><input className="input" value={yt} onChange={(e) => setYt(e.target.value)} /></Field>
@@ -611,7 +609,7 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
           </>;
         })()}
         <TrackPicker value={null} onChange={(id) => id && setR({ ...r, trackIds: appendTrack(live, id) })} /></div>
-      {releaseId && <button className="btn" onClick={() => { patch('albums', album.id, { defaultReleaseId: releaseId, trackOrder: live }); onClose(); }}>Use this tracklist and edition as the album's default</button>}
+      {releaseId && !r.single && <button className="btn" onClick={() => { patch('albums', album.id, { defaultReleaseId: releaseId, trackOrder: live }); onClose(); }}>Use this tracklist and edition as the album's default</button>}
       {releaseId && <MergeReleaseInto releaseId={releaseId} onDone={onClose} />}
     </Modal>
   );
@@ -706,6 +704,8 @@ export function EditorFor({ target, close }: { target: EditTarget; close: () => 
   if (target.kind === 'playlist') return <PlaylistDialog key={key} playlistId={target.id} onClose={close} />;
   if (target.kind === 'add-to-playlist') return <AddToPlaylistDialog key={key} trackId={target.id} onClose={close} />;
   if (target.kind === 'find-artist-images') return <FindArtistImagesDialog key="find-artist-images" onClose={close} />;
+  if (target.kind === 'entity-health') return <EntityHealthDialog key={key} target={target.id} onClose={close} />;
+  if (target.kind === 'spotify-album-links') return <SpotifyAlbumLinksDialog key={key} albumId={target.id} onClose={close} />;
   if (target.kind === 'song-links') return <SongLinksDialog key="song-links" onClose={close} />;
   if (target.kind === 'find-genres') return <FindGenresDialog key="find-genres" onClose={close} />;
   if (target.kind === 'merge-genres') return <MergeGenresDialog key="merge-genres" onClose={close} />;

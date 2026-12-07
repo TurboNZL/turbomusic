@@ -1,6 +1,9 @@
 import { haptic } from '../lib/haptics.ts';
 import { ThemedSelect } from '../components/ThemedSelect.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { newId } from '@turbomusic/core';
+import { addPendingThumb, clearPendingThumb } from '../lib/pendingThumbs.ts';
+import { flushRefresh, scheduleRefresh } from '../lib/deferredRefresh.ts';
 import { createPortal } from 'react-dom';
 import { Play, Equal, SkipForward, Undo2, Volume2, ChevronsUp } from 'lucide-react';
 import { STRONG_WEIGHT } from '@turbomusic/core';
@@ -21,6 +24,7 @@ import { cn } from '../lib/cn.ts';
 import { cssMs } from '../lib/presence.ts';
 import { useSearchParams } from 'react-router-dom';
 import { RankCard } from '../components/RankCard.tsx';
+import { useCompact, useFitHeight } from '../lib/useFitHeight.ts';
 import { PlaceRank } from '../components/PlaceRank.tsx';
 import { MODES, ModeButton, ModePicker, type Mode } from '../components/RankModes.tsx';
 import { TierSlider } from '../components/TierSlider.tsx';
@@ -29,50 +33,6 @@ import { useTrackMenuItems } from '../components/TrackMenu.tsx';
 
 /** how long the chosen card plays its "picked" animation before the next pair appears (0 where the UI style has no motion) */
 const pickDelay = () => cssMs('--vote-ms', 440);
-
-/**
- * The height left for the page inside the scrolling content area, so the two cards and the buttons always fit on
- * screen (on a phone the lower card used to slide under the player bar). Re-measured when the window or the player changes.
- */
-function useFitHeight() {
-  // a callback ref: the page can mount its root later (it shows a message until the library has two tracks)
-  const [el, ref] = useState<HTMLDivElement | null>(null);
-  const [height, setHeight] = useState<number | undefined>();
-  useLayoutEffect(() => {
-    const main = el?.closest('main');
-    if (!el || !main) return;
-    const measure = () => {
-      // the page's top in the window, without its entrance animation's transform (measuring it mid-animation made the cards jump when it ended).
-      // Not offsetTop: that is relative to the nearest positioned ancestor, which can sit OUTSIDE the scrolling area (a window frame, a toolbar), and then counts that offset twice.
-      let lift = 0;
-      for (let n: HTMLElement | null = el; n && n !== main; n = n.parentElement) { const t = getComputedStyle(n).transform; if (t && t !== 'none') lift += new DOMMatrixReadOnly(t).m42; }
-      const mainBox = main.getBoundingClientRect();
-      const pageTop = el.getBoundingClientRect().top - lift;
-      // the page ends just above whatever floats over the bottom of the screen (player bar, tab bar, dock): measured, not guessed from the area's padding, which reserves more room than those bars use
-      let barTop = mainBox.bottom;
-      for (const bar of document.querySelectorAll('.bt-player, .bt-tabbar, .bt-dock')) { const r = bar.getBoundingClientRect(); if (r.height > 0 && r.bottom > 0 && r.top < barTop) barTop = r.top; }
-      setHeight(Math.max(200, Math.floor(barTop - pageTop - 10)));
-    };
-    const poll = setInterval(measure, 500); // the player bar appears and goes without the area itself resizing
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(main);
-    window.addEventListener('resize', measure);
-    window.visualViewport?.addEventListener('resize', measure);
-    return () => { clearInterval(poll); ro.disconnect(); window.removeEventListener('resize', measure); window.visualViewport?.removeEventListener('resize', measure); };
-  }, [el]);
-  return { ref, height };
-}
-
-/**
- * A very small window (a split screen on a phone, a narrow window): about square and little more than a couple of hundred pixels each way.
- * Everything that is not the two tracks and the buttons is trimmed, so a card is just a cover, a title and "This one".
- */
-function useCompact(height: number | undefined) {
-  const [w, setW] = useState(() => window.innerWidth);
-  useEffect(() => { const f = () => setW(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
-  return w < 360 || (height !== undefined && height < 300);
-}
 
 let keptPair: [string, string] | null = null;
 
@@ -128,12 +88,33 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     previews.current.forEach((p) => void p.then((v) => { if (v) void fadeOut(v.el); }));
     setPlaying(null);
   }, []);
-  const next = useCallback(() => {
-    stop();
-    setPair((prev) => { const p = pickPair(pool, Math.random, prev ?? undefined); return p ? [p[0].id, p[1].id] : null; });
-  }, [pool, stop]);
+  // The pair AFTER the one on screen is chosen and its tracks are loaded while you listen, so a vote swaps in a pair whose previews are ready
+  const pairRef = useRef(pair); pairRef.current = pair;
+  const poolRef = useRef(pool); poolRef.current = pool;
+  const ahead = useRef<{ pair: [string, string]; loads: Map<string, Promise<Preview | null>> } | null>(null);
+  /** the loads of the pair that was just swapped in: the pair on screen takes them over instead of loading again */
+  const adopted = useRef<Map<string, Promise<Preview | null>> | null>(null);
+  const dropAhead = useCallback(() => { const a = ahead.current; ahead.current = null; a?.loads.forEach((p) => void p.then(release)); }, []);
+  const aheadFor = useCallback((current: [string, string]) => {
+    dropAhead();
+    const p = pickPair(poolRef.current, Math.random, current);
+    if (!p) return;
+    const loads = new Map<string, Promise<Preview | null>>();
+    for (const t of p) if (t.file) loads.set(t.id, loadPreview(t.file, usePlayer.getState().volume));
+    ahead.current = { pair: [p[0].id, p[1].id], loads };
+  }, [dropAhead]);
+  /** the pair to show next: the one prepared in advance while it still fits the pool, else a fresh one */
+  const choose = useCallback((from: [string, string] | null): [string, string] | null => {
+    const a = ahead.current;
+    if (a && (!from || !a.pair.every((id) => from.includes(id))) && a.pair.every((id) => poolRef.current.some((t) => t.id === id))) { ahead.current = null; adopted.current = a.loads; return a.pair; }
+    dropAhead();
+    const p = pickPair(poolRef.current, Math.random, from ?? undefined);
+    return p ? [p[0].id, p[1].id] : null;
+  }, [dropAhead]);
+  const next = useCallback(() => { stop(); setPair(choose(pairRef.current)); }, [choose, stop]);
   useEffect(() => { if (!pair) next(); }, [pair, next]);
-  useEffect(() => stop, [stop]);
+  useEffect(() => { dropAhead(); }, [pool, dropAhead]); // a new band or "with audio" switch: what was prepared may not fit
+  useEffect(() => () => { stop(); dropAhead(); flushRefresh(); }, [stop, dropAhead]); // leaving the page: let go of the loads and announce the votes that were saved quietly
   // a preview must not keep playing once the app is left (the phone's home button, another app, a locked screen)
   useEffect(() => { const f = () => { if (document.hidden) stop(); }; document.addEventListener('visibilitychange', f); window.addEventListener('pagehide', stop); return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('pagehide', stop); }; }, [stop]);
   // the previews follow the player's volume slider, also while one is playing
@@ -145,26 +126,34 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
 
   // load both tracks of the new pair now (and let go of the last pair's)
   const pairKey = pair?.join('|') ?? '';
-  useEffect(() => {
+  // a layout effect: the loads are registered before the first paint of the pair, so a tap that lands at once finds them
+  useLayoutEffect(() => {
     const map = previews.current;
+    const taken = adopted.current; adopted.current = null;
     setReady(new Set());
-    if (!pair) return;
+    if (!pair) { taken?.forEach((p) => void p.then(release)); return; }
     let live = true;
     for (const id of pair) {
       const t = lib.trackById.get(id);
       if (!t?.file) continue;
-      const p = loadPreview(t.file, usePlayer.getState().volume);
+      const p = taken?.get(id) ?? loadPreview(t.file, usePlayer.getState().volume);
       map.set(id, p);
       void p.then((v) => { if (v && live) setReady((r) => new Set(r).add(id)); });
     }
+    taken?.forEach((p, id) => { if (!pair.includes(id)) void p.then(release); });
+    const prepare = setTimeout(() => { if (live) aheadFor(pair); }, 900); // once these two are on their way, the next two start loading
     if (pendingTap.current != null) { const t = lib.trackById.get(pair[pendingTap.current]); pendingTap.current = null; if (t) setTimeout(() => previewRef.current(t), 0); }
-    return () => { live = false; map.forEach((p) => void p.then(release)); map.clear(); };
+    return () => { live = false; clearTimeout(prepare); map.forEach((p) => void p.then(release)); map.clear(); };
   }, [pairKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const vote = useCallback((winnerId: string | null, isEqual = false) => {
     if (!pair || picked) return;
     const data: VoteData = { trackAId: pair[0], trackBId: pair[1], winnerId, isEqual, timestamp: Date.now(), ...(strong && !isEqual ? { weight: STRONG_WEIGHT } : {}) };
-    const voteId = put('votes', data);
+    // saved now but quietly: rebuilding every rating on each vote froze the swipe, the next tap and the animation. The comparison counts on the cards
+    // move at once (pending), and the ratings catch up when you pause (see deferredRefresh).
+    const voteId = put('votes', data, newId(), { quiet: true });
+    for (const id of pair) addPendingThumb(id);
+    scheduleRefresh(2200, () => { for (const id of pair) clearPendingThumb(id); }, 12_000);
     setLast({ id: voteId, pair });
     haptic('confirm');
     setFlash(isEqual ? 'Marked equal' : `${strong ? 'Much better: ' : 'Voted for '}${lib.trackById.get(winnerId!)?.title}`);
@@ -172,14 +161,16 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     setTimeout(() => setFlash(null), 1500);
     lastArrow.current = null;
     const wait = pickDelay();
-    if (!wait) { setPair(null); return; }
+    if (!wait) { setPair(choose(pair)); return; }
     stop();
     setPicked(isEqual ? 'equal' : winnerId);
-    setTimeout(() => { setPicked(null); setPair(null); }, wait);
-  }, [pair, picked, put, lib, stop, strong]);
+    setTimeout(() => { setPicked(null); setPair(choose(pair)); }, wait);
+  }, [pair, picked, put, lib, stop, strong, choose]);
   const undo = () => {
     if (!last || picked) return;
-    removeRow('votes', last.id);
+    removeRow('votes', last.id, { quiet: true });
+    for (const id of last.pair) clearPendingThumb(id);
+    scheduleRefresh(2200);
     stop(); setPair(last.pair); setLast(null);
     setFlash('Vote taken back'); setTimeout(() => setFlash(null), 1500);
   };
@@ -192,6 +183,8 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !pair || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      // a card that was clicked keeps keyboard focus, and the first arrow key then draws a focus ring around it: the cards are driven by the keys here, not by focus
+      const held = document.activeElement; if (held instanceof HTMLElement && held.closest('.vote-card')) held.blur();
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         const id = pair[e.key === 'ArrowLeft' ? 0 : 1];
@@ -266,7 +259,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
           {last && <button className="btn btn-ghost shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs" onClick={undo} title="Take back your last vote and see that pair again (Z)"><Undo2 size={14} />Undo<Key k="Z" /></button>}
         </div>
         {/* one fixed line, whatever it says: a long title must never change the height under the cards, or they move when the next pair loads */}
-        <div className={cn('h-4 w-full truncate text-center text-[11px] leading-4 text-good', compact && 'sr-only')} aria-live="polite">{flash ?? <span className="text-muted"><span className="hidden sm:inline">← or → once previews, twice picks that track. </span><span className="sm:hidden">Tap to preview, swipe to pick. </span>Equal = draw; Skip = nothing.</span>}</div>
+        <div className={cn('h-4 w-full truncate text-center text-[11px] leading-4 text-good', compact && 'sr-only')} aria-live="polite">{flash ?? <span className="text-muted"><span className="hidden sm:inline">← or → once previews, twice picks that track. </span><span className="sm:hidden">Tap to preview, swipe to pick. </span></span>}</div>
       </div>
     </div>
   );

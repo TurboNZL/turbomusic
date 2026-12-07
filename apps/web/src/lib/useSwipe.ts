@@ -101,6 +101,8 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     el.style.opacity = '0';
     el.style.pointerEvents = 'none';
     haptic('confirm');
+    // the flown-off card is normally gone by now (the next pair has other elements), but one that stays on screen (the same song in the next pair) must come back
+    setTimeout(() => { if (el.isConnected) { el.style.transition = 'none'; el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; el.style.zIndex = ''; } }, 900);
     cb.current.onCommit(dirOf(dx, dy));
   }, [dirs]);
 

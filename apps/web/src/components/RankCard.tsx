@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Play, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-react';
 import type { Track } from '../lib/derive.ts';
 import { cn } from '../lib/cn.ts';
@@ -26,6 +26,7 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
 }) {
   const [flung, setFlung] = useState(false); // a card that flew off has its own motion: the win animation must not fight it
   const sw = useSwipe({ dirs: swipe?.dirs ?? 'right', onCommit: (d) => { setFlung(true); swipe?.onSwipe(d); } });
+  useEffect(() => { if (!fx) setFlung(false); }, [fx]);
   const bad = swipe?.tone === 'bad';
   return (
     <div role="button" tabIndex={0} aria-pressed={playing} aria-label={`${playing ? 'Stop preview of' : 'Preview'} ${t.title}`} onContextMenu={onMenu}

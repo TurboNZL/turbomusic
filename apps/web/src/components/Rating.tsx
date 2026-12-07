@@ -8,6 +8,7 @@ export function Rating({ track, size = 'md' }: { track: Track; size?: 'sm' | 'md
   const pending = usePendingThumbs((s) => s.n[track.id] ?? 0); // thumbs pressed but not saved yet still count as comparisons
   const comparisons = track.comparisons + pending;
   const r = track.effectiveRating;
+  const countText = comparisons > 999 ? '1k+' : String(comparisons); // the count shrinks as it grows so the chip never changes size
   const unrated = r < 0.001;
   const label = unrated && comparisons < 3 ? '?' : track.tenStarRank ? `#${track.tenStarRank}` : r.toFixed(1);
   const color = unrated ? 'text-muted' : track.tenStarRank ? 'text-top' : r >= 7 ? 'text-good' : r >= 4 ? 'text-warn' : 'text-bad';
@@ -17,7 +18,7 @@ export function Rating({ track, size = 'md' }: { track: Track; size?: 'sm' | 'md
         size === 'sm' && 'h-6 w-[3.6rem] text-[10px]', size === 'md' && 'h-7 w-[4.4rem] text-xs', size === 'lg' && 'h-8 w-[5.2rem] text-sm')}>
       <Star size={size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />
       {label}
-      {comparisons > 0 && <span className="font-mono text-[10px] font-normal text-muted">{comparisons > 999 ? '1k+' : comparisons}</span>}
+      {comparisons > 0 && <span className={cn('font-mono font-normal leading-none text-muted', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{countText}</span>}
     </span>
   );
 }

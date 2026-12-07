@@ -21,7 +21,7 @@ import { ServerAppCard } from '../components/ServerAppCard.tsx';
 import { SpotifyCard } from '../components/SpotifyCard.tsx';
 import { BackupCard } from '../components/BackupCard.tsx';
 import { MenuDefaultsCard } from '../components/MenuDefaultsCard.tsx';
-import { RatingModelCard, TenLineCard } from '../components/RatingModelCard.tsx';
+import { RatingModelCard, StretchedRatingCard } from '../components/RatingModelCard.tsx';
 import { RecapDismissals } from '../components/RecapDismissals.tsx';
 import { LibraryFilesCard } from '../components/LibraryFilesCard.tsx';
 import { WidgetCard } from '../components/WidgetCard.tsx';
@@ -130,7 +130,7 @@ export function SettingsPage() {
       <Section title="Library as files: browse it, take it with you"><LibraryFilesCard /></Section>
       <Section title="From the vault"><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 shrink-0" checked={settings.hideVault} onChange={(e) => updateSettings({ hideVault: e.target.checked })} /><span>Leave vault albums, singles and songs out of the Albums, Singles and Tracks lists <span className="text-muted">(the Hidden switch on each list still shows them; artist pages keep their own “From the vault” section)</span></span></label></Section>
       <Section title="How votes become ratings"><RatingModelCard /></Section>
-      <Section title="Your 10/10 line"><TenLineCard /></Section>
+      <Section title="Stretched rating"><StretchedRatingCard /></Section>
       <Section title="Recap announcements on Home"><RecapDismissals /></Section>
       </>}
 

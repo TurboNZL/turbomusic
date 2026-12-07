@@ -60,7 +60,7 @@ export function Field({ label, children, hint, half }: { label: string; children
 }
 
 /** Chips with suggestions from the existing genre list; unknown names are created as genre records on save. */
-export function TagInput({ value, onChange, suggestions, placeholder = 'Add genre, press Enter' }: { value: string[]; onChange: (v: string[]) => void; suggestions: string[]; placeholder?: string }) {
+export function TagInput({ value, onChange, suggestions, placeholder = 'Add genre, press Enter', chipsBelow = false }: { value: string[]; onChange: (v: string[]) => void; suggestions: string[]; placeholder?: string; /** the chosen tags under the box instead of over it (a credit row: the box lines up with the artist box beside it) */ chipsBelow?: boolean }) {
   const [text, setText] = useState('');
   const add = (raw: string) => {
     const v = raw.trim();
@@ -68,13 +68,17 @@ export function TagInput({ value, onChange, suggestions, placeholder = 'Add genr
     setText('');
   };
   const options = suggestions.filter((s) => !value.includes(s) && s.toLowerCase().includes(text.toLowerCase())).slice(0, 6);
+  const chips = value.length > 0 && (
+    <div className="flex flex-wrap gap-1.5">{value.map((g) => (
+      <span key={g} className="chip gap-1 !text-fg">{g}<button type="button" aria-label={`Remove ${g}`} onClick={() => onChange(value.filter((x) => x !== g))}><X size={12} /></button></span>))}</div>
+  );
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5">{value.map((g) => (
-        <span key={g} className="chip gap-1 !text-fg">{g}<button type="button" aria-label={`Remove ${g}`} onClick={() => onChange(value.filter((x) => x !== g))}><X size={12} /></button></span>))}</div>
+      {!chipsBelow && chips}
       <input className="input" placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(text); } }} />
       {text && <div className="flex flex-wrap gap-1.5">{options.map((o) => <button key={o} type="button" className="chip hover:bg-line" onClick={() => add(o)}>{o}</button>)}</div>}
+      {chipsBelow && chips}
     </div>
   );
 }
@@ -170,7 +174,7 @@ export function CreditsEditor({ value, onChange, requireLead, readOnly }: { valu
       {value.map((c, i) => (
         <div key={i} className="flex flex-wrap items-start gap-2 rounded-theme border border-line p-2">
           <div className="min-w-[11rem] flex-1"><ArtistSelect value={c.artistId} onChange={(id) => set(i, { ...c, artistId: id })} /></div>
-          <div className="min-w-[11rem] flex-1"><TagInput placeholder="Add role, press Enter" value={c.role} onChange={(role) => set(i, { ...c, role })} suggestions={lib.roles.map((r) => r.name)} /></div>
+          <div className="min-w-[11rem] flex-1"><TagInput chipsBelow placeholder="Add role, press Enter" value={c.role} onChange={(role) => set(i, { ...c, role })} suggestions={lib.roles.map((r) => r.name)} /></div>
           <button type="button" className="btn btn-ghost !p-2" aria-label="Remove credit" onClick={() => onChange(value.filter((_, j) => j !== i))}><X size={15} /></button>
         </div>))}
       {requireLead && !hasLead(value) && <div role="alert" className="rounded-theme bg-warn/15 p-3 text-sm text-warn">Add a credit with the role “{LEAD_ROLE}”. That is how the artist is set.</div>}

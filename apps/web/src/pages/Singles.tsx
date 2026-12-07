@@ -49,7 +49,7 @@ export function SinglesPage() {
       </div>
       <ListToolbar actions={<><HiddenToggle count={lib.singles.filter((t) => hiddenIds.has(t.id)).length} on={showHidden} onChange={setShowHidden} noun="singles" /><PlayControls ids={playable} source={{ type: 'search', id: 'Singles' }} /></>} scope="singles" chips={chips} onChips={setChips} text={q} onText={setQ} placeholder="Search singles, or filter: artist, era, before…" sorts={TRACK_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
       {!singles.length && <p className="text-sm text-muted">{allSingles.length ? 'No singles match.' : 'No singles. A single is a track that is not on an album: make one with New single, or take a track off its album in the track editor.'}</p>}
-      {page.view === 'grid' ? <SingleGrid tracks={shownSingles} /> : <div className="card overflow-hidden"><TrackTable allowDelete tracks={shownSingles} queue={singles} source="search" sourceId="Singles" covers singleCovers linkTitles /></div>}
+      {page.view === 'grid' ? <SingleGrid tracks={shownSingles} queue={singles} /> : <div className="card overflow-hidden"><TrackTable allowDelete tracks={shownSingles} queue={singles} source="search" sourceId="Singles" covers singleCovers linkTitles /></div>}
       {CH.left > 0 && <div ref={CH.sentinel} className="mt-4 text-center"><button className="btn" onClick={CH.more}>Show more ({CH.left} left)</button></div>}
     </div>
   );

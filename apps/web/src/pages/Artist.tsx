@@ -128,7 +128,7 @@ export function ArtistPage() {
               <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={a.leads} /></div>
             </div>))}
         </div>{albumChunks.left > 0 && <div ref={albumChunks.sentinel} className="mt-3 text-center"><button className="btn" onClick={albumChunks.more}>Show more ({albumChunks.left} left)</button></div>}</section>}
-      {singles.length > 0 && <section><h2 className="mb-3 text-lg font-semibold"><Link to={where('singles')} className="hover:underline" title="Search these singles">Singles</Link></h2><SingleGrid tracks={singles.slice(0, singleChunks.shown)} />{singleChunks.left > 0 && <div ref={singleChunks.sentinel} className="mt-3 text-center"><button className="btn" onClick={singleChunks.more}>Show more ({singleChunks.left} left)</button></div>}</section>}
+      {singles.length > 0 && <section><h2 className="mb-3 text-lg font-semibold"><Link to={where('singles')} className="hover:underline" title="Search these singles">Singles</Link></h2><SingleGrid tracks={singles.slice(0, singleChunks.shown)} queue={singles} label={`Artist: ${artist.name}`} />{singleChunks.left > 0 && <div ref={singleChunks.sentinel} className="mt-3 text-center"><button className="btn" onClick={singleChunks.more}>Show more ({singleChunks.left} left)</button></div>}</section>}
       {(vaultAlbums.length > 0 || vaultSingles.length > 0) && <details className="card px-4 py-3" aria-label="From the vault">
         <summary className="flex cursor-pointer items-center gap-2 text-lg font-semibold"><Vault size={17} className="text-muted" />From the vault <span className="text-sm font-normal text-muted">{vaultAlbums.length + vaultSingles.length}</span></summary>
         <ul className="mt-2 space-y-1 text-sm">
