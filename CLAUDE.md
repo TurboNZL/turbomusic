@@ -943,3 +943,4 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 - **Seek**: the bar thickens on hover (`--bar`), the handle is a nine-lobed cookie on hover (nine radial gradients, `--L/--lr/--cr` animate) and a circle while held. **Other sliders** follow M3's selection slider: 1.5 rem rounded bar, a gap, a vertical handle that narrows when held, and a value bubble while held (engine effect `slider-bubble`, `effects/sliderBubble.ts`, listed in the look's `effects`; CSS cannot print an input's value, hence script).
 - **Loader**: `svg.animate-spin` is a 72-point polygon clip-path that morphs between 9-, 6-, 11- and 7-lobed outlines while turning.
 - Reference player pill is darker (`--ex-pc` mixed 42% into `--ex-s2`) so it sits with the dock.
+- **Seek gap** (follow-up): the cut around the thumb is now a circle (a subtracted radial mask layer) instead of a vertical rectangle, so the wave ends round beside the cookie/dot. Engine b823d37.
