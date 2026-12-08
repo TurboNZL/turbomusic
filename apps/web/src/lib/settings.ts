@@ -29,7 +29,7 @@ export interface DeviceSettings {
   feedbackRepo: string;
   feedbackToken: string;
   /** Liquid Glass variant: Regular adapts to what is behind it, Clear is see-through with a dimming layer */
-  glass: 'regular' | 'clear' | 'real' | 'water';
+  glass: 'clear' | 'real';
   /** picture behind the page; the picture itself is kept apart (turbothemes keeps it in localStorage) */
   wallpaper: boolean;
   wallpaperDarkness: number;
@@ -135,7 +135,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'turbomusic', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'real', wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'turbomusic', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'clear', wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   s.eqBands = cleanBands(s.eqBands);
   s.eqPreamp = Math.min(12, Math.max(-12, Number(s.eqPreamp) || 0));
@@ -149,6 +149,7 @@ export function loadSettings(): DeviceSettings {
   // "Match this device" is gone: old installs that had it get the dark default
   if (s.theme === 'auto') s.theme = 'turbomusic';
   if (s.ui === 'auto') s.ui = 'liquid';
+  if (s.glass !== 'real') s.glass = 'clear'; // regular and water no longer exist
   // a fresh desktop app is already connected to its own server: no address or token to type
   if (!s.token && desktop()?.token) s.token = desktop()!.token;
   // the app edition and a server edition on the same computer act as one program; removing either half undoes this on the next start
