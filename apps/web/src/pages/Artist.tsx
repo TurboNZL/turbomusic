@@ -121,7 +121,7 @@ export function ArtistPage() {
       {(albums.length > 0 || singles.length > 0) && <div className="flex items-center gap-2 text-sm text-muted">Albums and singles by release date:
         <button className="btn btn-ghost !px-2.5 !py-1" aria-label="Reverse the order" onClick={() => setNewest(!newest)}>{newest ? 'Newest first' : 'Oldest first'}</button></div>}
       {albums.length > 0 && <section><h2 className="mb-3 text-lg font-semibold"><Link to={where('albums')} className="hover:underline" title="Search these albums">Albums</Link></h2>
-        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
           {albums.slice(0, albumChunks.shown).map((a) => (
             <div key={a.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}>
               <Link to={`/albums/${a.id}`} className="block"><Cover hash={a.cover} seed={a.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div></Link>

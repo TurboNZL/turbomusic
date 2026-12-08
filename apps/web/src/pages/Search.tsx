@@ -82,7 +82,7 @@ export function SearchPage() {
       {visible('artists') && <section>{heading('artists')}<div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-3">{cap(results.artists!, 'artists').map((a) => (
         <Link key={a.id} to={`/artists/${a.id}`} className="card flex min-w-0 items-center gap-3 p-2" onContextMenu={(e) => menu.onContextMenu(artistItems(a.id), `Actions for ${a.name}`, a.id)(e)}><Cover kind="artist" hash={a.image} seed={a.name} className="w-10 shrink-0" /><span className="min-w-0 truncate text-sm">{a.name}</span></Link>))}</div>{more('artists')}</section>}
       {visible('albums') && <section>{heading('albums')}
-        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
           {cap(results.albums!, 'albums').map((a: Library['albums'][number]) => (
             <div key={a.id} className="bt-tile" onContextMenu={(e) => menu.onContextMenu(albumItems(a), `Actions for ${a.title}`, a.id)(e)}><Link to={`/albums/${a.id}`} className="block"><Cover hash={a.cover} seed={a.title} /><div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div></Link>
               <div className="bt-cap truncate text-xs text-muted"><ArtistLinks leads={a.leads} /></div></div>))}

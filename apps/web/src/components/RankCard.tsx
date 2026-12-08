@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Play, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-react';
 import type { Track } from '../lib/derive.ts';
 import { cn } from '../lib/cn.ts';
@@ -27,12 +27,20 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
   const [flung, setFlung] = useState(false); // a card that flew off has its own motion: the win animation must not fight it
   const sw = useSwipe({ dirs: swipe?.dirs ?? 'right', onCommit: (d) => { setFlung(true); swipe?.onSwipe(d); } });
   useEffect(() => { if (!fx) setFlung(false); }, [fx]);
+  // a tap while the pick animation plays: the browser may not turn a touch on a moving card into a click, so it is read from the pointer itself
+  const down = useRef<{ x: number; y: number } | null>(null);
   const bad = swipe?.tone === 'bad';
   return (
     <div role="button" tabIndex={0} aria-pressed={playing} aria-label={`${playing ? 'Stop preview of' : 'Preview'} ${t.title}`} onContextMenu={onMenu}
       onClick={(e) => { if (sw.swallowClick() || (e.target as Element).closest('a, button, input')) return; if (fx) { onBusyTap?.(); return; } onPreview(); }}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!fx) onPreview(); } }}
       {...(swipe ? sw.bind : {})}
+      onPointerDownCapture={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerUp={(e) => {
+        if (swipe) sw.bind.onPointerUp(e);
+        const d = down.current; down.current = null;
+        if (fx && onBusyTap && d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && !(e.target as Element).closest('a, button, input')) onBusyTap();
+      }}
       style={{ touchAction: swipe ? 'none' : undefined, transformOrigin: '50% 115%', willChange: swipe ? 'transform' : undefined, ['--band' as string]: compact ? '2.1rem' : '3rem' }}
       data-selected={playing || undefined}
       className={cn('card bt-sel vote-card relative min-h-0 min-w-0 cursor-pointer select-none overflow-hidden [container-type:size]', !t.file && 'cursor-default', accent && 'ring-1 ring-accent/40',

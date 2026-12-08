@@ -45,7 +45,7 @@ export function SingleGrid({ tracks, queue, label = 'Singles' }: { tracks: Track
   const ids = (queue ?? tracks).filter(canPlay).map((t) => t.id);
   return (
     <>
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
         {tracks.map((t) => <SingleTile key={t.id} t={t} ids={ids} menu={menu} itemsFor={itemsFor} label={label} />)}
       </div>
       {menu.element}

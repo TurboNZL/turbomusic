@@ -56,7 +56,7 @@ export function AlbumsPage() {
       {page.view === 'list'
         ? <EntityList play={(id) => { const ids = (lib.albumById.get(id)?.trackIds ?? []).filter((t) => { const x = lib.trackById.get(t); return !!x && canPlay(x); }); if (ids.length) play(ids[0], ids, { type: 'album', id }); }} allIds={albums.map((a) => a.id)} trackIdsOf={(id) => lib.albumById.get(id)?.trackIds ?? []} hide={{ hidden: (id) => !!(lib.albumById.get(id) as { hidden?: boolean } | undefined)?.hidden, set: (id, v) => useStore.getState().patch('albums', id, { hidden: v }) }} rows={shownAlbums.map((a) => ({ id: a.id, to: `/albums/${a.id}`, cover: a.cover, seed: a.title, title: a.title, sub: <ArtistLinks leads={a.leads} />,
             meta: <span className="inline-flex items-center gap-2">{a.releaseDate?.slice(0, 4)}{a.releaseDate ? ' · ' : ''}{plural(a.trackIds.length, 'track')}<AvgChip value={a.rating ?? null} size="sm" /></span>, menu: menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id) }))} />
-        : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
+        : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
             {shownAlbums.map((a) => (
               <div key={a.id} className="bt-tile group" onContextMenu={(e) => menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id)(e)}>
                 <Link to={`/albums/${a.id}`} className="block">

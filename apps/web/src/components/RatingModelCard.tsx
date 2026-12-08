@@ -35,9 +35,9 @@ export function StretchedRatingCard() {
     <div className="space-y-3 text-sm">
       <p className="text-muted">The ordinary rating keeps one 10 and lets the rest follow your votes, which can leave favourites in the eights. The <b>stretched rating</b> is a curve on top of it: everything is scaled up so the lowest song you called a 10/10 in Rank › “Is it a 10?” reads exactly 10 (until you have called any, the best few percent do). Your votes and the ordinary rating are not changed; turn this off and they are back.</p>
       <label className="flex items-center gap-2"><input type="checkbox" checked={on} onChange={(e) => save({ ratingView: e.target.checked ? 'stretched' : 'standard' })} />Show the stretched rating everywhere</label>
-      <label className={`flex items-center gap-3 ${on ? '' : 'opacity-50'}`}>
-        <span className="shrink-0">Before any calls: top songs that read 10</span>
-        <input type="range" min={1} max={20} step={1} disabled={!on} value={top} onChange={(e) => save({ stretchTop: Number(e.target.value) })} className="w-48" />
+      <label className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${on ? '' : 'opacity-50'}`}>
+        <span className="min-w-0">Before any calls: top songs that read 10</span>
+        <input type="range" min={1} max={20} step={1} disabled={!on} value={top} onChange={(e) => save({ stretchTop: Number(e.target.value) })} className="w-48 max-w-full" />
         <span className="tabular-nums">{top}%</span>
       </label>
     </div>

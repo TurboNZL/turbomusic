@@ -45,7 +45,7 @@ export function ArtistsPage() {
       {page.view === 'list'
         ? <EntityList allIds={rows.map((a) => a.id)} trackIdsOf={(id) => lib.tracks.filter((t) => t.credits.some((c) => c.artistId === id)).map((t) => t.id)} hide={{ hidden: (id) => !!(lib.artistById.get(id) as { hidden?: boolean } | undefined)?.hidden, set: (id, v) => useStore.getState().patch('artists', id, { hidden: v }) }} rows={shownRows.map((a) => ({ id: a.id, to: `/artists/${a.id}`, cover: a.image, seed: a.name, title: a.name, kind: 'artist' as const,
             sub: `${plural(a.tracks, 'track')} · ${plural(a.albums, 'album')}`, meta: a.rating != null ? a.rating.toFixed(1) : undefined, menu: menu.onContextMenu(itemsFor(a.id), `Actions for ${a.name}`, a.id) }))} />
-        : <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
+        : <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
             {shownRows.map((a) => (
               <Link key={a.id} to={`/artists/${a.id}`} className="bt-tile group block text-center" onContextMenu={(e) => menu.onContextMenu(itemsFor(a.id), `Actions for ${a.name}`, a.id)(e)}>
                 <Cover kind="artist" hash={a.image} seed={a.name} className="mx-auto w-full transition-transform group-hover:scale-[1.03]" />

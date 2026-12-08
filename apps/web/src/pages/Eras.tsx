@@ -50,7 +50,7 @@ export function ErasPage() {
       {all.length > 0 && !rows.length && <p className="text-sm text-muted">No eras match.</p>}
       {page.view === 'list'
         ? <EntityList rows={rows.map(({ era, albums, singles, cover }) => ({ id: era.id, to: `/eras/${era.id}`, cover, seed: era.name, title: era.name, sub: `${plural(albums.length, 'album')} · ${plural(singles.length, 'single')}` }))} />
-        : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
+        : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
             {rows.map(({ era, albums, singles, cover }) => (
               <Link key={era.id} to={`/eras/${era.id}`} className="bt-tile group block">
                 <Cover hash={cover} seed={era.name} className="transition-transform group-hover:scale-[1.02]" />
@@ -143,9 +143,9 @@ export function EraPage() {
       {total.albums + total.singles > 0 && <section className="space-y-3"><h2 className="text-lg font-semibold"><Link to={where('albums')} className="hover:underline" title="Search this era's albums">Albums</Link> and <Link to={where('singles')} className="hover:underline" title="Search this era's singles">singles</Link></h2>
         <ListToolbar scope="albums" chips={chips} onChips={setChips} text={q} onText={setQ} placeholder="Search this era, or filter: artist, genre, before…" sorts={ERA_ITEM_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
         {!items.length && <p className="text-sm text-muted">Nothing here matches.</p>}
-        {page.view === 'grid' ? <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>{released.map(tile)}</div> : <div className="card divide-y divide-line/60 overflow-hidden">{released.map(row)}</div>}
+        {page.view === 'grid' ? <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>{released.map(tile)}</div> : <div className="card divide-y divide-line/60 overflow-hidden">{released.map(row)}</div>}
         {vaultItems.length > 0 && <div className="mt-6 space-y-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Vault size={17} className="text-muted" />From the vault</h2>
-          {page.view === 'grid' ? <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>{vaultItems.map(tile)}</div> : <div className="card divide-y divide-line/60 overflow-hidden">{vaultItems.map(row)}</div>}</div>}
+          {page.view === 'grid' ? <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>{vaultItems.map(tile)}</div> : <div className="card divide-y divide-line/60 overflow-hidden">{vaultItems.map(row)}</div>}</div>}
       </section>}
       {playlists.length > 0 && <section><h2 className="mb-3 text-lg font-semibold">Playlists</h2>
         <div className="grid gap-3 sm:grid-cols-2">{playlists.map((p) => (
