@@ -139,3 +139,12 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 /* Settings > Appearance: the choices keep one face and size whatever look is active, so picking a look never reflows them. */
 .bt-picker, .bt-picker * { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important; text-transform: none !important; letter-spacing: normal !important; font-style: normal !important; }
 .bt-picker [role='radio'], .bt-picker [role='switch'] { transform: none !important; }
+
+/* Full-screen player: it rises out of the player bar and sinks back into it; entering or leaving the window's own full screen glides the frame (top/height) instead of jumping. */
+:root { --now-ms: 280ms; }
+.bt-now { transition: top 320ms cubic-bezier(.2,.8,.2,1), height 320ms cubic-bezier(.2,.8,.2,1); transform-origin: 50% 100%; }
+.bt-now-in { animation: bt-now-in var(--now-ms) cubic-bezier(.2,.9,.2,1) both; }
+.bt-now-out { animation: bt-now-out var(--now-ms) cubic-bezier(.4,0,.8,.4) both; pointer-events: none; }
+@keyframes bt-now-in { from { opacity: 0; transform: translateY(7%) scale(.94); border-radius: 28px; } to { opacity: 1; transform: none; border-radius: 0; } }
+@keyframes bt-now-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(7%) scale(.94); border-radius: 28px; } }
+@media (prefers-reduced-motion: reduce) { .bt-now-in, .bt-now-out { animation-duration: 1ms; } .bt-now { transition: none; } }

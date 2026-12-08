@@ -950,3 +950,8 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 - Handle size: at rest 2.6 x 1.4 rem, held 1.3x (the CSS fallback was 3.1 rem scaled 1.7x, far too big).
 - **The "More looks" pack moved to `TurboNZL/turboengine-extras`** (private until the owner makes it public; apps download it from raw.githubusercontent.com). The engine keeps the old copy for installed apps.
 - Not yet done from the kit: switch, checkbox, the other controls, the page-behind panels. The buttons and menus are still our CSS.
+
+## Session addendum: full-screen player (2026-12-08, pushed to `main`; driven in real Chromium at 1100 px and a touch 390 px viewport)
+- The full-screen player **no longer fades its controls by itself** (the idle timer is gone; controls and lyrics are only turned off by hand: Controls button / C, Lyrics button / L). The S (screensaver) key is removed with it.
+- **Opening and closing animate** (`usePresence` + `.bt-now-in/-out` in `index.css`: it rises out of the player bar and sinks back, 280 ms, off under reduced motion); entering or leaving the window's own full screen glides the frame (`top`/`height` transition) instead of jumping.
+- **Phones**: with lyrics off the cover and title are centred in the room left (`max-md:justify-center`), and the Full screen button is hidden on narrow or touch screens (the app already fills the screen).

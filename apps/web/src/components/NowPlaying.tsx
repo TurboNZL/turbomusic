@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { usePresence } from '../lib/presence.ts';
 import { EyeOff, SlidersHorizontal, Maximize2, Minimize2, Moon, Pause, Pin, PinOff, Play, Loader2, SkipBack, SkipForward, X, Mic2, Minus, Plus, Volume2, Info, ListOrdered } from 'lucide-react';
 import { desktop } from '../lib/settings.ts';
 import { useLibrary } from '../lib/derive.ts';
@@ -54,6 +55,7 @@ export function NowPlaying() {
   const lib = useLibrary();
   const v = usePlaybackView();
   const track = v.trackId ? lib.trackById.get(v.trackId) : undefined;
+  const { mounted, leaving } = usePresence(open && !!track, '--now-ms');
   const [saver, setSaver] = useState(false);
   const [showLyrics, setShowLyrics] = useState(true);
   const [ctl, setCtl] = useState<Ctl>('bar');
@@ -92,7 +94,8 @@ export function NowPlaying() {
   const touch = useRef(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
   const saverRef = useRef(saver); saverRef.current = saver;
   const pinnedRef = useRef(pinned); pinnedRef.current = pinned;
-  const wake = (force = false) => { if (force) { held.current = false; setHeldNow(false); } if (held.current) return; setIdle(false); window.clearTimeout(idleTimer.current); if (pinnedRef.current) return; if (touch.current && !saverRef.current) return; idleTimer.current = window.setTimeout(() => setIdle(true), 4000); };
+  // the controls never fade by themselves: they are turned off by hand (the Controls button, or C) and stay that way
+  const wake = (force = false) => { if (force) { held.current = false; setHeldNow(false); } setIdle(false); };
   useEffect(() => {
     if (!open) return;
     // opens the way Settings says: the chosen start, or the way it was left on this device
@@ -104,7 +107,6 @@ export function NowPlaying() {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.fullscreenElement) setNow(false);
       else if (e.key.toLowerCase() === 'l') pickLyrics();
-      else if (e.key.toLowerCase() === 's') setSaver((x) => !x);
       else if (e.key.toLowerCase() === 'c') cycleRef.current();
       wake();
     };
@@ -146,7 +148,7 @@ export function NowPlaying() {
 
   const toggleFull = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => undefined); };
   const plain = useMemo(() => (lyrics.state === 'ready' && !lines ? lyrics.plain : null), [lyrics, lines]);
-  if (!open || !track) return null;
+  if (!mounted || !track) return null;
   const hidden = idle;
   /** the bars give their room back (the cover grows into it) when they are hidden on purpose or in the screensaver */
   const collapse = hidden && (saver || heldNow);
@@ -155,7 +157,7 @@ export function NowPlaying() {
   // a drawn title bar stays usable (and draggable) above the player unless the window is full screen
   const frame = desktop()?.customFrame && !full ? '2.25rem' : '0px';
   return (
-    <div className={cn('bt-now fixed inset-x-0 z-[90] flex flex-col overflow-hidden bg-bg text-fg', hidden && 'cursor-none')} style={{ top: frame, height: `calc(100dvh - ${frame})` }} role="dialog" aria-modal="true" aria-label="Now playing" onTouchStartCapture={onSwipeStart} onTouchEnd={onSwipeEnd} onMouseMove={() => wake()} onTouchStart={() => wake()} onClick={() => { if (held.current || idle) wake(true); else if (saver) setSaver(false); }}>
+    <div className={cn('bt-now fixed inset-x-0 z-[90] flex flex-col overflow-hidden bg-bg text-fg', leaving ? 'bt-now-out' : 'bt-now-in', hidden && 'cursor-none')} style={{ top: frame, height: `calc(100dvh - ${frame})` }} role="dialog" aria-modal="true" aria-label="Now playing" onTouchStartCapture={onSwipeStart} onTouchEnd={onSwipeEnd} onMouseMove={() => wake()} onTouchStart={() => wake()} onClick={() => { if (held.current || idle) wake(true); else if (saver) setSaver(false); }}>
       {cover && <div className="absolute inset-0 scale-125 bg-cover bg-center opacity-50 blur-3xl" style={{ backgroundImage: `url(${cover})` }} aria-hidden />}
       <div className="absolute inset-0 bg-bg/55" aria-hidden />
       <header className={cn('z-20 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-500', collapse ? 'absolute inset-x-0 top-0' : 'relative', hidden && 'pointer-events-none opacity-0')}>
@@ -163,10 +165,10 @@ export function NowPlaying() {
         <div className="ml-auto flex gap-2">
           <button className={cn('btn', showLyrics && !saver && 'btn-accent')} aria-pressed={showLyrics} title="Lyrics (L)" onClick={pickLyrics}><Mic2 size={16} /><span className="max-sm:hidden">Lyrics</span></button>
           <button className="btn" title={`Controls: ${CTL_LABEL[ctl]}. Click for ${CTL_LABEL[CTL_NEXT[ctl]].toLowerCase()} (C)`} aria-label={`Controls: ${CTL_LABEL[ctl]}`} onClick={(e) => { e.stopPropagation(); cycleCtl(); }}><SlidersHorizontal size={16} /><span className="max-lg:hidden">{CTL_LABEL[ctl]}</span></button>
-          {canFull && <button className="btn" title="Full screen (F11 also works)" aria-label="Full screen" onClick={toggleFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
+          {canFull && <button className="btn max-md:hidden [@media(pointer:coarse)]:hidden" title="Full screen (F11 also works)" aria-label="Full screen" onClick={toggleFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
         </div>
       </header>
-      <div className={cn('relative z-10 flex min-h-0 flex-1 items-center justify-center gap-8 px-6 pb-4 [container-type:size] max-md:flex-col max-md:justify-start max-md:gap-3 max-md:overflow-hidden max-md:px-4 max-md:pb-2 md:gap-14 md:px-12', saver && 'justify-center !p-6', collapse && 'transition-[padding] duration-500')}>
+      <div className={cn('relative z-10 flex min-h-0 flex-1 items-center justify-center gap-8 px-6 pb-4 [container-type:size] max-md:flex-col max-md:gap-3 '+(showLyrics ? 'max-md:justify-start' : 'max-md:justify-center')+' '+' max-md:overflow-hidden max-md:px-4 max-md:pb-2 md:gap-14 md:px-12', saver && 'justify-center !p-6', collapse && 'transition-[padding] duration-500')}>
         {/* the cover is sized from the room this box has (container units), so it follows whichever bars are showing */}
         <div style={saver ? { width: 'min(100cqw, 100cqh, 44rem)' } : undefined} className={cn('shrink-0 transition-[width] duration-500', saver ? (hidden && 'bt-drift') : showLyrics ? 'w-[min(24vh,56vw,20rem)] md:w-[min(46cqw,calc(100cqh-5.5rem),28rem)]' : 'w-[min(50vh,calc(100vw-2rem),34rem)] md:w-[min(100cqw,calc(100cqh-5.5rem),34rem)]')}>
           {cover ? <img src={cover} alt="" className="bt-now-cover aspect-square w-full rounded-theme object-cover shadow-2xl" draggable={false} /> : <div className="bt-now-cover aspect-square w-full rounded-theme bg-raised" />}
