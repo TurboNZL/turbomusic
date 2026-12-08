@@ -134,3 +134,7 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 .ob-orb-c { width: 10rem; height: 10rem; top: 45%; left: 55%; animation-delay: -6s; opacity: .18; }
 .ob-logo { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 1.1rem; background: hsl(var(--accent) / .18); animation: ob-pulse 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ob-rise { animation: none; opacity: 1; } .ob-orb, .ob-logo { animation: none; } }
+
+/* Settings > Appearance: the choices keep one face and size whatever look is active, so picking a look never reflows them. */
+.bt-picker, .bt-picker * { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important; text-transform: none !important; letter-spacing: normal !important; font-style: normal !important; }
+.bt-picker [role='radio'], .bt-picker [role='switch'] { transform: none !important; }

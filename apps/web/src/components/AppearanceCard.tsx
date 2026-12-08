@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { Section } from './Section.tsx';
 import { Check, ImageIcon, ImageOff, Moon, Search, Sun, Upload } from 'lucide-react';
@@ -132,7 +132,7 @@ const Row = ({ title, hint, children }: { title: string; hint: string; children:
 
 const Tile = ({ selected, onClick, onEnter, onLeave, children, title }: { selected: boolean; onClick: () => void; onEnter: () => void; onLeave: () => void; children: React.ReactNode; title?: string }) => (
   <button type="button" role="radio" aria-checked={selected} title={title} onClick={onClick} onMouseEnter={onEnter} onFocus={onEnter} onMouseLeave={onLeave} onBlur={onLeave}
-    className={cn('flex items-center justify-between gap-2 rounded-theme border bg-raised/40 px-3 py-2 text-left text-sm font-medium transition-colors hover:border-accent', selected ? 'border-accent ring-1 ring-accent' : 'border-line')}>
+    className={cn('flex h-11 items-center justify-between gap-2 rounded-lg border bg-raised/40 px-3 text-left text-sm font-medium transition-colors hover:border-accent', selected ? 'border-accent ring-1 ring-accent' : 'border-line')}>
     <span className="flex min-w-0 items-center gap-2">{children}</span>{selected && <Check size={14} className="shrink-0 text-accent" />}
   </button>
 );
@@ -154,46 +154,62 @@ export function AppearancePanel() {
   };
   const swatches = themes.filter((t) => t.id !== 'system' && (t.dark === null || (tone === 'dark') === t.dark));
   const shownUi = hover.ui ?? ui;
+  // A look changes the page's own title, tabs and padding. Keep the choices where they were on screen: after any change, scroll by what they moved.
+  const picker = useRef<HTMLDivElement>(null);
+  const lastTop = useRef<number | null>(null);
+  const mark = () => { lastTop.current = picker.current?.getBoundingClientRect().top ?? null; };
+  useLayoutEffect(() => {
+    const el = picker.current; const base = lastTop.current; if (!el || base === null) return;
+    // The new stylesheet lands a moment after React renders, so check a few times.
+    const fix = () => { const d = el.getBoundingClientRect().top - base; if (Math.abs(d) >= 0.5) { const sc = el.closest('main'); if (sc) sc.scrollTop += d; } };
+    const ids = [0, 60, 200, 450].map((ms) => window.setTimeout(fix, ms));
+    const end = window.setTimeout(() => { if (lastTop.current === base) lastTop.current = null; }, 500);
+    fix();
+    return () => { ids.forEach(clearTimeout); clearTimeout(end); };
+  }, [settings.ui, settings.layout, settings.theme, settings.glass]);
   const lookDef = styles.find((s) => s.id === shownUi);
   const layoutDef = LAYOUTS.find((l) => l.id === (hover.layout ?? layout));
   return (
     <Section title="Appearance">
-      <div className="space-y-5">
-        <div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-6">
+        {/* The preview stays in view beside the choices (on a phone: pinned above them), so a change can be seen before it is made. */}
+        <div className="sticky top-0 z-10 -mx-1 self-start bg-bg/90 px-1 pb-2 pt-1 backdrop-blur-sm max-lg:mx-auto max-lg:w-full max-lg:max-w-[19rem] lg:top-3 lg:order-last lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <PreviewApp theme={hover.theme ?? settings.theme} ui={effectiveUi(shownUi) as UiStyleId} layout={hover.layout ?? layout} />
-          <p className="mt-1.5 min-h-[2.25rem] text-xs leading-snug text-muted" aria-live="polite"><span className="font-medium text-fg">{lookDef?.label}.</span> {lookDef?.description} {layoutDef ? <span>Layout: {layoutDef.label}.</span> : null}</p>
+          <p className="mt-1.5 hidden h-[4.25rem] overflow-hidden text-xs leading-snug text-muted lg:block" aria-live="polite"><span className="font-medium text-fg">{lookDef?.label}.</span> {lookDef?.description} {layoutDef ? <span>Layout: {layoutDef.label}.</span> : null}</p>
         </div>
-        <Row title="Look" hint="The shape, type and motion of everything. Hover to preview, click to keep.">
-          <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" onMouseLeave={() => hover.set({ ui: null })}>
-            {styles.map((s) => <Tile key={s.id} selected={ui === s.id} onClick={() => updateSettings({ ui: s.id })} onEnter={() => hover.set({ ui: s.id })} onLeave={() => hover.set({ ui: null })}>{s.label}</Tile>)}
-          </div>
-          {ui === 'liquid' && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {/* The choices are drawn in a fixed face and fixed sizes, whatever look is active, so picking one never moves them or the page. */}
+        <div ref={picker} onClickCapture={mark} onKeyDownCapture={mark} className="bt-picker min-w-0 space-y-5" style={{ overflowAnchor: 'none' }}>
+          <Row title="Look" hint="The shape, type and motion of everything. Hover to preview, click to keep.">
+            <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" onMouseLeave={() => hover.set({ ui: null })}>
+              {styles.map((s) => <Tile key={s.id} selected={ui === s.id} onClick={() => updateSettings({ ui: s.id })} onEnter={() => hover.set({ ui: s.id })} onLeave={() => hover.set({ ui: null })}>{s.label}</Tile>)}
+            </div>
+            <div className={cn('flex h-7 flex-wrap items-center gap-x-3 overflow-hidden text-sm', ui !== 'liquid' && 'invisible')} aria-hidden={ui !== 'liquid'}>
               <span className="font-medium">Glass</span>
-              <div role="radiogroup" aria-label="Glass" className="flex rounded-theme bg-raised p-0.5">
+              <div role="radiogroup" aria-label="Glass" className="flex h-7 rounded-lg bg-raised p-0.5">
                 {(['regular', 'clear'] as const).map((g) => (
-                  <button key={g} role="radio" aria-checked={settings.glass === g} onClick={() => updateSettings({ glass: g })}
-                    className={cn('rounded-[calc(var(--radius)-3px)] px-3 py-1 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{g}</button>))}
+                  <button key={g} role="radio" aria-checked={settings.glass === g} tabIndex={ui === 'liquid' ? 0 : -1} onClick={() => updateSettings({ glass: g })}
+                    className={cn('rounded-md px-3 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{g}</button>))}
               </div>
-              <span className="text-xs text-muted">{settings.glass === 'clear' ? 'More see-through. Best over bold artwork.' : 'Adapts to what is behind it.'}</span>
-            </div>)}
-        </Row>
-        <Row title="Colours" hint="Any colour works with any look.">
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" role="switch" aria-checked={tone === 'light'} aria-label="Dark or light colours" onClick={() => flip(tone === 'dark' ? 'light' : 'dark')} className="flex items-center gap-1 rounded-full border border-line p-0.5 text-xs">
-              {(['dark', 'light'] as Tone[]).map((t) => <span key={t} className={cn('flex items-center gap-1 rounded-full px-2.5 py-0.5 capitalize transition-colors', tone === t ? 'bg-accent text-accent-fg' : 'text-muted')}>{t === 'dark' ? <Moon size={12} /> : <Sun size={12} />}{t}</span>)}
-            </button>
-            <button type="button" className={cn('btn text-xs', settings.theme === 'system' && 'btn-accent')} onClick={() => updateSettings({ theme: 'system' })}>Follow my device's light or dark</button>
-          </div>
-          <div role="radiogroup" aria-label="Colours" className="flex flex-wrap gap-3 p-1" onMouseLeave={() => hover.set({ theme: null })}>
-            {swatches.map((t, i) => <ThemeSwatch key={t.id} t={t} n={i + 1} />)}
-          </div>
-        </Row>
-        <Row title="Layout" hint="Where the pages are listed.">
-          <div role="radiogroup" aria-label="Layout" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" onMouseLeave={() => hover.set({ layout: null })}>
-            {LAYOUTS.map((l) => <Tile key={l.id} selected={layout === l.id} onClick={() => updateSettings({ layout: l.id })} onEnter={() => hover.set({ layout: l.id })} onLeave={() => hover.set({ layout: null })}><LayoutIcon id={l.id} />{l.label}</Tile>)}
-          </div>
-        </Row>
+              <span className="truncate text-xs text-muted">{settings.glass === 'clear' ? 'More see-through. Best over bold artwork.' : 'Adapts to what is behind it.'}</span>
+            </div>
+          </Row>
+          <Row title="Colours" hint="Any colour works with any look.">
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" role="switch" aria-checked={tone === 'light'} aria-label="Dark or light colours" onClick={() => flip(tone === 'dark' ? 'light' : 'dark')} className="flex h-8 items-center gap-1 rounded-full border border-line p-0.5 text-xs">
+                {(['dark', 'light'] as Tone[]).map((t) => <span key={t} className={cn('flex h-full items-center gap-1 rounded-full px-2.5 capitalize transition-colors', tone === t ? 'bg-accent text-accent-fg' : 'text-muted')}>{t === 'dark' ? <Moon size={12} /> : <Sun size={12} />}{t}</span>)}
+              </button>
+              <button type="button" className={cn('h-8 rounded-lg border px-3 text-xs font-medium', settings.theme === 'system' ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-raised/40')} onClick={() => updateSettings({ theme: 'system' })}>Follow my device's light or dark</button>
+            </div>
+            <div role="radiogroup" aria-label="Colours" className="flex min-h-[3.5rem] flex-wrap content-start gap-3 p-1" onMouseLeave={() => hover.set({ theme: null })}>
+              {swatches.map((t, i) => <ThemeSwatch key={t.id} t={t} n={i + 1} />)}
+            </div>
+          </Row>
+          <Row title="Layout" hint="Where the pages are listed.">
+            <div role="radiogroup" aria-label="Layout" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" onMouseLeave={() => hover.set({ layout: null })}>
+              {LAYOUTS.map((l) => <Tile key={l.id} selected={layout === l.id} onClick={() => updateSettings({ layout: l.id })} onEnter={() => hover.set({ layout: l.id })} onLeave={() => hover.set({ layout: null })}><LayoutIcon id={l.id} />{l.label}</Tile>)}
+            </div>
+          </Row>
+        </div>
       </div>
     </Section>
   );
