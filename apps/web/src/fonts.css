@@ -1,6 +1,7 @@
 /* The fonts the UI styles use (the styles themselves come from the turbothemes package). Bundled here so every style works offline in the desktop and Android apps; turbothemes is told not to load them from a CDN (lib/appearance.ts: fonts: 'none'). When a theme starts using a new font, add its @fontsource import here (and the package to package.json). */
 /* Chapter 1's menus and settings use a plain humanist sans (Noto Sans) for labels, with Burbank only for big caps (Play). */
 @import "@fontsource-variable/roboto-flex/wdth.css";
+@import "@fontsource-variable/google-sans-flex/rond.css";
 @import '@fontsource/noto-sans/400.css';
 @import '@fontsource/noto-sans/500.css';
 @import '@fontsource/noto-sans/600.css';
