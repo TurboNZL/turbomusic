@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DateInput } from '../components/DateInput.tsx';
 import { ThemedSelect } from '../components/ThemedSelect.tsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Gift, Clock, Download, Flame, History, LayoutGrid, List, Upload, Filter, Users, SkipForward, Shuffle } from 'lucide-react';
@@ -152,7 +153,7 @@ function Timeline({ listens, lib }: { listens: Listen[]; lib: ReturnType<typeof 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <input className="input !w-64 max-w-full" placeholder="Search your history…" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} />
-        <input className="input !w-auto" type="date" aria-label="Jump to a day" value={on} onChange={(e) => { setOn(e.target.value); setShown(PAGE); }} />
+        <DateInput className="!w-auto" aria-label="Jump to a day" value={on} onChange={(v) => { setOn(v); setShown(PAGE); }} />
         {on && <button className="btn btn-ghost" onClick={() => setOn('')}>All days</button>}
         <ThemedSelect className="input !w-auto" value={source} onChange={(e) => { setSource(e.target.value as typeof source); setShown(PAGE); }}><option value="all">All sources</option><option value="turbomusic">Played in TurboMusic</option><option value="spotify">From Spotify</option></ThemedSelect>
         <ThemedSelect className="input !w-auto" value={skips} onChange={(e) => { setSkips(e.target.value as typeof skips); setShown(PAGE); }}><option value="all">Plays and skips</option><option value="played">Played through</option><option value="skipped">Skipped only</option></ThemedSelect>

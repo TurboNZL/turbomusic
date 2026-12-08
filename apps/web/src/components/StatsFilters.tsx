@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DateInput } from './DateInput.tsx';
 import { ThemedSelect } from './ThemedSelect.tsx';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { RANGES } from '../lib/listenStats.ts';
@@ -36,8 +37,8 @@ export function StatsFilters({ value, onChange, listens }: { value: StatsFilter;
       </div>
       {value.range === 'custom' && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <label className="flex items-center gap-1.5">From<input className="input !w-auto !py-1" type="date" value={value.from} max={value.to || undefined} onChange={(e) => set({ from: e.target.value })} /></label>
-          <label className="flex items-center gap-1.5">to<input className="input !w-auto !py-1" type="date" value={value.to} min={value.from || undefined} onChange={(e) => set({ to: e.target.value })} /></label>
+          <label className="flex items-center gap-1.5">From<DateInput className="!w-auto !py-1" value={value.from} max={value.to || undefined} onChange={(v) => set({ from: v })} /></label>
+          <label className="flex items-center gap-1.5">to<DateInput className="!w-auto !py-1" value={value.to} min={value.from || undefined} onChange={(v) => set({ to: v })} /></label>
           <span>both days included</span>
         </div>)}
       {more && (

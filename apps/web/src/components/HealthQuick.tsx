@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DateInput } from './DateInput.tsx';
 import { Check } from 'lucide-react';
 import type { HealthCheck, HealthItem } from '../lib/health.ts';
 import { useLibrary } from '../lib/derive.ts';
@@ -32,7 +33,7 @@ function QuickRow({ item, quick, ctx }: { item: HealthItem; quick: Quick; ctx?: 
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm" onContextMenu={ctx?.(item)}>
       <button className="min-w-0 flex-1 basis-48 truncate text-left hover:underline" title="Open the full editor" onClick={() => kind && edit({ kind, id: item.id })}>{item.label}{item.detail && <span className="text-xs text-muted"> · {item.detail}</span>}</button>
-      {(quick === 'release-date' || quick === 'single-date') && <input type="date" className="input !w-40 !py-1 text-xs" aria-label="Release date" value={value} onChange={(e) => setValue(e.target.value)} />}
+      {(quick === 'release-date' || quick === 'single-date') && <DateInput className="!w-44 !py-1 text-xs" aria-label="Release date" value={value} onChange={setValue} />}
       {isGenre && <div className="w-64 max-w-full"><TagInput value={genres} onChange={setGenres} suggestions={lib.genres.map((g) => g.name)} placeholder="Genre, press Enter" /></div>}
       {LINK[quick] && <input className="input !w-72 max-w-full !py-1 text-xs" placeholder={LINK[quick]} value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />}
       {quick === 'youtubeMusicUrl' && item.albumId && <button className="btn btn-ghost !py-1 text-xs" title="This album is not on YouTube Music: move it to its own list" onClick={() => patch('albums', item.albumId!, { noYoutube: true })}>Album not on YouTube Music</button>}

@@ -1,4 +1,5 @@
 import { planMergeReleases, releaseDateQuery, siblingDate } from '../lib/releaseOps.ts';
+import { DateInput } from './DateInput.tsx';
 import { DateLookup } from './DateLookup.tsx';
 import { FindDatesDialog } from './FindDatesDialog.tsx';
 import { MergeTracksDialog } from './MergeTracksDialog.tsx';
@@ -166,7 +167,7 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
       {(!albumSel || !genresFromAlbum) && <Field label="Genres"><TagInput value={t.genres ?? []} onChange={(v) => set('genres', v)} suggestions={lib.genres.map((g) => g.name)} /></Field>}
       <Field label="Eras" hint={albumSel ? 'Optional. Puts just this track in an era; the album’s own eras apply to all its tracks and are set on the album.' : 'Optional. A single can be in several eras.'}><EraPicker value={eraIds} onChange={setEraIds} artistIds={(follows ? albumCredits : credits).map((c) => c.artistId)} /></Field>
       {!albumSel && <Field label="Cover" hint="The single’s artwork."><ImagePicker hash={t.cover ?? null} onChange={(h) => set('cover', h)} seed={t.title || 'track'} /></Field>}
-      {!albumSel && <Field half label="Release date" hint="When the single came out. A track on an album uses its album's release date."><input type="date" className="input" value={t.releaseDate ?? ''} onChange={(e) => set('releaseDate', e.target.value || null)} />
+      {!albumSel && <Field half label="Release date" hint="When the single came out. A track on an album uses its album's release date."><DateInput value={t.releaseDate ?? ''} onChange={(v) => set('releaseDate', v || null)} />
         <DateLookup title={t.title} artist={lib.artistById.get(credits.find((c) => c.artistId && (c.role ?? []).some((r) => r.toLowerCase() === LEAD_ROLE.toLowerCase()))?.artistId ?? credits.find((c) => c.artistId)?.artistId ?? '')?.name ?? ''} onFound={(d) => set('releaseDate', d)} /></Field>}
       {!albumSel && <VaultFields vault={!!t.vault} years={t.vaultYears ?? ''} onChange={(v) => setT((p) => ({ ...p!, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined }))} />}
       <Field label="Audio file" hint="Upload a file from this device, or add a YouTube link below and let the server download it"><AudioPicker hash={t.file} onChange={(file, bitrate) => setT((p) => ({ ...p!, file, bitrate: file ? bitrate ?? p!.bitrate : null }))} /></Field>
@@ -376,7 +377,7 @@ function NewAlbumDialog({ onClose }: { onClose: () => void }) {
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={asSingle} onChange={(e) => setAsSingle(e.target.checked)} /><span>This is a single <span className="text-muted">(one song with no album: it is added to Singles)</span></span></label>
       <Field label="Credits"><CreditsEditor requireLead value={credits} onChange={setCredits} /></Field>
       <Field label="Genres"><TagInput value={genres} onChange={setGenres} suggestions={lib.genres.map((g) => g.name)} /></Field>
-      <Field half label="Release date" hint="Optional. It can be looked up later from Library health."><input type="date" className="input" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} /></Field>
+      <Field half label="Release date" hint="Optional. It can be looked up later from Library health."><DateInput value={releaseDate} onChange={setReleaseDate} /></Field>
       {!asSingle && <Field label="Tracks" hint="One song per line, in order; a leading number is ignored. Optional: add them now or on the album's page. Audio is added to each track afterwards."><textarea className="input font-mono text-sm" rows={5} value={songs} onChange={(e) => setSongs(e.target.value)} placeholder={'Intro\nSecond song\nThird song'} /></Field>}
     </Modal>
   );
@@ -580,7 +581,7 @@ function ReleaseDialog({ releaseId, albumId, onClose }: { releaseId?: string; al
           creatable={{ label: (n) => `Create name: “${n}”`, create: (n) => n }} /></Field>}
       <VaultFields vault={!!r.vault} years={r.vaultYears ?? ''} onChange={(v) => setR({ ...r, vault: v.vault || undefined, vaultYears: v.vault && v.years.trim() ? v.years.trim() : undefined })} />
       <Field half label="YouTube Music link" hint="The album page this release was read from. “Re-read credits from YouTube Music” in the album menu uses it."><input className="input" placeholder="https://music.youtube.com/playlist?list=…" value={r.youtubeMusicUrl ?? ''} onChange={(e) => setR({ ...r, youtubeMusicUrl: e.target.value.trim() || null })} /></Field>
-      <Field half label="Release date"><input type="date" className="input" value={r.releaseDate ?? ''} onChange={(e) => setR({ ...r, releaseDate: e.target.value || null })} />
+      <Field half label="Release date"><DateInput value={r.releaseDate ?? ''} onChange={(v) => setR({ ...r, releaseDate: v || null })} />
         <DateLookup title={lookup.album} artist={lookup.artist} onFound={(d) => setR({ ...r, releaseDate: d })} /></Field>
       <div className="space-y-1"><div className="text-sm text-muted">Tracklist ({live.length} {live.length === 1 ? 'song' : 'songs'})</div>
         {releaseId
@@ -633,8 +634,9 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
       <div className="ml-auto flex gap-2"><button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-accent" disabled={!e.name.trim()} onClick={save}>Save</button></div></>}>
       <div className="flex flex-wrap items-center gap-3">
-        <ImagePicker hash={e.cover} onChange={(h) => setE({ ...e, cover: h, covers: h && !(e.covers ?? []).includes(h) ? [...(e.covers ?? []), h] : e.covers })} seed={e.name || 'era'} />
-        {!e.cover && (() => { const auto = albumIds.map((id) => lib.albumById.get(id)?.cover).find((c): c is string => !!c); return auto ? <div className="text-center text-xs text-muted"><Cover hash={auto} seed="auto" className="h-16 w-16" /><div className="mt-1">Automatic</div></div> : null; })()}
+        {(() => { const auto = albumIds.map((id) => lib.albumById.get(id)?.cover).find((c): c is string => !!c) ?? null;
+          return <div className="flex flex-wrap items-center gap-3"><ImagePicker hash={e.cover ?? auto} onChange={(h) => setE({ ...e, cover: h, covers: h && !(e.covers ?? []).includes(h) ? [...(e.covers ?? []), h] : e.covers })} seed={e.name || 'era'} />
+            {!e.cover && auto && <span className="rounded-full bg-raised px-2 py-0.5 text-xs text-muted">Automatic: the first album's cover</span>}</div>; })()}
       </div>
       {eraPool.length > 0 && <Field label="Pick from its pictures" hint="Your uploads and the covers of what is in this era. The picked one is the era's cover; “Automatic” uses the first album's.">
         <div className="flex flex-wrap gap-2">
@@ -647,8 +649,8 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
         <Select value={e.artistId ?? ''} onChange={(v) => setE({ ...e, artistId: v || null })} searchable placeholder="No one in particular"
           options={[{ value: '', label: 'No one in particular' }, ...[...lib.artists].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]} /></Field>
       {e.artistId && <Field label="Timeline"><EraTimeline lib={lib} eraId={eraId} artistId={e.artistId} from={e.from ?? null} to={e.to ?? null} onChange={(a, b) => setE({ ...e, from: a, to: b })} /></Field>}
-      {e.artistId && <><Field half label="From"><input type="date" className="input" value={e.from ?? ''} onChange={(x) => setE({ ...e, from: x.target.value || null })} /></Field>
-        <Field half label="To" hint="Leave empty if it is still going."><input type="date" className="input" value={e.to ?? ''} onChange={(x) => setE({ ...e, to: x.target.value || null })} /></Field></>}
+      {e.artistId && <><Field half label="From"><DateInput value={e.from ?? ''} onChange={(v) => setE({ ...e, from: v || null })} /></Field>
+        <Field half label="To" hint="Leave empty if it is still going."><DateInput value={e.to ?? ''} onChange={(v) => setE({ ...e, to: v || null })} /></Field></>}
       {list('Albums', albumIds, setAlbumIds, lib.albums, (a) => `${a.title} · ${a.artistName}`)}
       {list('Tracks and singles', trackIds, setTrackIds, lib.tracks, (t) => `${t.title} · ${t.artistName}${t.albumTitle ? ` · ${t.albumTitle}` : ''}`, true)}
       {list('Playlists', playlistIds, setPlaylistIds, lib.playlists, (p) => p.name)}

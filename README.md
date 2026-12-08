@@ -33,7 +33,7 @@ It runs as a **web app** (desktop and phone browsers, installable as a PWA), a *
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/stats.png" alt="Listening statistics"><br><b>Stats.</b> Every play, yours and imported from Spotify, with weekly and monthly recaps and a yearly Wrapped.</td>
-<td width="50%"><img src="docs/screenshots/albums.png" alt="The Liquid Glass look"><br><b>Looks.</b> Dozens of colour themes and UI styles, here Liquid Glass with real refraction.</td>
+<td width="50%"><img src="docs/screenshots/albums.png" alt="The Liquid Glass look"><br><b>Looks.</b> Six looks and ten colour swatches (more in packs), here Liquid Glass with real refraction.</td>
 </tr>
 </table>
 
@@ -91,15 +91,16 @@ A short wizard asks where to put things, then installs everything (the program, 
 
 ## Appearance
 
-Settings → Appearance has two independent choices with a live preview you can hover through:
+Settings → Appearance is one panel: a live preview beside the choices (hover an option to preview it, click to keep it), and three rows.
 
-- **Match this device** (the default for new installs): picks the look of the device you are on: Windows 11, macOS, iOS palette on iPhones and iPads, Material on Android and Chromebooks, Samsung One UI on Galaxy phones, KDE Breeze, Yaru on Ubuntu (desktop app) or GNOME on other Linux; light or dark follows the device. Choose anything else to override it.
-- **Colour theme:** *Standard v2* (the app's own look, formerly "Default"), *Classic*, *Light*, *System*, 17 more themes (Daylight, Sand, Slate, Midnight, Ocean, Forest, Plum, Crimson, Ember, Graphite, AMOLED black, Nord, Dracula, Mocha, Tokyo Night, Gruvbox, Solarized), palettes copied from real systems (Adwaita, Breeze, Yaru, Windows 11/10/7/XP/98, macOS, iOS, Mac OS X Aqua, Android Holo, Winamp, LG Marshmallow, Fortnite chapters 1–6, Material You) and apps and games (Spotify, YouTube Music, Discord, Samsung One UI, Ado, Pip-Boy, Persona, Game Boy, Zune, Cyberpunk, Minecraft Bedrock), plus **Standard v1**, the first version's colours.
-- **UI style:** shape, type, depth and motion: Standard v2, GTK 4, KDE Breeze, Yaru, Windows 11 / 10 / 7 / XP / 98, macOS, macOS Liquid Glass (real refraction in Chromium and Electron), Mac OS X Aqua, Android Holo, Winamp 2, LG Marshmallow (with squishy candy app icons), Samsung One UI, Spotify, YouTube Music, Discord, Ado, Fortnite Ch 1 / 2–3 / 4 / 5–6, Pip-Boy, Persona 5, Game Boy, Zune HD, Cyberpunk, Minecraft (Bedrock), Material 3 and **Standard v1** (the first version's look). "Use matching colours" pairs a style with its palette.
-- **Layout:** where the pages are listed, separate from the look so any theme can use any layout: Standard v2 (side bar), Standard v1 (library in the side bar, the rest as text links in a toolbar), Icon rail, Top tabs, Bottom dock.
-- An optional **wallpaper** (generated per theme or your own picture, with a darkness slider). Everything is per device.
+- **Look** (shape, type and motion of everything). Six looks ship with the app: **Liquid Glass** (the default; real refraction in Chromium and Electron, with Real, Regular and Clear glass settings), **Play**, **Jam**, **Groove**, **Wired** and **Expressive** (Material 3 Expressive: oversized rounded shapes that square off on press, spring motion, a wavy seek bar that stops waving when paused, tonal colour). The preview is drawn in its own frame, so the look you hover is never mixed with the one you have chosen.
+- **Colours.** A Dark / Light switch and ten round swatches, shown without names (TurboMusic, Play red, Jam green, Groove orange, AMOLED black, Genius night, TurboPantry, Pip-Boy green, Material You, Mocha). Any colour works with any look. Dark is the default; nothing follows the device unless you choose "Follow my device's light or dark".
+- **Layout.** Where the pages are listed, separate from the look: Standard v2 (side bar), Standard v1 (library in the side bar, the rest as text links in a toolbar), Icon rail, Top tabs, Bottom dock. All of them are the same bottom tab bar on a phone.
+- An optional **wallpaper** (generated per look or your own picture, with a darkness slider), a **UI scale** slider, and, under "Updates and extra looks", theme updates and **theme packs**. The trusted pack "More looks" adds the other 50-odd looks (Windows, macOS, GNOME, KDE, One UI, Fortnite, Minecraft, video-editor looks and more); any public GitHub repository can be added as a pack too. Everything is per device.
 
-How it works: none of this is in this repository any more. The colours, UI styles, layouts, wallpaper and effects live in the **themes** package in [turboengine](https://github.com/TurboNZL/turboengine/tree/main/themes) (named `turbothemes`) (an npm-style package shared by all of the owner's apps), and the app only starts its engine (`apps/web/src/lib/appearance.ts`). New and changed themes are downloaded in the background (Settings → Appearance → Themes) without an app update. To change a theme, edit its folder in that repository; the rules, the list of every palette and style, and the Liquid Glass write-up are in its `docs/`. See [docs/development/APPEARANCE.md](docs/development/APPEARANCE.md).
+Dates are picked in a calendar drawn by the look, not the device's own date picker.
+
+How it works: none of this is in this repository. The looks, colours, wallpaper and effects live in the **themes** package in [turboengine](https://github.com/TurboNZL/turboengine/tree/main/themes) (named `turbothemes`), shared by all of the owner's apps, and the app only starts its engine (`apps/web/src/lib/appearance.ts`). New and changed themes are downloaded in the background (Settings → Appearance → Updates and extra looks) without an app update. To change a look, edit its folder in that repository; the rules and the Liquid Glass write-up are in its `docs/`. See [docs/development/APPEARANCE.md](docs/development/APPEARANCE.md).
 
 ### More looks
 

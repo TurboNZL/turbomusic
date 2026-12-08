@@ -13,7 +13,6 @@ export interface SwipeOpts {
 }
 
 const SPRING = 'transform 420ms cubic-bezier(.34,1.56,.64,1)';
-const FLING = 'transform 380ms cubic-bezier(.25,.7,.35,1), opacity 380ms ease-in';
 
 /**
  * Tinder-style swipe for one card: the card follows the finger (a little lift and a tilt around a point below it, so it swings like a
@@ -95,14 +94,19 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     settle(el);
     // fly off the way it was dragged or thrown, whichever way that is
     const ux = thrown ? vx / speed : dx / (dist || 1), uy = thrown ? vy / speed : dy / (dist || 1);
-    const reach = Math.max(window.innerWidth, window.innerHeight) * 1.6;
-    el.style.transition = FLING;
-    el.style.transform = `translate3d(${ux * reach}px, ${uy * reach}px, 0) rotate(${Math.sign(ux || 1) * 28}deg)`;
+    // keep the speed it was let go at (an easing whose first slope is 1 starts at the average speed), over a modest distance: no speed-up, no big swing
+    const reach = Math.max(window.innerWidth * 0.8, s.w * 1.2);
+    const remaining = Math.max(120, reach - dist), pace = Math.min(2.2, Math.max(0.9, speed));
+    const ms = Math.round(Math.min(460, Math.max(220, remaining / pace)));
+    el.dataset.flung = '1'; // a vote animation on the card would override the inline transform and stop it dead
+    el.style.transition = `transform ${ms}ms cubic-bezier(.4,.4,.7,1), opacity ${ms}ms cubic-bezier(.4,0,.8,.6)`;
+    const tilt = (dx / s.w) * 16 + Math.sign(ux || 1) * 8;
+    el.style.transform = `translate3d(${dx + ux * remaining}px, ${dy + uy * remaining}px, 0) rotate(${tilt}deg)`;
     el.style.opacity = '0';
     el.style.pointerEvents = 'none';
     haptic('confirm');
     // the flown-off card is normally gone by now (the next pair has other elements), but one that stays on screen (the same song in the next pair) must come back
-    setTimeout(() => { if (el.isConnected) { el.style.transition = 'none'; el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; el.style.zIndex = ''; } }, 900);
+    setTimeout(() => { if (el.isConnected) { delete el.dataset.flung; el.style.transition = 'none'; el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; el.style.zIndex = ''; } }, 900);
     cb.current.onCommit(dirOf(dx, dy));
   }, [dirs]);
 

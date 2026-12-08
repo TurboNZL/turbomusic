@@ -18,6 +18,7 @@ html, body { overflow-x: hidden; overscroll-behavior-x: none; }
 @keyframes bt-vote-lose { to { opacity: 0.25; transform: scale(0.94); filter: saturate(0.4); } }
 @keyframes bt-vote-equal { 50% { transform: scale(0.97); } 100% { transform: scale(0.985); box-shadow: 0 0 0 2px hsl(var(--muted)); } }
 @keyframes bt-vote-check { 0% { transform: scale(0.2) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.25) rotate(4deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+[data-flung] { animation: none !important; }
 .bt-vote-win { animation: bt-vote-win var(--vote-ms, 440ms) var(--ease) both; position: relative; z-index: 1; }
 .bt-vote-lose { animation: bt-vote-lose var(--vote-ms, 440ms) var(--ease) both; pointer-events: none; }
 .bt-vote-equal { animation: bt-vote-equal var(--vote-ms, 440ms) var(--ease) both; }
@@ -104,12 +105,12 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 }
 .rk-body { position: relative; display: flex; height: 100%; width: 100%; flex-direction: column; align-items: center; padding: 0.25rem; }
 .rk-coverbox { display: flex; min-height: 0; width: 100%; flex: 1; align-items: center; justify-content: center; }
-.rk-cover { aspect-ratio: 1; width: min(100cqw - 0.75rem, 100cqh - var(--band, 3rem) - 0.75rem); }
+.rk-cover { width: calc(100cqw - 0.75rem); height: 100%; max-height: calc(100cqh - var(--band, 3rem) - 0.75rem); } /* fills the room the band leaves (a slightly tall crop of the art) instead of floating in it */
 .rk-text { display: flex; width: 100%; height: var(--band, 3rem); flex-shrink: 0; align-items: center; gap: 0.5rem; padding: 0 max(0.25rem, calc(var(--radius, 0.5rem) * 0.5)); }
 @container (min-aspect-ratio: 6/5) {
   .rk-body { flex-direction: row; gap: 0.5rem; }
   .rk-coverbox { width: auto; flex: none; }
-  .rk-cover { width: calc(100cqh - 0.75rem); }
+  .rk-cover { aspect-ratio: 1; width: calc(100cqh - 0.75rem); height: auto; max-height: none; }
   .rk-text { height: 100%; min-width: 0; flex: 1; flex-direction: column; align-items: stretch; justify-content: center; gap: 0.5rem; padding: 0; }
   .rk-names { flex: none; }
   .rk-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 0.9rem; }

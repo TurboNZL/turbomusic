@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { Section } from './Section.tsx';
 import { Check, ImageIcon, ImageOff, Moon, Search, Sun, Upload } from 'lucide-react';
@@ -22,23 +23,49 @@ const W = 760, H = 430; // the preview is drawn at this size and scaled to fit, 
 const navOf = (layout: string): Nav => (layout === 'rail' ? 'rail' : layout === 'topbar' ? 'top' : layout === 'dock' ? 'dock' : 'side');
 
 /**
- * A small mock of the app drawn with the real classes, coloured by the given colour theme, shaped by the given UI style and
- * arranged by the given layout (not the page's own), so every combination can be seen before choosing it.
+ * The mock lives in its own document (an iframe), so the page's own look cannot mix into it: rules such as
+ * `[data-ui="selected"] .btn` on the page's <html> would otherwise also style the preview, and a look's variables
+ * that the previewed look does not set would be inherited from the page's.
  */
 export function PreviewApp({ theme, ui, layout }: { theme: ThemeId; ui: UiStyleId; layout: string }) {
   const def = resolveTheme(theme);
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
   const [scale, setScale] = useState(0.6);
+  const [doc, setDoc] = useState<Document | null>(null);
   useEffect(() => {
     const el = box.current; if (!el) return;
     const fit = () => setScale(Math.min(1, Math.max(0.3, el.clientWidth / W)));
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   }, []);
+  // the iframe gets a copy of every stylesheet of the page (and follows later changes: a theme update replaces them)
+  useEffect(() => {
+    const f = frame.current; if (!f) return;
+    const d = f.contentDocument; if (!d) return;
+    d.open(); d.write('<!doctype html><html><head></head><body style="margin:0"></body></html>'); d.close();
+    const copy = () => {
+      d.head.querySelectorAll('[data-copy]').forEach((n) => n.remove());
+      document.head.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => { const c = n.cloneNode(true) as HTMLElement; c.setAttribute('data-copy', ''); d.head.appendChild(c); });
+    };
+    copy(); setDoc(d);
+    const mo = new MutationObserver(copy);
+    mo.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => mo.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    if (!doc) return;
+    const h = doc.documentElement;
+    h.setAttribute('data-theme', def.id); h.setAttribute('data-ui', ui); h.setAttribute('data-mode', def.dark ? 'dark' : 'light');
+    const g = document.documentElement.getAttribute('data-glass'); if (g) h.setAttribute('data-glass', g);
+    for (const [k, v] of Object.entries(themeStyle(theme) as Record<string, string>)) h.style.setProperty(k, String(v));
+  }, [doc, def, ui, theme]);
   const nav = navOf(layout);
   const pages = ['Home', 'Albums', 'Tracks', 'Rank', 'Stats'];
   return (
     <div ref={box} className="mx-auto w-full max-w-[760px] overflow-hidden rounded-theme" style={{ height: H * scale }} role="img" aria-label="Preview of the selected look">
-      <div data-theme={def.id} data-ui={ui} data-mode={def.dark ? 'dark' : 'light'} style={{ ...themeStyle(theme), width: W, height: H, transform: `scale(${scale})`, transformOrigin: '0 0' }}
+      <iframe ref={frame} title="Preview" tabIndex={-1} aria-hidden style={{ width: W, height: H, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0', pointerEvents: 'none', display: 'block' }} />
+      {doc && createPortal(
+      <div style={{ width: W, height: H }}
         className="pointer-events-none relative flex select-none flex-col overflow-hidden border border-line bg-bg text-fg">
         <div className="bt-top flex shrink-0 items-center gap-3 px-4 py-2.5">
           <span className="text-base font-bold">TurboMusic</span>
@@ -68,7 +95,7 @@ export function PreviewApp({ theme, ui, layout }: { theme: ThemeId; ui: UiStyleI
                 </div>))}
             </div>
           </div>
-          <div className="bt-menu absolute right-6 top-28 w-36 py-1 text-sm">
+          <div className="bt-menu absolute right-6 top-40 w-36 py-1 text-sm">
             {['Play next', 'Add to queue', 'Edit'].map((m, i) => <div key={m} className={cn('px-3 py-1.5', i === 0 && 'bg-accent/20')}>{m}</div>)}
           </div>
         </div>
@@ -79,7 +106,7 @@ export function PreviewApp({ theme, ui, layout }: { theme: ThemeId; ui: UiStyleI
           <span className="btn btn-accent text-sm">Pause</span>
         </div>
         {nav === 'dock' && <div className="bt-top mx-auto mb-2 flex shrink-0 gap-1 rounded-full px-2 py-1 text-sm">{pages.map((p, i) => <span key={p} className="bt-nav px-3 py-1 font-medium" aria-current={i === 1 ? 'page' : undefined}>{p}</span>)}</div>}
-      </div>
+      </div>, doc.body)}
     </div>
   );
 }
@@ -173,7 +200,7 @@ export function AppearancePanel() {
     <Section title="Appearance">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-6">
         {/* The preview stays in view beside the choices (on a phone: pinned above them), so a change can be seen before it is made. */}
-        <div className="sticky top-0 z-10 -mx-1 self-start bg-bg/90 px-1 pb-2 pt-1 backdrop-blur-sm max-lg:mx-auto max-lg:w-full max-lg:max-w-[19rem] lg:top-3 lg:order-last lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="sticky top-0 z-[1] -mx-1 self-start bg-bg/90 px-1 pb-2 pt-1 backdrop-blur-sm max-lg:mx-auto max-lg:w-full max-lg:max-w-[19rem] lg:top-3 lg:order-last lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <PreviewApp theme={hover.theme ?? settings.theme} ui={effectiveUi(shownUi) as UiStyleId} layout={hover.layout ?? layout} />
           <p className="mt-1.5 hidden h-[4.25rem] overflow-hidden text-xs leading-snug text-muted lg:block" aria-live="polite"><span className="font-medium text-fg">{lookDef?.label}.</span> {lookDef?.description} {layoutDef ? <span>Layout: {layoutDef.label}.</span> : null}</p>
         </div>
