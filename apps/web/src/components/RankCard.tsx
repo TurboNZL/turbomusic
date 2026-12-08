@@ -42,7 +42,7 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
       <div className="rk-body">
         <div className="rk-coverbox">
           <div className="rk-cover relative">
-            <Cover hash={t.cover} seed={t.albumTitle ?? t.title} className="h-full w-full">
+            <Cover hash={t.cover} seed={t.albumTitle ?? t.title} className="h-full w-full" radius="calc(var(--radius) * 0.6)">
             {!playing && t.file && <span className="absolute inset-0 flex items-center justify-center text-white/0 transition-colors" aria-hidden><span className="grid h-10 w-10 place-items-center rounded-full bg-black/35 text-white/80 backdrop-blur-sm"><Play size={18} fill="currentColor" /></span></span>}
             {playing && <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white"><Volume2 className="animate-pulse" size={28} /></span>}
             {(fx === 'win') && <span className="absolute inset-0 flex items-center justify-center bg-accent/45 text-accent-fg"><Check className="bt-vote-check" size={44} strokeWidth={3} /></span>}
