@@ -145,7 +145,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     }
     taken?.forEach((p, id) => { if (!pair.includes(id)) void p.then(release); });
     const prepare = setTimeout(() => { if (live) aheadFor(pair); }, 900); // once these two are on their way, the next two start loading
-    if (pendingTap.current != null) { const t = lib.trackById.get(pair[pendingTap.current]); pendingTap.current = null; if (t) setTimeout(() => previewRef.current(t), 0); }
+    if (pendingTap.current != null) { const t = lib.trackById.get(pair[pendingTap.current]); pendingTap.current = null; setFlash(null); if (t) setTimeout(() => previewRef.current(t), 0); }
     return () => { live = false; clearTimeout(prepare); map.forEach((p) => void p.then(release)); map.clear(); };
   }, [pairKey]); // eslint-disable-line react-hooks/exhaustive-deps
 

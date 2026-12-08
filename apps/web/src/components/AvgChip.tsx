@@ -9,7 +9,7 @@ export function AvgChip({ value, size = 'md', className }: { value: number | nul
     <span title={none ? 'No average yet' : `Average rating ${value!.toFixed(2)}`} className={cn('inline-flex items-center gap-1 rounded-full border border-line bg-surface font-bold tabular-nums', color,
       size === 'sm' && 'h-6 px-2 text-[10px]', size === 'md' && 'h-7 px-2.5 text-xs', size === 'lg' && 'h-9 px-3.5 text-lg', className)}>
       <span className="text-[0.7em] font-semibold uppercase tracking-wide text-muted">avg</span>
-      <Star size={size === 'lg' ? 16 : size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />{none ? '–' : value!.toFixed(1)}
+      <Star size={size === 'lg' ? 16 : size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />{none ? '?' : value!.toFixed(1)}
     </span>
   );
 }

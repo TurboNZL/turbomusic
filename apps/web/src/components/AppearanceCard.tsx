@@ -215,9 +215,10 @@ export function AppearancePanel() {
               <div role="radiogroup" aria-label={ui === 'expressive' ? 'Version' : 'Glass'} className="flex h-7 rounded-lg bg-raised p-0.5">
                 {(['clear', 'real'] as const).map((g) => (
                   <button key={g} role="radio" aria-checked={settings.glass === g} tabIndex={ui === 'liquid' || ui === 'expressive' ? 0 : -1} onClick={() => updateSettings({ glass: g })}
-                    className={cn('rounded-md px-3 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{ui === 'expressive' ? (g === 'real' ? 'Reference' : 'Standard') : g}</button>))}
+                    className={cn('rounded-md px-3 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{ui === 'expressive' ? (g === 'real' ? 'Standard' : 'Reference') : g}</button>))}
               </div>
-              <span className="truncate text-xs text-muted">{ui === 'expressive' ? (settings.glass === 'real' ? 'The Material 3 Expressive music player from the screenshots: pill mini player, tonal cards, connected groups.' : 'Springy shapes that morph on press.') : settings.glass === 'real' ? 'A close copy of the Liquid Glass docs: quiet dark or white bodies with a thin rim, a pill handle that becomes a lens.' : 'See-through glass over the page. Best over bold artwork.'}</span>
+              {ui === 'liquid' && <label className="flex items-center gap-1.5 text-xs" title="A strand of glass joins a button to the menu it opens. An approximation of the kit's neck; switch it off if it lags."><input type="checkbox" checked={settings.neck} onChange={(e) => updateSettings({ neck: e.target.checked })} />Neck</label>}
+              <span className="truncate text-xs text-muted">{ui === 'expressive' ? (settings.glass === 'real' ? 'Springy shapes that morph on press.' : 'The Material 3 Expressive music player from the screenshots: pill mini player, tonal cards, connected groups.') : settings.glass === 'real' ? 'A close copy of the Liquid Glass docs: quiet dark or white bodies with a thin rim, a pill handle that becomes a lens.' : 'See-through glass over the page. Best over bold artwork.'}</span>
             </div>
           </Row>
           <Row title="Colours" hint="Any colour works with any look.">

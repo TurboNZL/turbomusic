@@ -55,7 +55,7 @@ export function AlbumsPage() {
       <ListToolbar actions={<><HiddenToggle count={hiddenCount} on={showHidden} onChange={setShowHidden} noun="albums" /><PlayControls ids={playable} source={{ type: 'search', id: 'Albums' }} /></>} scope="albums" chips={chips} onChips={setChips} text={q} onText={setQ} sorts={ALBUM_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
       {page.view === 'list'
         ? <EntityList play={(id) => { const ids = (lib.albumById.get(id)?.trackIds ?? []).filter((t) => { const x = lib.trackById.get(t); return !!x && canPlay(x); }); if (ids.length) play(ids[0], ids, { type: 'album', id }); }} allIds={albums.map((a) => a.id)} trackIdsOf={(id) => lib.albumById.get(id)?.trackIds ?? []} hide={{ hidden: (id) => !!(lib.albumById.get(id) as { hidden?: boolean } | undefined)?.hidden, set: (id, v) => useStore.getState().patch('albums', id, { hidden: v }) }} rows={shownAlbums.map((a) => ({ id: a.id, to: `/albums/${a.id}`, cover: a.cover, seed: a.title, title: a.title, sub: <ArtistLinks leads={a.leads} />,
-            meta: <span className="inline-flex items-center gap-2">{a.releaseDate?.slice(0, 4)}{a.releaseDate ? ' · ' : ''}{plural(a.trackIds.length, 'track')}{a.rating != null && <AvgChip value={a.rating} size="sm" />}</span>, menu: menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id) }))} />
+            meta: <span className="inline-flex items-center gap-2">{a.releaseDate?.slice(0, 4)}{a.releaseDate ? ' · ' : ''}{plural(a.trackIds.length, 'track')}<AvgChip value={a.rating ?? null} size="sm" /></span>, menu: menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id) }))} />
         : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--grid-min), 1fr))' }}>
             {shownAlbums.map((a) => (
               <div key={a.id} className="bt-tile group" onContextMenu={(e) => menu.onContextMenu(itemsFor(a), `Actions for ${a.title}`, a.id)(e)}>
@@ -63,7 +63,7 @@ export function AlbumsPage() {
                   <Cover hash={a.cover} seed={a.title} className="transition-transform group-hover:scale-[1.02]" />
                   <div className="bt-cap-t mt-2 truncate text-sm font-medium">{a.title}</div>
                 </Link>
-                <div className="bt-cap flex justify-between text-xs text-muted"><span className="truncate"><ArtistLinks leads={a.leads} /></span>{a.rating != null && <AvgChip value={a.rating} size="sm" />}</div>
+                <div className="bt-cap flex justify-between text-xs text-muted"><span className="truncate"><ArtistLinks leads={a.leads} /></span><AvgChip value={a.rating ?? null} size="sm" /></div>
               </div>
             ))}
           </div>}

@@ -20,7 +20,7 @@ html, body { overflow-x: hidden; overscroll-behavior-x: none; }
 @keyframes bt-vote-check { 0% { transform: scale(0.2) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.25) rotate(4deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
 [data-flung] { animation: none !important; }
 .bt-vote-win { animation: bt-vote-win var(--vote-ms, 440ms) var(--ease) both; position: relative; z-index: 1; }
-.bt-vote-lose { animation: bt-vote-lose var(--vote-ms, 440ms) var(--ease) both; pointer-events: none; }
+.bt-vote-lose { animation: bt-vote-lose var(--vote-ms, 440ms) var(--ease) both; }
 .bt-vote-equal { animation: bt-vote-equal var(--vote-ms, 440ms) var(--ease) both; }
 .bt-vote-check { animation: bt-vote-check calc(var(--vote-ms, 440ms) * 0.9) var(--ease) both; }
 /* "Go to track" flashes the row it lands on */
