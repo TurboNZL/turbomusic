@@ -974,3 +974,6 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 
 ## Session addendum: glass buttons (2026-12-08, pushed to `main`; engine 1cb7a91; motion checked in real Chromium, drag on a real pointer/GPU NOT run)
 - Liquid Glass **Real** buttons now swell on hover (1.04), grow on press (1.08) and can be dragged: they follow the pointer through a rubber band, stretch along the pull and swing back like gel (the kit's own spring and pull numbers, `effects/glassButtons.ts` in the engine). It moves the real `.btn` with CSS `scale`/`translate`; the kit's WebGL lens over buttons is not ported (it needs a page snapshot per button and caused the old lag). Open: fold-back on menu close and the gooey neck; M3E circular progress, shapes, HCT.
+
+## Session addendum: menu fold-back (2026-12-08, pushed to `main`; engine pinned in `.turboengine.json`; checked in real Chromium on a track row's right-click menu)
+- Liquid Glass Real menus now fold back into their trigger on close: `useMenu` (`Menu.tsx`) keeps the last menu mounted for 300 ms with `data-leaving` (only for Liquid + Real, not under reduced motion); the engine's `lg-fold` reverses the unfold clip-path. The Add menu in `Layout.tsx` is its own component and does not fold yet. Gooey neck, M3E circular progress, shape library and HCT are still open.

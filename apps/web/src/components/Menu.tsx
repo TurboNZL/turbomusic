@@ -52,7 +52,7 @@ function inTriangle(p: { x: number; y: number }, a: { x: number; y: number }, b:
  * visible. The flyout is kept on screen (it flips to the left side when the right has no room), and a pointer that is
  * heading for it may cross the rows in between without it closing (a grace delay plus the "safe triangle" test).
  */
-export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
+export function ContextMenu({ at, onClose, leaving = false }: { at: MenuAt; onClose: () => void; leaving?: boolean }) {
   const nav = useNavigate();
   // a counter row keeps its own running total, since the menu's items were built when it opened
   const [deltas, setDeltas] = useState<Record<string, number>>({});
@@ -107,7 +107,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
     else if (cur) later(heading ? 260 : 80, () => closeFrom(d));
     else clear();
   };
-  const api = { stacked, at, nav, onClose, deltas, setDeltas, flipped, setFlipped, chain, hover, openAt, closeFrom, clear, pointer, leavePt, panels };
+  const api = { leaving, stacked, at, nav, onClose, deltas, setDeltas, flipped, setFlipped, chain, hover, openAt, closeFrom, clear, pointer, leavePt, panels };
   if (stacked) {
     const d = chain.length;
     const parent = d ? itemsOf(d - 1)[chain[d - 1].index] : undefined;
@@ -124,6 +124,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
 }
 
 type Api = {
+  leaving?: boolean;
   stacked: boolean;
   at: MenuAt; nav: (to: string) => void; onClose: () => void;
   deltas: Record<string, number>; setDeltas: React.Dispatch<React.SetStateAction<Record<string, number>>>;
@@ -152,7 +153,7 @@ function Panel({ depth, items, api, anchor, content, back }: { depth: number; it
   }, [at.x, at.y, anchor, items]);
   const origin = anchor ? `${pos.side === 'right' ? 0 : '100%'} ${Math.max(0, anchor.top + anchor.height / 2 - pos.top)}px` : `${Math.max(0, at.x - pos.left)}px ${Math.max(0, at.y - pos.top)}px`;
   return createPortal(
-    <div ref={(el) => { ref.current = el; api.panels.current[depth] = el; }} role="menu" aria-label={at.label} data-menu-panel={depth}
+    <div ref={(el) => { ref.current = el; api.panels.current[depth] = el; }} role="menu" aria-label={at.label} data-menu-panel={depth} data-leaving={api.leaving ? '' : undefined}
       className={`bt-menu fixed ${depth ? 'z-[61]' : 'z-[60]'} max-h-[calc(100dvh-1rem)] w-60 overflow-y-auto overscroll-contain py-1 [-webkit-overflow-scrolling:touch]`}
       style={{ left: pos.left, top: pos.top, touchAction: 'pan-y', transformOrigin: origin }}
       onPointerEnter={api.clear}
@@ -202,6 +203,17 @@ function Panel({ depth, items, api, anchor, content, back }: { depth: number; it
 export function useMenu() {
   const [at, setAt] = useState<MenuAt | null>(null);
   const close = useCallback(() => setAt(null), []);
+  // Liquid Glass Real folds a menu back into its button: keep drawing the last menu for a moment, marked as leaving
+  const last = useRef<MenuAt | null>(null);
+  const [ghost, setGhost] = useState<MenuAt | null>(null);
+  useEffect(() => {
+    if (at) { last.current = at; setGhost(null); return; }
+    const h = document.documentElement;
+    if (!last.current || h.dataset.glass !== 'real' || h.dataset.ui !== 'liquid' || matchMedia('(prefers-reduced-motion: reduce)').matches) { last.current = null; return; }
+    setGhost(last.current); last.current = null;
+    const t = window.setTimeout(() => setGhost(null), 300);
+    return () => window.clearTimeout(t);
+  }, [at]);
   // the button that opened the menu keeps an "open" mark for as long as the menu is up (themes keep its pressed shape)
   const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -218,6 +230,6 @@ export function useMenu() {
       // 'right' hangs the menu from a ⋯ button at the right edge of a row; 'left' opens it straight under the button's own left edge
       setAt((cur) => (cur?.key === key ? null : { x: align === 'left' ? r.left : r.right - 224, y: r.bottom + 4, items, label, key }));
     },
-    element: at ? <ContextMenu at={at} onClose={close} /> : null,
+    element: at ? <ContextMenu at={at} onClose={close} /> : ghost ? <ContextMenu key="ghost" at={ghost} onClose={close} leaving /> : null,
   };
 }
