@@ -10,7 +10,6 @@ import { useLyrics } from '../lib/lyrics.ts';
 import { estimateLines, activeLine } from '../lib/lrc.ts';
 import { cn, fmtTime } from '../lib/cn.ts';
 import { ArtistLinks } from './ArtistLinks.tsx';
-import { Rating } from './Rating.tsx';
 import { RateBlock } from './RateBlock.tsx';
 import { useEditor } from '../lib/editor.ts';
 import { useStore } from '../lib/store.ts';
@@ -207,15 +206,12 @@ export function NowPlaying() {
           <button className="btn" title="Next" onClick={v.next}><SkipForward size={20} /></button>
         </div>
         {/* the rest of the expanded player: rating, thumbs and memories, volume, info and the queue */}
-        {ctl === 'full' && <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <Rating track={track} />
+        {ctl === 'full' && <div className="flex items-center justify-center gap-3 max-sm:flex-wrap">
           <RateBlock track={track} />
-          <label className="flex items-center gap-2 text-muted"><Volume2 size={16} className="shrink-0" />
-            <input type="range" aria-label="Volume" className="bt-range bt-hit w-28" style={{ '--p': `${Math.min(100, v.volume * 100)}%` } as React.CSSProperties} min={0} max={1} step={0.01} value={v.volume} onChange={(e) => v.setVolume(Number(e.target.value))} /></label>
-          <div className="flex gap-1">
-            <button type="button" className="btn btn-ghost !p-2" title="Track info" aria-label="Track info" onClick={() => { setNow(false); useEditor.getState().open({ kind: 'track-details', id: track.id }); }}><Info size={16} /></button>
-            <Link to="/queue" className="btn btn-ghost !p-2" title="The queue" aria-label="The queue" onClick={() => setNow(false)}><ListOrdered size={16} /></Link>
-          </div>
+          <label className="flex items-center gap-1.5 text-muted max-sm:hidden"><Volume2 size={16} className="shrink-0" />
+            <input type="range" aria-label="Volume" className="bt-range bt-hit w-24" style={{ '--p': `${Math.min(100, v.volume * 100)}%` } as React.CSSProperties} min={0} max={1} step={0.01} value={v.volume} onChange={(e) => v.setVolume(Number(e.target.value))} /></label>
+          <button type="button" className="btn btn-ghost !p-2" title="Track info" aria-label="Track info" onClick={() => { setNow(false); useEditor.getState().open({ kind: 'track-details', id: track.id }); }}><Info size={16} /></button>
+          <Link to="/queue" className="btn btn-ghost !p-2" title="The queue" aria-label="The queue" onClick={() => setNow(false)}><ListOrdered size={16} /></Link>
         </div>}
       </footer>}
     </div>
