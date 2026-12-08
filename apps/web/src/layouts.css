@@ -99,3 +99,6 @@
   :is(html, div)[data-ui="liquid"] .bt-player.bt-shell.bt-shell { bottom: calc(12px + var(--bt-bar-h, 3.9rem) + 10px); }
   :is(html, div)[data-ui="liquid"] main.has-player { padding-bottom: calc(var(--bt-bar-h, 3.9rem) + 8.5rem); }
 }
+
+/* Liquid Glass: the player and the bar under it are two slabs of the same width, inset the same, with the same corner radius, so they read as a pair. */
+:is(html, div)[data-ui="liquid"] .bt-tabbar.bt-shell.bt-shell { border-radius: 30px; }
