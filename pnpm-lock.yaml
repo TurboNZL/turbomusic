@@ -182,7 +182,7 @@ importers:
         version: 6.30.6(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       turbothemes:
         specifier: github:TurboNZL/turboengine#path:/themes
-        version: https://codeload.github.com/TurboNZL/turboengine/tar.gz/dfda5f22605d6b2fc195bec1fab3f898194a2af1#path:/themes
+        version: https://codeload.github.com/TurboNZL/turboengine/tar.gz/2535cca6a644526ee240cef965393811a975ec51#path:/themes
       zustand:
         specifier: ^5.0.13
         version: 5.0.13(@types/react@19.2.8)(react@19.2.3)
@@ -2522,8 +2522,8 @@ packages:
     engines: {node: '>=18.0.0'}
     hasBin: true
 
-  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/dfda5f22605d6b2fc195bec1fab3f898194a2af1#path:/themes:
-    resolution: {path: /themes, tarball: https://codeload.github.com/TurboNZL/turboengine/tar.gz/dfda5f22605d6b2fc195bec1fab3f898194a2af1}
+  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/2535cca6a644526ee240cef965393811a975ec51#path:/themes:
+    resolution: {path: /themes, tarball: https://codeload.github.com/TurboNZL/turboengine/tar.gz/2535cca6a644526ee240cef965393811a975ec51}
     version: 1.0.0
     engines: {node: '>=22.6'}
     hasBin: true
@@ -4921,7 +4921,7 @@ snapshots:
       fsevents: 2.3.3
     optional: true
 
-  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/dfda5f22605d6b2fc195bec1fab3f898194a2af1#path:/themes: {}
+  turbothemes@https://codeload.github.com/TurboNZL/turboengine/tar.gz/2535cca6a644526ee240cef965393811a975ec51#path:/themes: {}
 
   type-fest@0.13.1:
     optional: true
