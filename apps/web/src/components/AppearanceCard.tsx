@@ -215,9 +215,9 @@ export function AppearancePanel() {
               <div role="radiogroup" aria-label={ui === 'expressive' ? 'Version' : 'Glass'} className="flex h-7 rounded-lg bg-raised p-0.5">
                 {(['clear', 'real'] as const).map((g) => (
                   <button key={g} role="radio" aria-checked={settings.glass === g} tabIndex={ui === 'liquid' || ui === 'expressive' ? 0 : -1} onClick={() => updateSettings({ glass: g })}
-                    className={cn('rounded-md px-3 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{ui === 'expressive' ? (g === 'real' ? 'Material Web' : 'Standard') : g}</button>))}
+                    className={cn('rounded-md px-3 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{ui === 'expressive' ? (g === 'real' ? 'Reference' : 'Standard') : g}</button>))}
               </div>
-              <span className="truncate text-xs text-muted">{ui === 'expressive' ? (settings.glass === 'real' ? 'Testing: buttons, state layers and elevation after Google\'s material-web.' : 'Springy shapes that morph on press.') : settings.glass === 'real' ? 'Same glass as Clear; the place new glass ideas are tried first.' : 'See-through glass over the page. Best over bold artwork.'}</span>
+              <span className="truncate text-xs text-muted">{ui === 'expressive' ? (settings.glass === 'real' ? 'The Material 3 Expressive music player from the screenshots: pill mini player, tonal cards, connected groups.' : 'Springy shapes that morph on press.') : settings.glass === 'real' ? 'A close copy of the Liquid Glass docs: quiet dark or white bodies with a thin rim, a pill handle that becomes a lens.' : 'See-through glass over the page. Best over bold artwork.'}</span>
             </div>
           </Row>
           <Row title="Colours" hint="Any colour works with any look.">
