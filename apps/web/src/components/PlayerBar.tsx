@@ -82,8 +82,8 @@ export function PlayerBar() {
               {v.remote && <div className="flex items-center gap-1 truncate text-[11px] font-medium text-accent"><Cast size={11} />Playing on {v.remote.name}</div>}
             </div>
             <button type="button" className="btn btn-ghost !p-1.5 shrink-0 max-md:hidden" title="Track info" aria-label="Track info" onClick={() => edit({ kind: 'track-details', id: track.id })}><Info size={16} /></button>
-            <div className="hidden xl:block"><Rating track={track} size="sm" /></div>
-            <RateBlock track={track} className="hidden md:grid" />
+            <div className="hidden 2xl:block"><Rating track={track} size="sm" /></div>
+            <RateBlock track={track} className="hidden 2xl:grid" />
           </>}
         </div>
         <div className="flex shrink-0 flex-col items-center gap-1 md:flex-1">
