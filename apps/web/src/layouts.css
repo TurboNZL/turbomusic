@@ -54,7 +54,7 @@
   [data-layout="topbar"] .bt-topin .bt-search { flex: 0 0 14rem; margin-left: auto; }
   [data-layout="topbar"] .bt-content { max-width: none; }
 }
-@media (min-width: 768px) and (max-width: 1199.98px) {
+@media (min-width: 768px) and (max-width: 1799.98px) {
   [data-layout="topbar"] .bt-topin { flex-wrap: wrap; row-gap: 0.5rem; }
   [data-layout="topbar"] .bt-toplinks { order: 2; flex: 1 0 100%; }
   [data-layout="topbar"] .bt-topin .bt-search { flex: 1 1 8rem; margin-left: 0; }
@@ -64,6 +64,9 @@
 [data-layout="topbar"] .bt-toplink:hover { color: hsl(var(--fg)); background: hsl(var(--hover)); }
 [data-layout="topbar"] .bt-toplink[aria-current="page"] { color: hsl(var(--fg)); background: color-mix(in srgb, hsl(var(--accent)) 24%, hsl(var(--raised))); box-shadow: inset 0 0 0 1px color-mix(in srgb, hsl(var(--accent)) 40%, transparent); }
 [data-layout="topbar"] .bt-toplinks { gap: 0.25rem; }
+/* Liquid Glass: the second row of tabs is a floating capsule like the dock, not loose words on the bar */
+:is(html, div)[data-ui="liquid"][data-layout="topbar"] .bt-toplinks { align-self: stretch; padding: 4px; border-radius: 9999px; background: color-mix(in srgb, hsl(var(--fg)) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, hsl(var(--fg)) 14%, transparent), inset 0 1px 0 color-mix(in srgb, hsl(var(--fg)) 22%, transparent), 0 8px 24px -10px rgb(0 0 0 / .5); -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8); scrollbar-width: none; }
+:is(html, div)[data-ui="liquid"][data-layout="topbar"] .bt-toplinks::-webkit-scrollbar { display: none; }
 
 /* ---- dock ---- */
 /* Bottom dock: on a wide window every page has its own button and the bar fills the bottom edge (no "More"); only Liquid Glass draws it as a floating pill, and that is the theme's own rule */
