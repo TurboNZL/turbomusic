@@ -37,10 +37,10 @@ export function RateBlock({ track, className }: { track: Track; className?: stri
       <button type="button" className={cn('btn !px-0 !py-1.5', mine?.dir === -1 && 'text-bad')} title="Thumbs down: nudges this track's Elo down" aria-label="Thumbs down" onClick={() => thumb(-1)}>
         <ThumbsDown key={mine?.dir === -1 ? mine.n : 'd'} size={15} className={mine?.dir === -1 ? 'bt-thumb-pulse' : undefined} />
       </button>
-      <div className="col-span-2 grid grid-cols-[1.6rem_1fr_1.6rem] items-center rounded-theme border border-line/70 bg-raised/40 text-xs">
-        <button type="button" className="btn btn-ghost !p-1" title="Remove a memory" aria-label="Remove a memory" disabled={memories < 1} onClick={() => removeMemory(track.id, { defer: true })}><Minus size={12} /></button>
-        <span className="text-center font-semibold tabular-nums" title="Memories">{memories}</span>
-        <button type="button" className="btn btn-ghost !p-1" title="Add a memory" aria-label="Add a memory" onClick={() => addMemory(track.id, { defer: true })}><Plus size={12} /></button>
+      <div role="group" aria-label="Memories" className="bt-mem col-span-2 flex items-stretch overflow-hidden rounded-theme border border-line/70 bg-raised/40 text-xs">
+        <button type="button" className="bt-mem-b grid w-[1.7rem] place-items-center transition-colors hover:bg-hover disabled:opacity-35 disabled:hover:bg-transparent" title="Remove a memory" aria-label="Remove a memory" disabled={memories < 1} onClick={() => removeMemory(track.id, { defer: true })}><Minus size={12} /></button>
+        <span className="flex-1 select-none py-1 text-center font-semibold tabular-nums" title="Memories">{memories}</span>
+        <button type="button" className="bt-mem-b grid w-[1.7rem] place-items-center transition-colors hover:bg-hover" title="Add a memory" aria-label="Add a memory" onClick={() => addMemory(track.id, { defer: true })}><Plus size={12} /></button>
       </div>
     </div>
   );
