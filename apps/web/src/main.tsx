@@ -13,6 +13,7 @@ import { startServerAppIfWanted } from './lib/serverApp.ts';
 import { startPresence } from './lib/discordPresence.ts';
 import { useStore } from './lib/store.ts';
 import { startHaptics } from './lib/haptics.ts';
+import { startFeedback } from './lib/feedback/start.ts';
 import { pairFromSearch } from './lib/pairCode.ts';
 import { syncNativeServer } from './lib/native.ts';
 
@@ -23,6 +24,7 @@ startSpotifySdkIfWanted();
 startSpotifyMirror();
 startServerAppIfWanted();
 startHaptics();
+startFeedback();
 startPresence();
 // the Android app's car interface needs the server address too; the app's own page is served from a private address, so a blank URL means "this origin"
 {

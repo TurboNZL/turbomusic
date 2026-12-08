@@ -24,6 +24,10 @@ export interface DeviceSettings {
   themeUpdates: boolean;
   /** a GitHub token with read access to the themes repository, if that is private; '' = none */
   themesToken: string;
+  /** feedback toolbar: draw and note on the app, send to a private repo */
+  feedbackOn: boolean;
+  feedbackRepo: string;
+  feedbackToken: string;
   /** Liquid Glass variant: Regular adapts to what is behind it, Clear is see-through with a dimming layer */
   glass: 'regular' | 'clear';
   /** picture behind the page; the picture itself is kept apart (turbothemes keeps it in localStorage) */
@@ -131,7 +135,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'turbomusic', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', glass: 'regular', wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'turbomusic', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'regular', wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   s.eqBands = cleanBands(s.eqBands);
   s.eqPreamp = Math.min(12, Math.max(-12, Number(s.eqPreamp) || 0));

@@ -31,6 +31,7 @@ import { GuidesTab } from '../components/GuidesTab.tsx';
 import { ServerUpdateCard } from '../components/ServerUpdate.tsx';
 import { replayOnboarding } from '../components/Onboarding.tsx';
 import { RelayCard } from '../components/RelayCard.tsx';
+import { FeedbackCard } from '../components/FeedbackCard.tsx';
 import { ConnectionTokens, PairDevice, ServerHealthCard } from '../components/ServerHealthCard.tsx';
 import { AppUpdatesCard, DiscordCard, GraphicsLine, MigrateCard } from '../components/AppSettings.tsx';
 
@@ -176,6 +177,7 @@ export function SettingsPage() {
       <Section title="Welcome tour"><p className="mb-2 text-sm text-muted">Shows the first-run setup again (it does not change anything until you finish a step).</p><button className="btn" onClick={replayOnboarding}>Replay the welcome tour</button></Section>
       <ServerAppCard />
       <Section title="Relay: follow another server"><RelayCard /></Section>
+      <Section title="Feedback toolbar"><FeedbackCard /></Section>
       <DiscordCard />
       </>}
 
