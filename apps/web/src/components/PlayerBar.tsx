@@ -87,7 +87,7 @@ export function PlayerBar() {
           </>}
         </div>
         <div className="flex shrink-0 flex-col items-center gap-1 md:flex-1">
-          <div className="flex items-center gap-2">
+          <div className="bt-ptransport flex items-center gap-2">
             <button className="btn-ghost btn !p-2" title="Previous" onClick={v.prev}><SkipBack size={18} /></button>
             <button className="bt-play btn btn-accent !rounded-full !p-2.5" data-playing={v.playing || undefined} title={v.loading ? 'Loading…' : v.playing ? 'Pause' : 'Play'} aria-busy={v.loading || undefined} onClick={v.toggle}>{v.loading ? <Loader2 size={18} className="animate-spin" /> : v.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
             <button className="btn-ghost btn !p-2" title="Next" onClick={v.next}><SkipForward size={18} /></button>

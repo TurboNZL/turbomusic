@@ -27,8 +27,8 @@ export function ListToolbar<K extends string>({ actions, scope, chips, onChips, 
         <SortControl sorts={sorts} sort={sort} dir={dir} onSort={onSort} onFlip={onFlip} />
         {views.length > 1 && (
           <div className="bt-btngroup flex gap-px" role="group" aria-label="View">
-            <button type="button" className={cn('btn !h-8 !min-h-0 !rounded-r-none transition-[padding] duration-200', view === 'grid' ? 'btn-accent !px-5' : '!px-2.5')} aria-pressed={view === 'grid'} onClick={() => onView('grid')} title="Covers"><LayoutGrid size={15} /></button>
-            <button type="button" className={cn('btn !h-8 !min-h-0 !rounded-l-none transition-[padding] duration-200', view === 'list' ? 'btn-accent !px-5' : '!px-2.5')} aria-pressed={view === 'list'} onClick={() => onView('list')} title="List"><List size={15} /></button>
+            <button type="button" className={cn('btn !h-8 !min-h-0 !rounded-r-none transition-[padding] duration-200', view === 'grid' ? 'btn-accent !px-2.5' : '!px-2.5')} aria-pressed={view === 'grid'} onClick={() => onView('grid')} title="Covers"><LayoutGrid size={15} /></button>
+            <button type="button" className={cn('btn !h-8 !min-h-0 !rounded-l-none transition-[padding] duration-200', view === 'list' ? 'btn-accent !px-2.5' : '!px-2.5')} aria-pressed={view === 'list'} onClick={() => onView('list')} title="List"><List size={15} /></button>
           </div>)}
       </div>
     </div>

@@ -107,17 +107,21 @@ const ADD: { label: string; icon: typeof Plus; target: EditTarget }[] = [
 function AddMenu() {
   const [open, setOpen] = useState(false);
   const edit = useEditor((s) => s.open);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    // a press anywhere outside closes it (a full-screen backdrop inside the top bar's stacking context never reached the page)
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('blur', () => setOpen(false));
+    return () => { window.removeEventListener('keydown', h); window.removeEventListener('pointerdown', away, true); };
   }, [open]);
   return (
-    <div className="relative">
+    <div className="relative" ref={box}>
       <button type="button" className="btn btn-accent bt-add" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Plus size={16} /><span className="hidden sm:inline">Add</span></button>
       {open && <>
-        <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
         <div role="menu" className="bt-menu absolute right-0 z-30 mt-2 w-64 origin-top-right overflow-hidden py-1">
           {ADD.map(({ label, icon: Icon, target }) => (
             <button key={label} role="menuitem" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm" onClick={() => { setOpen(false); edit(target); }}><Icon size={16} />{label}</button>))}
