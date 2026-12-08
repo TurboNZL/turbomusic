@@ -963,3 +963,4 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 
 ## Session addendum: M3E slider (2026-12-08, pushed to `main`; engine 183183f; checked in real Chromium, rest and held)
 - Expressive's non-seek sliders are now the Material 3 Expressive selection slider from `@m3e/web` 2.14.1 tokens: `effects/m3eSlider.ts` overlays active/inactive tracks (full outer, 2 px inner corners), a 4 px handle with 6 px gaps that narrows to 2 px held, a stop dot and a 48x44 value label while held. Replaces the old `slider-bubble`. Documented in the engine's `themes/docs/M3E.md`. Still to port: circular wavy progress, shape morphs/35-shape library, HCT colour, the kit's Liquid Glass switch/checkbox/buttons.
+- **Glass Switch and Checkbox** (engine ad703fe): the kit's own, on plain checkbox inputs in Liquid Glass Real (`glassControls.ts`); seen mid-flip in Chromium (software WebGL).
