@@ -17,9 +17,9 @@ export function Rating({ track, size = 'md' }: { track: Track; size?: 'sm' | 'md
       className={cn('box-border inline-flex shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded-full border border-line bg-surface font-bold tabular-nums', color,
         size === 'sm' && 'h-6 w-[3.8rem] text-[10px]', size === 'md' && 'h-7 w-[4.4rem] text-xs', size === 'lg' && 'h-8 w-[5.2rem] text-sm')}>
       <Star size={size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />
-      {/* fixed slots: the label and the count never move, whatever the numbers are */}
-      <span className="inline-block w-[3ch] text-center">{label}</span>
-      <span className={cn('inline-block text-center font-mono font-normal leading-none text-muted', size === 'sm' ? 'w-3.5' : size === 'md' ? 'w-[1.15rem]' : 'w-6', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{comparisons > 0 ? countText : ''}</span>
+      {/* the label is always centred; the count only takes room once there is one */}
+      <span className="inline-flex h-full items-center justify-center text-center leading-none" style={{ minWidth: '3ch' }}>{label}</span>
+      {comparisons > 0 && <span className={cn('inline-flex h-full items-center justify-center text-center font-mono font-normal leading-none text-muted', size === 'sm' ? 'w-3.5' : size === 'md' ? 'w-[1.15rem]' : 'w-6', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{countText}</span>}
     </span>
   );
 }
