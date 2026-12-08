@@ -906,3 +906,5 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 - Full-screen player: popstate (mobile back) closes it, swipe down outside lyrics closes it, swipe up on the player bar opens it; the Screensaver / Hide / Pin buttons are gone. Still open: declutter the all-controls block, divider behind the floating bar, corner-radius audit, Liquid Glass depth pass.
 - Follow-up: full-screen all-controls row is now thumbs/memories, volume (hidden on phones), info, queue; Expressive tab bar is a rounded slab with no hairline under the player; engine pin 3ee78be.
 - Liquid Glass depth pass (engine 51de896): layered contact/mid/ambient shadows and a thickness edge on bars, higher menus/windows; Rank card covers use a radius nested inside the card's (`calc(var(--radius) * .6)`). Checked in Chromium at 1280 px.
+
+- **Liquid Glass top bar line (2026-12-08)**: my depth pass put the real-glass rim/shadow on `.bt-top`, drawing hard straight lines on the transparent full-width bar; removed (engine 86d3728, app repinned). Seen clean in the side layout; the Bottom dock layout was not re-screenshotted.
