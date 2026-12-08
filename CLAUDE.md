@@ -897,3 +897,4 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 - **Expressive album art** is plain 20 px rounded corners again (the cookie mask looked odd; engine dfda5f2). Page headers and list cards in Expressive are still open.
 - **Expressive lists**: rows are segmented tonal tiles (2 px apart, 24 px corners at the ends of a run, 8 px between; selected/current row is the primary container); engine 2535cca. Page headers were already large wide-axis titles. Still open in Expressive: grid cards, dialogs.
 - **Expressive grid cards**: covers have 28 px corners (20 px on hover); dialogs already match (checked); engine c0d3937.
+- **Expressive sliders**: volume/EQ/other ranges get the round dot handle too (engine f5845a5). Memories buttons were compared across the six looks at 2x: all readable; only Expressive is re-toned.
