@@ -908,3 +908,8 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 - Liquid Glass depth pass (engine 51de896): layered contact/mid/ambient shadows and a thickness edge on bars, higher menus/windows; Rank card covers use a radius nested inside the card's (`calc(var(--radius) * .6)`). Checked in Chromium at 1280 px.
 
 - **Liquid Glass top bar line (2026-12-08)**: my depth pass put the real-glass rim/shadow on `.bt-top`, drawing hard straight lines on the transparent full-width bar; removed (engine 86d3728, app repinned). Seen clean in the side layout; the Bottom dock layout was not re-screenshotted.
+
+## Session addendum: layout sweep (2026-12-08, pushed to `main`; CSS only; looked at in real Chromium at 1280 px, library empty in the seed so lists were not judged)
+- Swept Liquid Glass and Expressive through all five layouts. **Top tabs layout clipped its tabs at 1280 px** ("Pla…"): the second row only started below 1200 px; it now starts below 1800 px (`layouts.css`), and on Liquid Glass that row is a glass capsule like the dock. The straight top-bar line is gone in the side, dock and top-tabs layouts.
+- The owner asked why "real" Liquid Glass does not use a React library (liquid-glass-react and cousins). Answer given: they use the same SVG displacement + backdrop-filter technique as `liquidGlass.ts`, are per-element React wrappers, and are Chromium-only for refraction too, so they would not add realism and would fork the framework-free engine. Offered: compare any specific package or demo side by side and port what it does better. Not yet compared.
+- Seen but not changed: Expressive's Standard v1 (toolbar) layout clips the logo at the top of its side bar; the seed has no albums, so cards and rows still need judging with data.
