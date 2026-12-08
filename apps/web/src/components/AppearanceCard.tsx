@@ -186,11 +186,11 @@ export function AppearancePanel() {
             <div className={cn('flex h-7 flex-wrap items-center gap-x-3 overflow-hidden text-sm', ui !== 'liquid' && 'invisible')} aria-hidden={ui !== 'liquid'}>
               <span className="font-medium">Glass</span>
               <div role="radiogroup" aria-label="Glass" className="flex h-7 rounded-lg bg-raised p-0.5">
-                {(['regular', 'clear'] as const).map((g) => (
+                {(['real', 'regular', 'clear'] as const).map((g) => (
                   <button key={g} role="radio" aria-checked={settings.glass === g} tabIndex={ui === 'liquid' ? 0 : -1} onClick={() => updateSettings({ glass: g })}
                     className={cn('rounded-md px-3 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{g}</button>))}
               </div>
-              <span className="truncate text-xs text-muted">{settings.glass === 'clear' ? 'More see-through. Best over bold artwork.' : 'Adapts to what is behind it.'}</span>
+              <span className="truncate text-xs text-muted">{settings.glass === 'clear' ? 'More see-through. Best over bold artwork.' : settings.glass === 'regular' ? 'Adapts to what is behind it.' : 'Bends the light like the real thing.'}</span>
             </div>
           </Row>
           <Row title="Colours" hint="Any colour works with any look.">
