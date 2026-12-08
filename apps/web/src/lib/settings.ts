@@ -29,7 +29,7 @@ export interface DeviceSettings {
   feedbackRepo: string;
   feedbackToken: string;
   /** Liquid Glass variant: Regular adapts to what is behind it, Clear is see-through with a dimming layer */
-  glass: 'regular' | 'clear' | 'real';
+  glass: 'regular' | 'clear' | 'real' | 'water';
   /** picture behind the page; the picture itself is kept apart (turbothemes keeps it in localStorage) */
   wallpaper: boolean;
   wallpaperDarkness: number;
