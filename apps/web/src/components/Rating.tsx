@@ -14,8 +14,8 @@ export function Rating({ track, size = 'md' }: { track: Track; size?: 'sm' | 'md
   const color = unrated ? 'text-muted' : track.tenStarRank ? 'text-top' : r >= 7 ? 'text-good' : r >= 4 ? 'text-warn' : 'text-bad';
   return (
     <span title={`${comparisons} comparisons · score ${Math.round(track.elo)}${track.thumbs ? ` · ${track.thumbs > 0 ? '+' : ''}${track.thumbs} thumbs` : ''}`}
-      className={cn('inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-line bg-surface font-bold tabular-nums', color,
-        size === 'sm' && 'h-6 w-[3.6rem] text-[10px]', size === 'md' && 'h-7 w-[4.4rem] text-xs', size === 'lg' && 'h-8 w-[5.2rem] text-sm')}>
+      className={cn('box-border inline-flex shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded-full border border-line bg-surface font-bold tabular-nums', color,
+        size === 'sm' && 'h-6 w-[3.8rem] text-[10px]', size === 'md' && 'h-7 w-[4.4rem] text-xs', size === 'lg' && 'h-8 w-[5.2rem] text-sm')}>
       <Star size={size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />
       {/* fixed slots: the label and the count never move, whatever the numbers are */}
       <span className="inline-block w-[3ch] text-center">{label}</span>

@@ -117,9 +117,9 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
             <button className="p-1 text-muted hover:text-fg" title="Play last" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last', fromLabel)}><ListEnd size={15} /></button>
           </div>
           <button data-menu-trigger className="p-1 text-muted hover:text-fg" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
-          <div className="flex w-[3.7rem] shrink-0 justify-end sm:w-20">{selectable
+          <div className="flex w-[3.8rem] shrink-0 justify-end sm:w-20">{selectable
             ? <button type="button" data-keepsel aria-pressed={sel.has(t.id)} title="Click to select this song (Shift for a range, Ctrl for several)" onClick={(e) => sel.click(t.id, e)} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
-                className={cn('inline-flex rounded-full leading-none', sel.has(t.id) && 'outline outline-2 outline-offset-2 outline-accent')}><Rating track={t} size="sm" /></button>
+                className={cn('inline-flex rounded-full p-0 leading-none', sel.has(t.id) && 'outline outline-2 -outline-offset-1 outline-accent')}><Rating track={t} size="sm" /></button>
             : <Rating track={t} size="sm" />}</div>
           {extra?.(t, i)}
         </div>
