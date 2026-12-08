@@ -191,9 +191,9 @@ export function NowPlaying() {
           <input type="range" aria-label="Seek" className="bt-range bt-hit flex-1" style={{ '--p': `${v.duration > 0 ? Math.min(100, (v.time / v.duration) * 100) : 0}%` } as React.CSSProperties} min={0} max={v.duration || 1} step={0.1} value={v.time} onChange={(e) => v.seek(Number(e.target.value))} />
           <span className="w-10">{fmtTime(v.duration)}</span>
         </div>
-        <div className="flex items-center justify-center gap-3">
+        <div className="bt-now-transport flex items-center justify-center gap-3">
           <button className="btn" title="Previous" onClick={v.prev}><SkipBack size={20} /></button>
-          <button className="btn btn-accent !rounded-full !p-3.5" title={v.playing ? 'Pause' : 'Play'} onClick={v.toggle}>{v.loading ? <Loader2 size={22} className="animate-spin" /> : v.playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button>
+          <button className="bt-now-play btn btn-accent !rounded-full !p-3.5" data-playing={v.playing || undefined} title={v.playing ? 'Pause' : 'Play'} onClick={v.toggle}>{v.loading ? <Loader2 size={22} className="animate-spin" /> : v.playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button>
           <button className="btn" title="Next" onClick={v.next}><SkipForward size={20} /></button>
         </div>
         {/* the rest of the expanded player: rating, thumbs and memories, volume, info and the queue */}
