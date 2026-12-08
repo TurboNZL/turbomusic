@@ -23,15 +23,12 @@ export function ListToolbar<K extends string>({ actions, scope, chips, onChips, 
     <div className="mb-5 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Search, sort and view">
       <FilterBar scope={scope} chips={chips} onChips={onChips} text={text} onText={onText} placeholder={placeholder} />
       <div className="flex items-center gap-2 max-sm:-mx-1 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-nowrap [&>*]:shrink-0">
-        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents">{actions}</div>}
-        <Select className="!w-44 max-sm:!w-36" aria-label="Sort by" value={sort} onChange={(v) => v !== sort && onSort(v as K)} options={sorts.map((o) => ({ value: o.value, label: `Sort: ${o.label}` }))} />
-        <button type="button" className="btn !px-2.5" onClick={onFlip} aria-label={dir === 'asc' ? 'Ascending: switch to descending' : 'Descending: switch to ascending'} title={dir === 'asc' ? 'Ascending' : 'Descending'}>
-          {dir === 'asc' ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
-        </button>
+        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents [&_.bt-btngroup_.btn]:!h-8 [&_.bt-btngroup_.btn]:!min-h-0 [&_.bt-btngroup_.btn]:!py-0">{actions}</div>}
+        <SortControl sorts={sorts} sort={sort} dir={dir} onSort={onSort} onFlip={onFlip} />
         {views.length > 1 && (
           <div className="bt-btngroup flex gap-px" role="group" aria-label="View">
-            <button type="button" className={cn('btn !rounded-r-none', view === 'grid' && 'btn-accent')} aria-pressed={view === 'grid'} onClick={() => onView('grid')} title="Covers"><LayoutGrid size={15} /></button>
-            <button type="button" className={cn('btn !rounded-l-none', view === 'list' && 'btn-accent')} aria-pressed={view === 'list'} onClick={() => onView('list')} title="List"><List size={15} /></button>
+            <button type="button" className={cn('btn !h-8 !min-h-0 !rounded-r-none transition-[padding] duration-200', view === 'grid' ? 'btn-accent !px-5' : '!px-2.5')} aria-pressed={view === 'grid'} onClick={() => onView('grid')} title="Covers"><LayoutGrid size={15} /></button>
+            <button type="button" className={cn('btn !h-8 !min-h-0 !rounded-l-none transition-[padding] duration-200', view === 'list' ? 'btn-accent !px-5' : '!px-2.5')} aria-pressed={view === 'list'} onClick={() => onView('list')} title="List"><List size={15} /></button>
           </div>)}
       </div>
     </div>
@@ -47,10 +44,21 @@ export function PlainToolbar<K extends string>({ actions, text, onText, placehol
       <label className="relative min-w-0 flex-1 max-sm:basis-full sm:min-w-[12rem]"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input className="input !pl-9" type="search" aria-label={placeholder} placeholder={placeholder} value={text} onChange={(e) => onText(e.target.value)} /></label>
       <div className="flex items-center gap-2 max-sm:-mx-1 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-nowrap [&>*]:shrink-0">
-        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents">{actions}</div>}
-        <Select className="!w-44 max-sm:!w-36" aria-label="Sort by" value={sort} onChange={(v) => v !== sort && onSort(v as K)} options={sorts.map((o) => ({ value: o.value, label: `Sort: ${o.label}` }))} />
-        <button type="button" className="btn !px-2.5" onClick={onFlip} aria-label={dir === 'asc' ? 'Ascending: switch to descending' : 'Descending: switch to ascending'} title={dir === 'asc' ? 'Ascending' : 'Descending'}>{dir === 'asc' ? <ArrowUp size={15} /> : <ArrowDown size={15} />}</button>
+        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents [&_.bt-btngroup_.btn]:!h-8 [&_.bt-btngroup_.btn]:!min-h-0 [&_.bt-btngroup_.btn]:!py-0">{actions}</div>}
+        <SortControl sorts={sorts} sort={sort} dir={dir} onSort={onSort} onFlip={onFlip} />
       </div>
+    </div>
+  );
+}
+
+/** Sort by + direction as ONE small control: the category (no "Sort:" prefix, it would only take the room) joined to the direction arrow. */
+function SortControl<K extends string>({ sorts, sort, dir, onSort, onFlip }: { sorts: SortOption<K>[]; sort: K; dir: SortDir; onSort: (k: K) => void; onFlip: () => void }) {
+  return (
+    <div className="bt-btngroup bt-sortctl flex items-stretch gap-px" role="group" aria-label="Sort">
+      <Select className="bt-sortsel !h-8 !min-h-0 !w-auto min-w-[6.5rem] !rounded-r-none !py-0 !text-xs" aria-label="Sort by" value={sort} onChange={(v) => v !== sort && onSort(v as K)} options={sorts.map((o) => ({ value: o.value, label: o.label }))} />
+      <button type="button" className="btn !h-8 !min-h-0 !rounded-l-none !px-2" onClick={onFlip} aria-label={dir === 'asc' ? 'Ascending: switch to descending' : 'Descending: switch to ascending'} title={dir === 'asc' ? 'Ascending' : 'Descending'}>
+        {dir === 'asc' ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
+      </button>
     </div>
   );
 }

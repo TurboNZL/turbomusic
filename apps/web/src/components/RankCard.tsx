@@ -48,7 +48,7 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
             {(fx === 'win') && <span className="absolute inset-0 flex items-center justify-center bg-accent/45 text-accent-fg"><Check className="bt-vote-check" size={44} strokeWidth={3} /></span>}
             {fx === 'down' && <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white"><ThumbsDown className="bt-vote-check" size={34} /></span>}
             </Cover>
-            {badge && <span className="chip absolute bg-black/70 text-[11px] text-white" style={{ left: 'calc(var(--radius, 8px) * 0.4 + 4px)', top: 'calc(var(--radius, 8px) * 0.4 + 4px)' }}>{badge}</span>}
+            {badge && <span className={cn('absolute', typeof badge === 'string' && 'chip bg-black/70 text-[11px] text-white')} style={{ left: 'calc(var(--radius, 8px) * 0.4 + 4px)', top: 'calc(var(--radius, 8px) * 0.4 + 4px)' }}>{badge}</span>}
             {onStats && <button type="button" className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/55 text-white/90 hover:bg-black/70" title="Stats" aria-label={`Stats for ${t.title}`} onClick={(e) => { e.stopPropagation(); onStats(); }}><BarChart3 size={14} /></button>}
             {swipe && <>
               <Stamp side="r" tone={bad ? 'bad' : 'pick'}>{swipe.right}</Stamp>

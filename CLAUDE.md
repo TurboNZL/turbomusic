@@ -898,3 +898,9 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 - **Expressive lists**: rows are segmented tonal tiles (2 px apart, 24 px corners at the ends of a run, 8 px between; selected/current row is the primary container); engine 2535cca. Page headers were already large wide-axis titles. Still open in Expressive: grid cards, dialogs.
 - **Expressive grid cards**: covers have 28 px corners (20 px on hover); dialogs already match (checked); engine c0d3937.
 - **Expressive sliders**: volume/EQ/other ranges get the round dot handle too (engine f5845a5). Memories buttons were compared across the six looks at 2x: all readable; only Expressive is re-toned.
+
+## Session addendum: M3E phone player, Triplay, fullscreen gestures (2026-12-08, pushed to `main`; web typechecked; phone player looked at in Chromium at 390 px; gestures, cookie spinner, TenCheck and the tap-after-vote fix NOT driven)
+- **Triplay** = the Play | Shuffle | ⌄ pill in `PlayControls` (class `bt-triplay`); its height now matches the other toolbar buttons. Sort is one `SortControl` (select + arrow, no "Sort:" label); the Covers/List switch is shorter but the selected button stays wider.
+- Expressive: no button ripple, cookie-shaped spinner for `svg.animate-spin`, flat seek bar when paused (wave only while `data-playing`), compact phone player bar, fixed vertical sliders. Engine pin cb60a6b.
+- Rank: a tap during the vote animation ends it at once and previews that side (`finishPick`); "Is it a 10?" now uses `RankCard` + `usePreviews` and swipes both ways; the rating badge no longer sits in a second chip.
+- Full-screen player: popstate (mobile back) closes it, swipe down outside lyrics closes it, swipe up on the player bar opens it; the Screensaver / Hide / Pin buttons are gone. Still open: declutter the all-controls block, divider behind the floating bar, corner-radius audit, Liquid Glass depth pass.

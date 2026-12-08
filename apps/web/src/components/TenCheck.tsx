@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Check, Play, SkipForward, Undo2, X } from 'lucide-react';
+import { Check, SkipForward, Undo2, X } from 'lucide-react';
 import { useLibrary } from '../lib/derive.ts';
 import { updateProfile } from '../lib/profile.ts';
-import { usePlayer } from '../lib/player.ts';
-import { canPlay } from '../lib/spotifyPlayer.ts';
-import { Cover } from './Cover.tsx';
+import { usePreviews } from '../lib/usePreviews.ts';
+import { useEditor } from '../lib/editor.ts';
+import { cssMs } from '../lib/presence.ts';
+import { RankCard } from './RankCard.tsx';
 import { Rating } from './Rating.tsx';
 
 /**
@@ -13,7 +14,6 @@ import { Rating } from './Rating.tsx';
  */
 export function TenCheck() {
   const lib = useLibrary();
-  const play = usePlayer((s) => s.play);
   const calls = (lib.profile?.settings?.tenCalls ?? {}) as Record<string, boolean>;
   const [skipped, setSkipped] = useState<string[]>([]);
   const [last, setLast] = useState<string | null>(null);
@@ -27,21 +27,28 @@ export function TenCheck() {
   const tens = Object.values(all).filter(Boolean).length, nots = Object.values(all).filter((v) => !v).length;
   const answer = (id: string, v: boolean) => { setLocal((l) => ({ ...l, [id]: v })); setLast(id); updateProfile(lib, (p) => ({ ...p, settings: { ...p.settings, tenCalls: { ...((p.settings?.tenCalls ?? {}) as Record<string, boolean>), [id]: v } } })); };
   const undo = () => { if (!last) return; const id = last; setLast(null); setLocal((l) => { const n = { ...l }; delete n[id]; return n; }); updateProfile(lib, (p) => { const c = { ...((p.settings?.tenCalls ?? {}) as Record<string, boolean>) }; delete c[id]; return { ...p, settings: { ...p.settings, tenCalls: c } }; }); };
+  const [settle, setSettle] = useState<boolean | null>(null);
+  const preview = usePreviews(next ? [next] : [], !!next);
+  const decide = (id: string, v: boolean) => {
+    if (settle !== null) return;
+    preview.stop(); setSettle(v);
+    setTimeout(() => { answer(id, v); setSettle(null); }, cssMs('--vote-ms', 440));
+  };
   return (
     <div className="mx-auto w-full max-w-md space-y-4 text-center">
-      <p className="text-sm text-muted">Your best-rated songs, one at a time. Call the ones that are truly a 10/10: the lowest of them sets where 10 sits on your stretched rating (turn it on in Settings › Library). {tens} called 10, {nots} not quite.</p>
+      <p className="text-sm text-muted">Your best-rated songs, one at a time. Swipe right or press the button for a true 10/10, left for not quite. The lowest 10 sets where 10 sits on your stretched rating (turn it on in Settings, Library). Votes are never changed.</p>
       {next
-        ? <div className="card space-y-3 p-4">
-            <div className="mx-auto w-full max-w-[16rem]"><Cover hash={next.cover} seed={next.albumTitle ?? next.title} className="w-full" /></div>
-            <div><div className="truncate text-lg font-semibold">{next.title}</div><div className="truncate text-sm text-muted">{next.artistName}</div></div>
-            <div className="flex items-center justify-center gap-2 text-sm"><Rating track={next} /><span className="text-muted">{next.effectiveRating.toFixed(1)}/10 now</span></div>
-            <button className="btn mx-auto" disabled={!canPlay(next)} onClick={() => play(next.id, [next.id], { type: 'search', id: 'Is it a 10?' })}><Play size={15} fill="currentColor" />Listen</button>
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn" onClick={() => answer(next.id, false)}><X size={15} />Not quite</button>
-              <button className="btn btn-accent" onClick={() => answer(next.id, true)}><Check size={15} />A 10/10</button>
+        ? <div className="space-y-3">
+            <RankCard key={next.id} t={next} className="mx-auto aspect-[4/5] w-full max-w-[18rem]" playing={preview.playing === next.id} onPreview={() => preview.toggle(next)}
+              fx={settle === null ? null : settle ? 'win' : 'down'} badge={<Rating track={next} size="sm" />} onStats={() => useEditor.getState().open({ kind: 'track-details', id: next.id })}
+              swipe={{ dirs: 'both', right: 'A 10', left: 'Not quite', onSwipe: (d) => decide(next.id, d === 1) }}
+              action={<button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); decide(next.id, true); }}><Check size={13} /><span className="rk-lbl">A 10/10</span></button>} />
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button className="btn" onClick={() => decide(next.id, false)}><X size={15} />Not quite</button>
+              <button className="btn btn-ghost" onClick={() => setSkipped((s) => [...s, next.id])}><SkipForward size={14} />Not sure yet</button>
+              {last && <button className="btn btn-ghost" onClick={undo}><Undo2 size={14} />Undo</button>}
             </div>
-            <div className="flex justify-center gap-2"><button className="btn btn-ghost !py-1 text-xs" onClick={() => setSkipped((s) => [...s, next.id])}><SkipForward size={13} />Not sure yet</button>
-              {last && <button className="btn btn-ghost !py-1 text-xs" onClick={undo}><Undo2 size={13} />Undo</button>}</div>
+            <p className="text-xs text-muted">Tap the card to preview, swipe to answer.</p>
           </div>
         : <div className="card p-6 text-sm text-muted">{pool.length ? 'You have been through your top songs. Compare more songs to bring new ones up here.' : 'Rank some songs first: this picks from the ones you rate highest.'}{last && <div className="mt-3"><button className="btn btn-ghost !py-1 text-xs" onClick={undo}><Undo2 size={13} />Undo</button></div>}</div>}
     </div>

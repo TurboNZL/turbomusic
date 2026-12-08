@@ -37,7 +37,7 @@ export function PlayControls({ ids, source }: { ids: string[]; source: { type: '
   // `!rounded-none` is `!important`, which beat the inline radius and squared the whole pill: the corners are !important classes now
   const corner = (side: 'l' | 'm' | 'r') => side === 'l' ? '!rounded-[var(--radius,0.5rem)_0_0_var(--radius,0.5rem)]' : side === 'r' ? '!rounded-[0_var(--radius,0.5rem)_var(--radius,0.5rem)_0]' : '!rounded-none';
   return (
-    <div className="bt-btngroup inline-flex items-stretch gap-px" role="group" aria-label="Play">
+    <div className="bt-btngroup bt-triplay inline-flex items-stretch gap-px" role="group" aria-label="Play">
       <button className={cn(seg, 'btn-accent', corner('l'))} disabled={!ids.length} onClick={() => { const o = ordered(); play(o[0], o, source); }}><Play size={16} fill="currentColor" />Play</button>
       <button className={cn(seg, shuffleOn && 'is-on text-accent', corner('m'))} aria-pressed={shuffleOn} onClick={toggleShuffle} aria-label="Shuffle" title={shuffleOn ? 'Shuffle is on: Play, Play next and Play last mix the list' : 'Shuffle is off: they keep the list order'}><Shuffle size={16} /></button>
       <button data-menu-trigger className={cn(seg, '!px-2', corner('r'))} aria-haspopup="menu" aria-label="More ways to play" title="Play next, Play last" disabled={!ids.length} onClick={(e) => menu.toggle(e.currentTarget, 'play-options', items(), `Play ${label}`, 'left')}><ChevronDown size={16} /></button>

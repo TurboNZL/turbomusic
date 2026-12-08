@@ -62,6 +62,8 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
   const lastArrow = useRef<{ key: string; pair: string } | null>(null);
   /** a tap that landed while the last vote's animation was still playing: it previews that side of the NEXT pair as soon as it appears */
   const pendingTap = useRef<number | null>(null);
+  /** ends the pick animation at once (a tap on a card while it plays moves on to the next pair and previews that side) */
+  const finishPick = useRef<(() => void) | null>(null);
   /** both tracks of the pair are loaded as soon as the pair appears, so a preview starts at once */
   const previews = useRef(new Map<string, Promise<Preview | null>>());
   const loadSeq = useRef(0);
@@ -165,7 +167,8 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     if (!wait) { setPair(choose(pair)); return; }
     stop();
     setPicked(isEqual ? 'equal' : winnerId);
-    setTimeout(() => { setPicked(null); setPair(choose(pair)); }, wait);
+    const timer = setTimeout(() => { finishPick.current = null; setPicked(null); setPair(choose(pair)); }, wait);
+    finishPick.current = () => { clearTimeout(timer); finishPick.current = null; setPicked(null); setPair(choose(pair)); };
   }, [pair, picked, put, lib, stop, strong, choose]);
   const undo = () => {
     if (!last || picked) return;
@@ -241,7 +244,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
       <div className={cn('rk-pair', compact && 'rk-pair-tight')}>
         {[a, b].map((t, i) => t && (
           // the cover is the biggest thing on the card; the text and the button stay small. Swipe it either way to pick it.
-          <RankCard key={t.id} t={t} compact={compact} playing={playing === t.id} onPreview={() => { if (!picked) snippet(t); }} onBusyTap={() => { pendingTap.current = i; }}
+          <RankCard key={t.id} t={t} compact={compact} playing={playing === t.id} onPreview={() => { if (!picked) snippet(t); }} onBusyTap={() => { pendingTap.current = i; finishPick.current?.(); }}
             fx={picked === t.id ? 'win' : picked === 'equal' ? 'equal' : picked ? 'lose' : null}
             swipe={{ dirs: 'both', right: 'Pick', onSwipe: () => vote(t.id) }}
             badge={<Rating track={t} size="sm" />}

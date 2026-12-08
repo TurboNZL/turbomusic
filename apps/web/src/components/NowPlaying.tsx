@@ -120,6 +120,19 @@ export function NowPlaying() {
     return () => { document.body.style.overflow = prevOverflow; window.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fs); window.removeEventListener('resize', fs); mq?.removeEventListener('change', fs); window.clearTimeout(idleTimer.current); void lock?.release(); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the phone's back key (or browser Back) closes the player instead of leaving the page behind it
+  useEffect(() => {
+    if (!open) return;
+    history.pushState({ nowPlaying: true }, '');
+    const back = () => setNow(false);
+    window.addEventListener('popstate', back);
+    return () => { window.removeEventListener('popstate', back); if (history.state?.nowPlaying) history.back(); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // swipe down on the cover or any space that is not the lyrics closes it
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const onSwipeStart = (e: React.TouchEvent) => { swipeStart.current = (e.target as Element).closest('[aria-label="Lyrics"], input, button, a') ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
+  const onSwipeEnd = (e: React.TouchEvent) => { const s0 = swipeStart.current; swipeStart.current = null; if (!s0) return; const t = e.changedTouches[0]; const dy = t.clientY - s0.y; if (dy > 90 && Math.abs(t.clientX - s0.x) < dy * 0.6) setNow(false); };
+
   // the sung line stays in the middle of the lyrics
   useEffect(() => {
     if (!follow) return;
@@ -143,17 +156,14 @@ export function NowPlaying() {
   // a drawn title bar stays usable (and draggable) above the player unless the window is full screen
   const frame = desktop()?.customFrame && !full ? '2.25rem' : '0px';
   return (
-    <div className={cn('bt-now fixed inset-x-0 z-[90] flex flex-col overflow-hidden bg-bg text-fg', hidden && 'cursor-none')} style={{ top: frame, height: `calc(100dvh - ${frame})` }} role="dialog" aria-modal="true" aria-label="Now playing" onMouseMove={() => wake()} onTouchStart={() => wake()} onClick={() => { if (held.current || idle) wake(true); else if (saver) setSaver(false); }}>
+    <div className={cn('bt-now fixed inset-x-0 z-[90] flex flex-col overflow-hidden bg-bg text-fg', hidden && 'cursor-none')} style={{ top: frame, height: `calc(100dvh - ${frame})` }} role="dialog" aria-modal="true" aria-label="Now playing" onTouchStartCapture={onSwipeStart} onTouchEnd={onSwipeEnd} onMouseMove={() => wake()} onTouchStart={() => wake()} onClick={() => { if (held.current || idle) wake(true); else if (saver) setSaver(false); }}>
       {cover && <div className="absolute inset-0 scale-125 bg-cover bg-center opacity-50 blur-3xl" style={{ backgroundImage: `url(${cover})` }} aria-hidden />}
       <div className="absolute inset-0 bg-bg/55" aria-hidden />
       <header className={cn('z-20 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-500', collapse ? 'absolute inset-x-0 top-0' : 'relative', hidden && 'pointer-events-none opacity-0')}>
         <button className="btn" onClick={() => setNow(false)} aria-label="Close"><X size={18} /></button>
         <div className="ml-auto flex gap-2">
           <button className={cn('btn', showLyrics && !saver && 'btn-accent')} aria-pressed={showLyrics} title="Lyrics (L)" onClick={pickLyrics}><Mic2 size={16} /><span className="max-sm:hidden">Lyrics</span></button>
-          <button className={cn('btn', saver && 'btn-accent')} aria-pressed={saver} title="Screensaver (S)" onClick={() => setSaver((x) => !x)}><Moon size={16} /><span className="max-sm:hidden">Screensaver</span></button>
           <button className="btn" title={`Controls: ${CTL_LABEL[ctl]}. Click for ${CTL_LABEL[CTL_NEXT[ctl]].toLowerCase()} (C)`} aria-label={`Controls: ${CTL_LABEL[ctl]}`} onClick={(e) => { e.stopPropagation(); cycleCtl(); }}><SlidersHorizontal size={16} /><span className="max-lg:hidden">{CTL_LABEL[ctl]}</span></button>
-          <button className="btn" title="Hide everything (click anywhere to bring it back)" aria-label="Hide everything" onClick={(e) => { e.stopPropagation(); held.current = true; setHeldNow(true); window.clearTimeout(idleTimer.current); setIdle(true); }}><EyeOff size={16} /></button>
-          <button className={cn('btn', pinned && 'btn-accent')} aria-pressed={pinned} title={pinned ? 'Controls stay on screen (click to let them hide)' : 'Keep the controls on screen'} aria-label="Pin the controls" onClick={() => setPinned(!pinned)}>{pinned ? <PinOff size={16} /> : <Pin size={16} />}</button>
           {canFull && <button className="btn" title="Full screen (F11 also works)" aria-label="Full screen" onClick={toggleFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
         </div>
       </header>
