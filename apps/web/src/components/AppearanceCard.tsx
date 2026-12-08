@@ -5,7 +5,7 @@ import { Check, Eye, ImageIcon, ImageOff, Moon, Search, Sun, Upload, Wand2 } fro
 import { useStore } from '../lib/store.ts';
 import { cn } from '../lib/cn.ts';
 import { counterpart } from '../lib/themePairs.ts';
-import { clearCustomWallpaper, deviceLook, effectiveUi, getCustomImage, isUiStyle, listStyles, listThemes, resolveTheme, saveCustomWallpaper, themeStyle, themeWallpaper } from 'turbothemes';
+import { clearCustomWallpaper, effectiveUi, getCustomImage, isUiStyle, listStyles, listThemes, resolveTheme, saveCustomWallpaper, themeStyle, themeWallpaper } from 'turbothemes';
 import { useCatalog } from '../lib/useCatalog.ts';
 import { LAYOUTS } from '../lib/layout.ts';
 import { ThemeUpdates } from './ThemeUpdates.tsx';
@@ -106,7 +106,7 @@ export function ColourThemeSection() {
     const twin = counterpart(settings.theme);
     if (twin && resolveTheme(twin).dark === (next === 'dark')) updateSettings({ theme: twin });
   };
-  const swatches = THEMES.filter((t) => t.id !== 'auto' && t.id !== 'system' && tonal(t));
+  const swatches = THEMES.filter((t) => t.id !== 'system' && tonal(t));
   return (
     <Section title="Colour theme">
       <div className="flex flex-wrap items-center gap-2">
@@ -120,7 +120,7 @@ export function ColourThemeSection() {
         {swatches.map((t) => <ThemeSwatch key={t.id} t={t} />)}
       </div>
       <div className="flex flex-wrap gap-2">
-        {THEMES.filter((t) => t.id === 'auto' || t.id === 'system').map((t) => (
+        {THEMES.filter((t) => t.id === 'system').map((t) => (
           <button key={t.id} type="button" className={cn('btn text-xs', settings.theme === t.id && 'btn-accent')} onClick={() => updateSettings({ theme: t.id })} title={t.note}>{t.label}</button>))}
       </div>
     </Section>
@@ -159,7 +159,7 @@ export function UiStyleSection() {
         })}
       </div>
       <p className="min-h-[2.5rem] rounded-theme bg-raised/50 px-3 py-2 text-xs leading-snug text-muted" aria-live="polite">
-        <span className="font-medium text-fg">{UI_STYLES.find((x) => x.id === (hoverUi ?? ui))?.label}: </span>{UI_STYLES.find((x) => x.id === (hoverUi ?? ui))?.description}{(hoverUi ?? ui) === 'auto' ? ` On this device that is ${deviceLook().name}.` : ''}</p>
+        <span className="font-medium text-fg">{UI_STYLES.find((x) => x.id === (hoverUi ?? ui))?.label}: </span>{UI_STYLES.find((x) => x.id === (hoverUi ?? ui))?.description}</p>
       {ui === 'liquid' && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span className="font-medium">Glass</span>
