@@ -108,6 +108,19 @@ function AddMenu() {
   const [open, setOpen] = useState(false);
   const edit = useEditor((s) => s.open);
   const box = useRef<HTMLDivElement>(null);
+  // Liquid Glass Real folds the menu back into its button: keep it mounted briefly after it closes
+  const [leaving, setLeaving] = useState(false);
+  const was = useRef(false);
+  useEffect(() => {
+    if (open) { was.current = true; setLeaving(false); return; }
+    if (!was.current) return;
+    was.current = false;
+    const d = document.documentElement.dataset;
+    if (d.glass !== 'real' || d.ui !== 'liquid' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    setLeaving(true);
+    const t = window.setTimeout(() => setLeaving(false), 300);
+    return () => window.clearTimeout(t);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
@@ -121,8 +134,8 @@ function AddMenu() {
   return (
     <div className="relative" ref={box}>
       <button type="button" className="btn btn-accent bt-add" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Plus size={16} /><span className="hidden sm:inline">Add</span></button>
-      {open && <>
-        <div role="menu" className="bt-menu absolute right-0 z-30 mt-2 w-64 origin-top-right overflow-hidden py-1">
+      {(open || leaving) && <>
+        <div role="menu" data-leaving={open ? undefined : ''} className="bt-menu absolute right-0 z-30 mt-2 w-64 origin-top-right overflow-hidden py-1">
           {ADD.map(({ label, icon: Icon, target }) => (
             <button key={label} role="menuitem" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm" onClick={() => { setOpen(false); edit(target); }}><Icon size={16} />{label}</button>))}
         </div></>}

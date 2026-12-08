@@ -977,3 +977,5 @@ The owner renames the GitHub repository to **`TurboNZL/turbomusic`** (one word, 
 
 ## Session addendum: menu fold-back (2026-12-08, pushed to `main`; engine pinned in `.turboengine.json`; checked in real Chromium on a track row's right-click menu)
 - Liquid Glass Real menus now fold back into their trigger on close: `useMenu` (`Menu.tsx`) keeps the last menu mounted for 300 ms with `data-leaving` (only for Liquid + Real, not under reduced motion); the engine's `lg-fold` reverses the unfold clip-path. The Add menu in `Layout.tsx` is its own component and does not fold yet. Gooey neck, M3E circular progress, shape library and HCT are still open.
+
+- **Add menu fold-back (2026-12-08)**: `Layout.tsx` `AddMenu` keeps the closed menu mounted 300 ms with `data-leaving` on Liquid Glass Real (same rule as `useMenu`); frames sampled in Chromium (clip-path shrinking, unmounted by 400 ms). The More menu on phones does not fold. Still open: gooey neck, M3E circular progress, shapes, HCT.
