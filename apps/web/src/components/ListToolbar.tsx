@@ -29,7 +29,7 @@ export function ListToolbar<K extends string>({ actions, scope, chips, onChips, 
           {dir === 'asc' ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
         </button>
         {views.length > 1 && (
-          <div className="flex" role="group" aria-label="View">
+          <div className="bt-btngroup flex gap-px" role="group" aria-label="View">
             <button type="button" className={cn('btn !rounded-r-none', view === 'grid' && 'btn-accent')} aria-pressed={view === 'grid'} onClick={() => onView('grid')} title="Covers"><LayoutGrid size={15} /></button>
             <button type="button" className={cn('btn !rounded-l-none', view === 'list' && 'btn-accent')} aria-pressed={view === 'list'} onClick={() => onView('list')} title="List"><List size={15} /></button>
           </div>)}
