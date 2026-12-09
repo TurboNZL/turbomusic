@@ -32,11 +32,18 @@ function resolveLink(lib: Library, id: string | null): { to: string; label: stri
 function Heat({ entries }: { entries: Entry[] }) {
   const grid = useMemo(() => activityGrid(entries, 22), [entries]);
   const max = Math.max(1, ...grid.flat().map((c) => c.count ?? 0));
+  const days = grid.flat().filter((c) => (c.count ?? 0) > 0).length;
+  // a month name over the first week that holds that month's first days
+  const months = grid.map((week, w) => { const d = week.find((c) => c.count !== null); const m = d ? new Date(d.day).getMonth() : -1; const prev = w > 0 ? grid[w - 1].find((c) => c.count !== null) : null; return d && (w === 0 || new Date(prev!.day).getMonth() !== m) ? new Date(d.day).toLocaleDateString(undefined, { month: 'short' }) : ''; });
   return (
-    <div className="flex gap-[3px]" role="img" aria-label="Entries per day over the last twenty weeks">
-      {grid.map((week, w) => <div key={w} className="flex flex-col gap-[3px]">{week.map((c) => (
-        <div key={c.day} title={c.count === null ? '' : `${new Date(c.day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: ${c.count} entr${c.count === 1 ? 'y' : 'ies'}`}
-          className={cn('h-3 w-3 rounded-[3px]', c.count === null ? 'opacity-0' : c.count === 0 ? 'bg-raised' : 'bg-accent')} style={c.count ? { opacity: 0.3 + 0.7 * (c.count / max) } : undefined} />))}</div>)}
+    <div>
+      <div className="flex gap-[3px] text-[10px] leading-3 text-muted" aria-hidden>{months.map((m, w) => <div key={w} className="w-3 overflow-visible whitespace-nowrap">{m}</div>)}</div>
+      <div className="mt-1 flex gap-[3px]" role="img" aria-label="Entries per day over the last twenty weeks">
+        {grid.map((week, w) => <div key={w} className="flex flex-col gap-[3px]">{week.map((c) => (
+          <div key={c.day} title={c.count === null ? '' : `${new Date(c.day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: ${c.count} entr${c.count === 1 ? 'y' : 'ies'}`}
+            className={cn('h-3 w-3 rounded-[3px]', c.count === null ? 'opacity-0' : c.count === 0 ? 'bg-raised/60' : 'bg-accent')} style={c.count ? { opacity: 0.3 + 0.7 * (c.count / max) } : undefined} />))}</div>)}
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted">{days ? `You wrote on ${days} day${days === 1 ? '' : 's'} in the last 22 weeks.` : 'Nothing written in the last 22 weeks yet.'}</p>
     </div>
   );
 }
@@ -144,7 +151,7 @@ export function Journal({ lib }: { lib: Library }) {
               {streak > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-accent/20 px-3 py-1"><Flame size={13} className="text-accent" /><b className="tabular-nums">{streak}</b> day streak</span>}
             </div>
           </div>
-          <div className="max-w-full overflow-x-auto pb-1"><Heat entries={all} /><p className="mt-1.5 text-[11px] text-muted">Each square is a day (oldest left, today right); brighter means more entries that day.</p></div>
+          <div className="max-w-full overflow-x-auto pb-1"><Heat entries={all} /></div>
         </div>
       </div>
 

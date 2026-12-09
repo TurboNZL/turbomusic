@@ -149,3 +149,10 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 @keyframes bt-now-in { from { opacity: 0; transform: translateY(7%) scale(.94); border-radius: 28px; } to { opacity: 1; transform: none; border-radius: 0; } }
 @keyframes bt-now-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(7%) scale(.94); border-radius: 28px; } }
 @media (prefers-reduced-motion: reduce) { .bt-now-in, .bt-now-out { animation-duration: 1ms; } .bt-now { transition: none; } }
+
+/* scroll bars drawn from the look's own colours instead of the system's */
+* { scrollbar-width: thin; scrollbar-color: hsl(var(--muted) / 0.45) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: hsl(var(--muted) / 0.4); border-radius: 9999px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted) / 0.7); background-clip: content-box; }

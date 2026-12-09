@@ -82,7 +82,7 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
   const pickSwipe = (on: () => void, tone?: 'bad'): SwipeSpec => ({ dirs: 'both', right: tone ? 'Least' : 'Pick', tone: tone ?? 'pick', onSwipe: on });
 
   return (
-    <section className={cn(!embedded && 'card')} aria-label="Ranking question">
+    <section className={cn(!embedded && 'card', !embedded && !open && 'w-fit max-w-full')} aria-label="Ranking question">
       {!embedded && <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left" aria-expanded={open} onClick={toggle}>
         <h2 className="font-semibold">Sharpen your ranking</h2>
         <span className="chip">{LABEL[q.kind]}</span>
