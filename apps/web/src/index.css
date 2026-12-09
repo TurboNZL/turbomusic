@@ -159,11 +159,13 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 
 /* start-up splash: the bar sweeps, the arc turns with the look's own colours */
 @keyframes boot-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }
-.bt-boot-bar > i { animation: boot-sweep 1.3s cubic-bezier(.4, 0, .2, 1) infinite; }
+.bt-boot-bar > i { animation: boot-sweep 1.3s cubic-bezier(.4, 0, .2, 1) infinite; will-change: transform; backface-visibility: hidden; }
 .bt-boot-arc { transform-origin: 48px 48px; }
 @media (prefers-reduced-motion: reduce) { .bt-boot-bar > i { animation: none; width: 100%; } }
 @keyframes boot-turn { to { transform: rotate(360deg); } }
-.bt-boot-ring { animation: boot-turn 1.1s linear infinite; }
+.bt-boot-ring { animation: boot-turn 1.1s linear infinite; will-change: transform; backface-visibility: hidden; }
+/* the splash sits on its own compositor layer, so what the page does while it loads (rebuilding the library, themes, fonts) cannot stall its two animations */
+.bt-boot { contain: layout paint; isolation: isolate; }
 @media (prefers-reduced-motion: reduce) { .bt-boot-ring { animation: none; } }
 
 /* the splash is on screen while the main thread is busy reading the library, so it only uses compositor animations (transform and opacity on their own layers): nothing here repaints, so nothing freezes */

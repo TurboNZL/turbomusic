@@ -1,6 +1,7 @@
 import { githubSource, start, type Appearance, type TurboThemes } from 'turbothemes';
 import type { DeviceSettings } from './settings.ts';
 import { isLayout } from './layout.ts';
+import { isMobileClient } from './mobileClient.ts';
 import layoutsCss from '../layouts.css?inline';
 
 /**
@@ -35,7 +36,7 @@ export function applyAppearance(s: DeviceSettings) {
   ensure(s).apply(s as Appearance);
   // the interface size: every rem-based size (text, spacing) follows the root text size
   document.documentElement.style.fontSize = s.uiScale && s.uiScale !== 1 ? `${Math.round(16 * Math.max(0.7, Math.min(1.6, s.uiScale)) * 100) / 100}px` : '';
-  document.documentElement.dataset.layout = isLayout(s.layout) ? s.layout : 'side'; // layouts are this app's, not the themes'
+  document.documentElement.dataset.layout = isMobileClient() ? 'dock' : isLayout(s.layout) ? s.layout : 'side'; // layouts are this app's, not the themes'
 }
 
 /** The running engine (start-up, update checks). Only valid after applyAppearance ran once. */

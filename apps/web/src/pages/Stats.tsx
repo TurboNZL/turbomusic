@@ -260,13 +260,12 @@ export function StatsPage() {
   const nowTrack = nowId ? lib.trackById.get(nowId) : undefined;
   return (
     <div className="space-y-5">
-      {nowTrack && <Link to={statsPath('track', nowTrack.id)} className="flex items-center gap-3 rounded-theme bg-accent/10 px-3 py-2 text-sm" role="status">
-        <span className="flex h-3.5 items-end gap-0.5" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className="w-0.5 animate-pulse rounded-full bg-accent" style={{ height: `${60 + i * 20}%`, animationDelay: `${i * 160}ms` }} />)}</span>
-        <span className="min-w-0 flex-1 truncate"><span className="text-muted">Listening now · </span><b className="font-semibold">{nowTrack.title}</b><span className="text-muted"> · {nowTrack.artistName}</span></span>
-        <span className="shrink-0 text-xs text-accent">Its stats →</span>
-      </Link>}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-bold">Stats</h1>
+        <h1 className={nowTrack ? "text-2xl font-bold" : "mr-auto text-2xl font-bold"}>Stats</h1>
+        {nowTrack && <Link to={statsPath('track', nowTrack.id)} className="mr-auto flex min-w-0 max-w-full items-center gap-2 rounded-full bg-accent/10 px-3 py-1 text-xs" role="status" title="Its stats">
+          <span className="flex h-3 items-end gap-0.5" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className="w-0.5 animate-pulse rounded-full bg-accent" style={{ height: `${60 + i * 20}%`, animationDelay: `${i * 160}ms` }} />)}</span>
+          <span className="min-w-0 truncate"><span className="text-muted">Now · </span><b className="font-semibold">{nowTrack.title}</b></span>
+        </Link>}
         <Link to="/recaps" className="btn"><CalendarDays size={15} />Weekly recap</Link>
         <Link to="/wrapped" className="btn"><Gift size={15} />Wrapped</Link>
         <button className="btn" onClick={() => setDialog('manage')} title="Imported files and accounts, clean up, import and export"><Filter size={15} />Listening history</button>

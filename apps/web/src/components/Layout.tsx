@@ -186,6 +186,7 @@ export function Layout() {
   const sideRef = useIndicator<HTMLElement>(pathname);
   const tabRef = useIndicator<HTMLElement>(pathname);
   // album, artist and era pages put their side panels beside the content, so they get more width
+  const rankRoute = !!useMatch('/vote');
   const matches = [useMatch('/albums/:id'), useMatch('/artists/:id'), useMatch('/eras/:id')];
   const wide = matches.some(Boolean);
   const [q, setQ] = useState('');
@@ -262,7 +263,7 @@ export function Layout() {
           ))}
           <div className="mt-auto"><SyncDot /></div>
         </aside>}
-        <main ref={mainRef} className={cn('min-w-0 flex-1 overflow-y-auto overflow-x-hidden', hasPlayer && 'has-player')}>
+        <main ref={mainRef} className={cn('min-w-0 flex-1 overflow-x-hidden', rankRoute ? 'overflow-y-hidden' : 'overflow-y-auto', hasPlayer && 'has-player')}>
           <form className="bt-top bt-shell sticky top-0 z-10 p-3 backdrop-blur" onSubmit={(e) => { e.preventDefault(); if (words().trim() || chips.length) nav(searchHref({ q: words(), chips, kind: searchKind })); }}>
             <div className="bt-topin relative mx-auto flex max-w-3xl items-center gap-2 md:gap-3">
               <div className={cn('flex shrink-0 items-center gap-2 font-bold', !noSide && 'md:hidden')}><img src={logo} alt="TurboMusic" width={28} height={28} className="h-7 w-7 shrink-0" draggable={false} />{topbar && <span className="hidden md:inline">TurboMusic</span>}</div>

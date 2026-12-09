@@ -9,6 +9,7 @@ import { counterpart } from '../lib/themePairs.ts';
 import { clearCustomWallpaper, effectiveUi, getCustomImage, isUiStyle, listStyles, listThemes, resolveTheme, saveCustomWallpaper, themeStyle, themeWallpaper } from 'turbothemes';
 import { useCatalog } from '../lib/useCatalog.ts';
 import { LAYOUTS, isLayout } from '../lib/layout.ts';
+import { isMobileClient } from '../lib/mobileClient.ts';
 import { ThemeUpdates } from './ThemeUpdates.tsx';
 
 type ThemeId = string;
@@ -232,11 +233,11 @@ export function AppearancePanel() {
               {swatches.map((t, i) => <ThemeSwatch key={t.id} t={t} n={i + 1} />)}
             </div>
           </Row>
-          <Row title="Layout" hint="Where the pages are listed.">
+          {!isMobileClient() && <Row title="Layout" hint="Where the pages are listed.">
             <div role="radiogroup" aria-label="Layout" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" onMouseLeave={() => hover.set({ layout: null })}>
               {LAYOUTS.map((l) => <Tile key={l.id} selected={layout === l.id} onClick={() => updateSettings({ layout: l.id })} onEnter={() => hover.set({ layout: l.id })} onLeave={() => hover.set({ layout: null })}><LayoutIcon id={l.id} />{l.label}</Tile>)}
             </div>
-          </Row>
+          </Row>}
         </div>
       </div>
     </Section>
