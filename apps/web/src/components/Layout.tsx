@@ -108,36 +108,31 @@ function AddMenu() {
   const [open, setOpen] = useState(false);
   const edit = useEditor((s) => s.open);
   const box = useRef<HTMLDivElement>(null);
-  // Liquid Glass Real folds the menu back into its button: keep it mounted briefly after it closes
+  // Liquid Glass folds the menu back into its button: keep it mounted briefly after it closes. `leaving` is set in the SAME update that closes it, so the menu is
+  // never unmounted for a frame and mounted again (that remount replayed its opening animation: the menu vanished, popped back, and folded away)
   const [leaving, setLeaving] = useState(false);
-  const was = useRef(false);
-  useEffect(() => {
-    if (open) { was.current = true; setLeaving(false); return; }
-    if (!was.current) return;
-    was.current = false;
-    const d = document.documentElement.dataset;
-    if (d.glass !== 'real' || d.ui !== 'liquid' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    setLeaving(true);
-    const t = window.setTimeout(() => setLeaving(false), 300);
-    return () => window.clearTimeout(t);
-  }, [open]);
+  const folds = () => { const d = document.documentElement.dataset; return d.ui === 'liquid' && !matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  const shut = () => { if (!open) return; if (folds()) setLeaving(true); setOpen(false); };
+  const shutRef = useRef(shut); shutRef.current = shut;
+  useEffect(() => { if (!leaving) return; const t = window.setTimeout(() => setLeaving(false), 300); return () => window.clearTimeout(t); }, [leaving]);
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && shutRef.current();
     // a press anywhere outside closes it (a full-screen backdrop inside the top bar's stacking context never reached the page)
-    const away = (e: Event) => { if (!box.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.fb-bar')) setOpen(false); };
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.fb-bar')) shutRef.current(); };
+    const blur = () => shutRef.current();
     window.addEventListener('keydown', h);
     window.addEventListener('pointerdown', away, true);
-    window.addEventListener('blur', () => setOpen(false));
-    return () => { window.removeEventListener('keydown', h); window.removeEventListener('pointerdown', away, true); };
+    window.addEventListener('blur', blur);
+    return () => { window.removeEventListener('keydown', h); window.removeEventListener('pointerdown', away, true); window.removeEventListener('blur', blur); };
   }, [open]);
   return (
     <div className="relative" ref={box}>
-      <button type="button" className="btn btn-accent bt-add" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Plus size={16} /><span className="hidden sm:inline">Add</span></button>
+      <button type="button" className="btn btn-accent bt-add" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded={open} onClick={() => { if (open) shut(); else { setLeaving(false); setOpen(true); } }}><Plus size={16} /><span className="hidden sm:inline">Add</span></button>
       {(open || leaving) && <>
         <div role="menu" data-leaving={open ? undefined : ''} className="bt-menu absolute right-0 z-30 mt-2 w-64 origin-top-right overflow-hidden py-1">
           {ADD.map(({ label, icon: Icon, target }) => (
-            <button key={label} role="menuitem" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm" onClick={() => { setOpen(false); edit(target); }}><Icon size={16} />{label}</button>))}
+            <button key={label} role="menuitem" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm" onClick={() => { shut(); edit(target); }}><Icon size={16} />{label}</button>))}
         </div></>}
     </div>
   );
@@ -146,6 +141,8 @@ function AddMenu() {
 /** Phone-only: the pages that do not fit in the bottom bar. */
 function MoreMenu({ dock, items }: { dock: boolean; items: typeof NAV_BASE }) {
   const [open, setOpen] = useState(false);
+  // while the list of pages is open the player bar shrinks (see layouts.css) so the two do not cover each other
+  useEffect(() => { if (open) document.documentElement.setAttribute('data-more-open', ''); return () => document.documentElement.removeAttribute('data-more-open'); }, [open]);
   return (
     <div className={cn('relative flex flex-1', dock && 'md:hidden')}>
       <button type="button" className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] text-muted" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><MoreHorizontal size={20} />More</button>

@@ -203,17 +203,20 @@ function Panel({ depth, items, api, anchor, content, back }: { depth: number; it
 export function useMenu() {
   const [at, setAt] = useState<MenuAt | null>(null);
   const close = useCallback(() => setAt(null), []);
-  // Liquid Glass Real folds a menu back into its button: keep drawing the last menu for a moment, marked as leaving
-  const last = useRef<MenuAt | null>(null);
+  // Liquid Glass folds a menu back into its button: keep drawing the last menu for a moment, marked as leaving. The ghost is derived while rendering (not in an
+  // effect), so the menu is never absent for one frame: a remount would replay its opening animation.
   const [ghost, setGhost] = useState<MenuAt | null>(null);
+  const [prevAt, setPrevAt] = useState<MenuAt | null>(null);
+  if (at !== prevAt) {
+    setPrevAt(at);
+    if (at) { if (ghost) setGhost(null); }
+    else if (prevAt && document.documentElement.dataset.ui === 'liquid' && !matchMedia('(prefers-reduced-motion: reduce)').matches) setGhost(prevAt);
+  }
   useEffect(() => {
-    if (at) { last.current = at; setGhost(null); return; }
-    const h = document.documentElement;
-    if (!last.current || h.dataset.glass !== 'real' || h.dataset.ui !== 'liquid' || matchMedia('(prefers-reduced-motion: reduce)').matches) { last.current = null; return; }
-    setGhost(last.current); last.current = null;
+    if (!ghost) return;
     const t = window.setTimeout(() => setGhost(null), 300);
     return () => window.clearTimeout(t);
-  }, [at]);
+  }, [ghost]);
   // the button that opened the menu keeps an "open" mark for as long as the menu is up (themes keep its pressed shape)
   const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -230,6 +233,6 @@ export function useMenu() {
       // 'right' hangs the menu from a ⋯ button at the right edge of a row; 'left' opens it straight under the button's own left edge
       setAt((cur) => (cur?.key === key ? null : { x: align === 'left' ? r.left : r.right - 224, y: r.bottom + 4, items, label, key }));
     },
-    element: at ? <ContextMenu at={at} onClose={close} /> : ghost ? <ContextMenu key="ghost" at={ghost} onClose={close} leaving /> : null,
+    element: at ? <ContextMenu key="menu" at={at} onClose={close} /> : ghost ? <ContextMenu key="menu" at={ghost} onClose={close} leaving /> : null,
   };
 }
