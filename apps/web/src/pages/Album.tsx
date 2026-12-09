@@ -93,7 +93,7 @@ export function AlbumPage() {
               <div key={r.id} data-selected={on || undefined} className="card bt-sel group flex items-center gap-2 py-2 pl-2 pr-1"
                 onContextMenu={menu.onContextMenu(releaseItems(r, { choose: () => choose({ kind: 'release', id: r.id }), isDefault }), `Actions for ${r.title}`, `release:${r.id}`)}>
                 <button role="radio" aria-checked={on} className="flex min-w-0 flex-1 items-center gap-3 text-left text-sm" onClick={() => choose({ kind: 'release', id: r.id })}>
-                  <Cover hash={r.cover || album.cover} seed={r.title} className="h-11 w-11 shrink-0" />
+                  <Cover hash={r.cover || album.cover} seed={r.title} className="h-11 w-11 shrink-0" radius="max(calc(var(--radius, .75rem) - .5rem), 4px)" />
                   {/* the name has the whole first line; the labels sit on the second line in front of the date, which is what gives way when it is tight */}
                   <span className="min-w-0 flex-1"><span className="block truncate font-medium">{reuse ? (r.releaseDate ?? 'Undated') : r.title}</span>
                     <span className="flex items-center gap-1.5 text-xs text-muted">
@@ -114,7 +114,7 @@ export function AlbumPage() {
             <div key={r.id} className="card group flex items-center gap-2 py-2 pl-2 pr-1"
               onContextMenu={menu.onContextMenu([...trackItems(lib.trackById.get(r.trackIds[0])!, () => usePlayer.getState().play(t.id, [t.id], { type: 'album', id: album.id })), { separator: true }, ...releaseItems(r, { choose: () => undefined, isDefault: true }).slice(1)], `Actions for ${t.title}`, r.id)}>
               <Link to={statsPath('track', t.id)} className="flex min-w-0 flex-1 items-center gap-3 text-sm" title="Open this single’s stats page">
-                <Cover hash={r.cover || t.cover || album.cover} seed={t.title} className="h-11 w-11 shrink-0" />
+                <Cover hash={r.cover || t.cover || album.cover} seed={t.title} className="h-11 w-11 shrink-0" radius="max(calc(var(--radius, .75rem) - .5rem), 4px)" />
                 <span className="min-w-0 flex-1"><span className="block truncate font-medium">{t.title}</span><span className="block text-xs text-muted">{r.releaseDate ?? 'undated'} · single</span></span></Link>
               <button className="-my-2 flex shrink-0 items-center self-stretch px-2.5 text-muted hover:text-fg" aria-label={`Edit the single ${t.title}`} title="Edit single" onClick={() => edit({ kind: 'release', id: r.id })}><Pencil size={14} /></button>
             </div>); })}
