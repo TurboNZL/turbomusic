@@ -10,6 +10,9 @@ import { Popover } from './Popover.tsx';
 import { cn } from '../lib/cn.ts';
 
 /** What plays next, without leaving the page. Pin it to keep it open while you click around. */
+/** "Artist: Kendrick" -> "Artist": the small queue names the kind of place, not which one. */
+const kindOf = (label: string) => (label.includes(':') ? label.split(':')[0] : label);
+
 export function MiniQueue({ anchor }: { anchor: HTMLElement | null }) {
   const lib = useLibrary();
   const open = usePopups((s) => s.queueOpen);
@@ -51,15 +54,15 @@ export function MiniQueue({ anchor }: { anchor: HTMLElement | null }) {
           <div className="mx-1 rounded-theme bg-accent/10">{row(current.id, -1, false)}</div></>}
         {groups.map((g) => (
           <div key={`u${g.from}`}>
-            {head(`Lineup · from ${g.label}`, g.ids.length, () => shuffleQueuedRange(g.from, g.ids.length), () => clearQueuedRange(g.from, g.ids.length))}
+            {head(`Lineup · ${kindOf(g.label)}`, g.ids.length, () => shuffleQueuedRange(g.from, g.ids.length), () => clearQueuedRange(g.from, g.ids.length))}
             {g.ids.map((id, j) => row(id, g.from + j, true))}
           </div>))}
-        {q.active.length > 0 && head(from ? `Lineup · from ${from.text}` : 'Lineup · the rest of the album or list', q.active.length, shuffleRest, clearRest)}
+        {q.active.length > 0 && head(from ? `Lineup · ${kindOf(from.text)}` : 'Lineup · the rest of the album or list', q.active.length, shuffleRest, clearRest)}
         {q.active.slice(0, 30).map((id, i) => row(id, i, false))}
         {q.active.length > 30 && <div className="px-3 py-1 text-xs text-muted">and {q.active.length - 30} more</div>}
         {(q.parked ?? []).map((g, gi) => { const gl = sourceLabel(lib, g.source); return (
           <div key={`p${gi}`}>
-            {head(gl ? `Lineup · from ${gl.text}` : 'Lineup · an earlier list', 0, () => undefined, () => usePlayer.getState().dropParked(gi))}
+            {head(gl ? `Lineup · ${kindOf(gl.text)}` : 'Lineup · an earlier list', 0, () => undefined, () => usePlayer.getState().dropParked(gi))}
             {g.ids.slice(0, 15).map((id, i) => row(id, i, false))}
             {g.ids.length > 15 && <div className="px-3 py-1 text-xs text-muted">and {g.ids.length - 15} more</div>}
           </div>); })}

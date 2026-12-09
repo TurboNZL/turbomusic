@@ -64,6 +64,16 @@ export function NowPlaying() {
   const cycleCtl = () => { const n = CTL_NEXT[ctl]; setCtl(n); remember(showLyrics, n); };
   const cycleRef = useRef<() => void>(() => undefined); cycleRef.current = cycleCtl;
   const [idle, setIdle] = useState(false);
+  /** the top row of buttons, hidden by its own button until you touch the screen or press a key again */
+  const [topHidden, setTopHidden] = useState(false);
+  useEffect(() => {
+    if (!topHidden) return;
+    const t0 = performance.now();
+    const back = (e: Event) => { if (e.type === 'pointermove' && performance.now() - t0 < 600) return; setTopHidden(false); };
+    const evs = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
+    evs.forEach((n) => window.addEventListener(n, back, { passive: true }));
+    return () => evs.forEach((n) => window.removeEventListener(n, back));
+  }, [topHidden]);
   /** controls hidden by hand: they stay hidden until a click, not only until the pointer moves */
   const held = useRef(false);
   const [heldNow, setHeldNow] = useState(false);
@@ -160,11 +170,12 @@ export function NowPlaying() {
     <div className={cn('bt-now fixed inset-x-0 z-[90] flex flex-col overflow-hidden bg-bg text-fg', leaving ? 'bt-now-out' : 'bt-now-in', hidden && 'cursor-none')} style={{ top: frame, height: `calc(100dvh - ${frame})` }} role="dialog" aria-modal="true" aria-label="Now playing" onTouchStartCapture={onSwipeStart} onTouchEnd={onSwipeEnd} onMouseMove={() => wake()} onTouchStart={() => wake()} onClick={() => { if (held.current || idle) wake(true); else if (saver) setSaver(false); }}>
       {cover && <div className="absolute inset-0 scale-125 bg-cover bg-center opacity-50 blur-3xl" style={{ backgroundImage: `url(${cover})` }} aria-hidden />}
       <div className="absolute inset-0 bg-bg/55" aria-hidden />
-      <header className={cn('z-20 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-500', collapse ? 'absolute inset-x-0 top-0' : 'relative', hidden && 'pointer-events-none opacity-0')}>
+      <header className={cn('z-20 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-500', collapse ? 'absolute inset-x-0 top-0' : 'relative', (hidden || topHidden) && 'pointer-events-none opacity-0')}>
         <button className="btn" onClick={() => setNow(false)} aria-label="Close"><X size={18} /></button>
         <div className="ml-auto flex gap-2">
           <button className={cn('btn', showLyrics && !saver && 'btn-accent')} aria-pressed={showLyrics} title="Lyrics (L)" onClick={pickLyrics}><Mic2 size={16} /><span className="max-sm:hidden">Lyrics</span></button>
           <button className="btn" title={`Controls: ${CTL_LABEL[ctl]}. Click for ${CTL_LABEL[CTL_NEXT[ctl]].toLowerCase()} (C)`} aria-label={`Controls: ${CTL_LABEL[ctl]}`} onClick={(e) => { e.stopPropagation(); cycleCtl(); }}><SlidersHorizontal size={16} /><span className="max-lg:hidden">{CTL_LABEL[ctl]}</span></button>
+          <button className="btn" title="Hide these buttons until you touch the screen again" aria-label="Hide the top buttons" onClick={(e) => { e.stopPropagation(); setTopHidden(true); }}><EyeOff size={16} /></button>
           {canFull && <button className="btn max-md:hidden [@media(pointer:coarse)]:hidden" title="Full screen (F11 also works)" aria-label="Full screen" onClick={toggleFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
         </div>
       </header>

@@ -82,14 +82,14 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
   const pickSwipe = (on: () => void, tone?: 'bad'): SwipeSpec => ({ dirs: 'both', right: tone ? 'Least' : 'Pick', tone: tone ?? 'pick', onSwipe: on });
 
   return (
-    <section className={cn(!embedded && 'card', !embedded && !open && 'w-fit max-w-full')} aria-label="Ranking question">
+    <section className={cn(!embedded && 'card')} aria-label="Ranking question">
       {!embedded && <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left" aria-expanded={open} onClick={toggle}>
         <h2 className="font-semibold">Sharpen your ranking</h2>
         <span className="chip">{LABEL[q.kind]}</span>
         <span className="ml-auto text-xs text-muted">{answered ? `${answered} answered` : open ? '' : 'one quick question'}</span>
         <ChevronDown size={16} className={cn('shrink-0 text-muted transition-transform', open && 'rotate-180')} />
       </button>}
-      {open && <div className={cn('space-y-3', !embedded && 'px-4 pb-4')}>
+      <Collapse open={open}><div className={cn('space-y-3', !embedded && 'px-4 pb-4')}>
         <p className="text-sm text-muted">{q.why}</p>
         {q.kind === 'duel' && <div className="mx-auto grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">{tracks.map((t) => card(t, { wide: true, swipe: pickSwipe(() => answer(t.id)) }))}</div>}
         {q.kind === 'triple' && <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3">{tracks.map((t) => card(t, { label: 'Best', swipe: pickSwipe(() => answer(t.id)) }))}</div>}
@@ -113,8 +113,23 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
           {!fixedKind && <button className="btn btn-ghost" onClick={() => next(q.kind)}><RefreshCw size={14} />Another kind</button>}
           {fixedKind && <button className="btn btn-ghost" onClick={() => next(q.kind)}><RefreshCw size={14} />Another one</button>}
         </div>
-      </div>}
+      </div></Collapse>
       {menu.element}
     </section>
+  );
+}
+
+/** Opens and closes with the height easing (a grid row going between 0 and its content), in every look; the content stays mounted only while it is on screen or on its way out. */
+function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) { setMounted(true); const r = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true))); return () => cancelAnimationFrame(r); }
+    setShown(false); const t = window.setTimeout(() => setMounted(false), 380); return () => window.clearTimeout(t);
+  }, [open]);
+  return (
+    <div className="grid transition-[grid-template-rows,opacity] duration-[360ms] ease-[cubic-bezier(.3,1.2,.4,1)] motion-reduce:transition-none" style={{ gridTemplateRows: shown ? '1fr' : '0fr', opacity: shown ? 1 : 0 }}>
+      <div className="min-h-0 overflow-hidden">{mounted ? children : null}</div>
+    </div>
   );
 }

@@ -45,6 +45,12 @@ export function TracksPage() {
     return sortTracks(f, page.sort, page.dir, page.sort === 'plays' ? playCounts(lib) : undefined);
   }, [lib, q, page.sort, page.dir, chips, showHidden, hiddenIds]);
 
+  // what a queued song says it came from: the one thing the list is filtered to, else the plain list
+  const listLabel = useMemo(() => {
+    const one = chips.length === 1 ? chips[0] : null;
+    if (one && ['artist', 'era', 'album', 'genre'].includes(one.key)) return `${one.key[0].toUpperCase()}${one.key.slice(1)}: ${one.label}`;
+    return chips.length || q.trim() ? 'Filtered tracks' : 'All tracks';
+  }, [chips, q]);
   const CH = useChunks(tracks.length, PAGE, `${q}|${chips.length}|${page.sort}|${page.dir}`);
   const shown = CH.shown;
   const playable = tracks.filter(canPlay).map((t) => t.id);
@@ -54,11 +60,11 @@ export function TracksPage() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold">Tracks <span className="text-base font-normal text-muted">{tracks.length}</span></h1>
       </div>
-      <ListToolbar actions={<><HiddenToggle count={hiddenIds.size} on={showHidden} onChange={setShowHidden} noun="tracks" /><PlayControls ids={playable} source={{ type: 'search', id: 'All tracks' }} /></>} scope="tracks" chips={chips} onChips={setChips} text={q} onText={setQ}
+      <ListToolbar actions={<><HiddenToggle count={hiddenIds.size} on={showHidden} onChange={setShowHidden} noun="tracks" /><PlayControls ids={playable} source={{ type: 'search', id: listLabel }} /></>} scope="tracks" chips={chips} onChips={setChips} text={q} onText={setQ}
         sorts={TRACK_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
       {page.view === 'grid'
-        ? <SingleGrid tracks={tracks.slice(0, shown)} queue={tracks} label="All tracks" />
-        : <div className="card overflow-hidden"><TrackTable allowDelete tracks={tracks.slice(0, shown)} queue={tracks} source="search" sourceId="All tracks" numbered covers /></div>}
+        ? <SingleGrid tracks={tracks.slice(0, shown)} queue={tracks} label={listLabel} />
+        : <div className="card overflow-hidden"><TrackTable allowDelete tracks={tracks.slice(0, shown)} queue={tracks} source="search" sourceId={listLabel} numbered covers /></div>}
       {CH.left > 0 && <div ref={CH.sentinel} className="mt-4 text-center"><button className="btn" onClick={CH.more}>Show more ({CH.left} left)</button></div>}
     </div>
   );

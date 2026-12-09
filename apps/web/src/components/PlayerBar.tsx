@@ -67,7 +67,7 @@ export function PlayerBar() {
   if (!mounted) return null;
   const track = current ?? last.current;
   return (
-    <div ref={barRef} className="bt-player bt-shell" data-leaving={leaving || undefined} onTouchStart={(e) => { swipeY.current = e.touches[0].clientY; }} onTouchEnd={(e) => { const y0 = swipeY.current; swipeY.current = null; if (y0 != null && y0 - e.changedTouches[0].clientY > 60 && !(e.target as Element).closest('input')) usePopups.getState().setNow(true); }}>
+    <div ref={barRef} className="bt-player bt-shell" data-leaving={leaving || undefined} onWheel={(e) => { if (e.deltaY < -24 && !(e.target as Element).closest('input, [role="slider"]')) usePopups.getState().setNow(true); }} onTouchStart={(e) => { swipeY.current = e.touches[0].clientY; }} onTouchEnd={(e) => { const y0 = swipeY.current; swipeY.current = null; if (y0 != null && y0 - e.changedTouches[0].clientY > 60 && !(e.target as Element).closest('input')) usePopups.getState().setNow(true); }}>
       {p.error && <div className="bg-bad/15 px-4 py-1 text-center text-xs text-bad">{p.error}</div>}
       <div className="bt-pbar flex items-center gap-3 px-3 py-2 md:gap-6 md:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-3 md:w-1/3 md:flex-none" onContextMenu={track ? menu.onContextMenu(itemsFor(track, () => { if (!v.playing) v.toggle(); }), `Actions for ${track.title}`, 'playing') : undefined}>
