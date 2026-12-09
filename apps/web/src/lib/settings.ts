@@ -139,7 +139,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'turbomusic', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, searchAutoClear: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, searchAutoClear: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   s.eqBands = cleanBands(s.eqBands);
   s.eqPreamp = Math.min(12, Math.max(-12, Number(s.eqPreamp) || 0));
@@ -151,7 +151,7 @@ export function loadSettings(): DeviceSettings {
   if (typeof s.layout !== 'string' || !s.layout) s.layout = 'side'; // an id the themes no longer have falls back to the default layout when applied
   if (s.theme === 'dyad') s.theme = 'zinc';
   // "Match this device" is gone: old installs that had it get the dark default
-  if (s.theme === 'auto') s.theme = 'turbomusic';
+  if (s.theme === 'auto') s.theme = 'purple';
   if (s.ui === 'auto') s.ui = 'liquid';
   if (s.glass !== 'real') s.glass = 'clear'; // regular and water no longer exist
   // a fresh desktop app is already connected to its own server: no address or token to type
