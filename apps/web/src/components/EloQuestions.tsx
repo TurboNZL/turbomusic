@@ -79,7 +79,8 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
         ? <button className="btn shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); (o.on ?? (() => answer(t.id)))(); }}><ThumbsDown size={13} /><span className="rk-lbl">Least</span></button>
         : <button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); (o.on ?? (() => answer(t.id)))(); }}><Check size={13} /><span className="rk-lbl">{o.label ?? 'This one'}</span></button>)} />
   );
-  const pickSwipe = (on: () => void, tone?: 'bad'): SwipeSpec => ({ dirs: 'both', right: tone ? 'Least' : 'Pick', tone: tone ?? 'pick', onSwipe: on });
+  // swiping answers a question only on the Rank page: on Home the cards sit in a page that scrolls, and a swipe up or down must never cast a vote
+  const pickSwipe = (on: () => void, tone?: 'bad'): SwipeSpec | null => embedded ? ({ dirs: 'both', right: tone ? 'Least' : 'Pick', tone: tone ?? 'pick', onSwipe: on }) : null;
 
   return (
     <section className={cn(!embedded && 'card')} aria-label="Ranking question">
@@ -104,7 +105,7 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
           </div>); })()}
         {q.kind === 'love' && (() => { const [t] = tracks; return (
           <div className="mx-auto max-w-[14rem] space-y-2">
-            {card(t, { swipe: { dirs: 'both', right: 'LOVE', left: 'MEH', onSwipe: (d) => answer(d > 0 ? 'yes' : 'no') }, action: <span className="text-[11px] text-muted">swipe, or:</span> })}
+            {card(t, { swipe: embedded ? { dirs: 'both', right: 'LOVE', left: 'MEH', onSwipe: (d) => answer(d > 0 ? 'yes' : 'no') } : null, action: embedded ? <span className="text-[11px] text-muted">swipe, or:</span> : undefined })}
             <div className="grid grid-cols-2 gap-2"><button className="btn min-w-0 justify-center !py-1 text-xs" onClick={() => answer('no')}><ThumbsDown size={13} />Meh</button><button className="btn btn-accent min-w-0 justify-center !py-1 text-xs" onClick={() => answer('yes')}><ThumbsUp size={13} />Love it</button></div>
           </div>); })()}
         <div className="flex flex-wrap gap-2">

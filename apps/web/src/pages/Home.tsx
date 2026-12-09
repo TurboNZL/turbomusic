@@ -170,8 +170,8 @@ export function HomePage() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="mr-auto"><h2 className="flex items-center gap-2 font-semibold"><Sparkles size={16} className="text-accent" />Try something new</h2>
             <p className="text-xs text-muted">{tryNew.length} tracks you have never played{unheardCount > tryNew.length ? `, picked from ${unheardCount}` : ''}. Ranking only uses tracks you have heard.</p></div>
-          <button className="btn" title="A different mix" onClick={() => setShuffleSeed((n) => n + 1)}><Shuffle size={16} />New mix</button>
-          <PlayControls ids={tryNew.map((t) => t.id)} source={{ type: 'search', id: 'Try something new' }} />
+          <div className="flex items-center gap-2"><button className="btn" title="A different mix" onClick={() => setShuffleSeed((n) => n + 1)}><Shuffle size={16} />New mix</button>
+          <PlayControls ids={tryNew.map((t) => t.id)} source={{ type: 'search', id: 'Try something new' }} /></div>
         </div>
         <div className="flex gap-3 overflow-x-auto pb-1">{tryNew.slice(0, 12).map((t) => <button key={t.id} className="group w-28 shrink-0 space-y-1 text-left" title={`${t.title} · ${t.artistName}`} onContextMenu={menu.onContextMenu(trackItems(t, () => play(t.id, tryNew.map((x) => x.id), { type: 'search', id: 'Try something new' })), `Actions for ${t.title}`, t.id)} onClick={() => play(t.id, tryNew.map((x) => x.id), { type: 'search', id: 'Try something new' })}>
           <Cover hash={t.cover} seed={t.albumTitle ?? t.title} className="w-28 transition-transform group-hover:-translate-y-0.5" /><div className="truncate text-sm font-medium">{t.title}</div><div className="truncate text-xs text-muted">{t.artistName}</div></button>)}</div>

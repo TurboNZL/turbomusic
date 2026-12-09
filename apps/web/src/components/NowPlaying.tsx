@@ -170,7 +170,7 @@ export function NowPlaying() {
     <div className={cn('bt-now fixed inset-x-0 z-[90] flex flex-col overflow-hidden bg-bg text-fg', leaving ? 'bt-now-out' : 'bt-now-in', hidden && 'cursor-none')} style={{ top: frame, height: `calc(100dvh - ${frame})` }} role="dialog" aria-modal="true" aria-label="Now playing" onTouchStartCapture={onSwipeStart} onTouchEnd={onSwipeEnd} onMouseMove={() => wake()} onTouchStart={() => wake()} onClick={() => { if (held.current || idle) wake(true); else if (saver) setSaver(false); }}>
       {cover && <div className="absolute inset-0 scale-125 bg-cover bg-center opacity-50 blur-3xl" style={{ backgroundImage: `url(${cover})` }} aria-hidden />}
       <div className="absolute inset-0 bg-bg/55" aria-hidden />
-      <header className={cn('z-20 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-500', collapse ? 'absolute inset-x-0 top-0' : 'relative', (hidden || topHidden) && 'pointer-events-none opacity-0')}>
+      <header className={cn('z-20 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-500', (collapse || topHidden) ? 'absolute inset-x-0 top-0' : 'relative', (hidden || topHidden) && 'pointer-events-none opacity-0')}>
         <button className="btn" onClick={() => setNow(false)} aria-label="Close"><X size={18} /></button>
         <div className="ml-auto flex gap-2">
           <button className={cn('btn', showLyrics && !saver && 'btn-accent')} aria-pressed={showLyrics} title="Lyrics (L)" onClick={pickLyrics}><Mic2 size={16} /><span className="max-sm:hidden">Lyrics</span></button>
