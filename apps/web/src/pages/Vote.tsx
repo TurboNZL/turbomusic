@@ -288,7 +288,7 @@ export function VotePage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mx-auto mb-2 flex w-full max-w-6xl shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
         <ModeButton mode={mode} onClick={() => setPicking(true)} />
-        {mode === 'duel' ? <div ref={setSlot} className="contents" /> : <span className="min-w-0 truncate text-xs text-muted max-sm:hidden">{MODES.find((m) => m.id === mode)?.hint}</span>}
+        {mode === 'duel' ? <div ref={setSlot} className="contents" /> : null}
       </div>
       {mode === 'duel' ? <DuelRank slot={slot} /> : mode === 'place' ? <PlaceRank key={place ?? 'pick'} initialId={place} /> : mode === 'albums' ? <AlbumRank /> : mode === 'tens' ? <TenCheck /> : <div className="mx-auto w-full max-w-6xl"><EloQuestions key={mode} kind={mode} embedded /></div>}
     </div>

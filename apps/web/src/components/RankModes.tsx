@@ -15,7 +15,7 @@ export const MODES: ModeDef[] = [
   { id: 'quad', label: 'Best of four', hint: 'Four songs: pick your favourite.', blurb: 'A grid of four and one winner: three matches settled with a single tap.', Icon: LayoutGrid, hue: 118 },
   { id: 'odd', label: 'Odd one out', hint: 'Three songs: which do you like least?', blurb: 'Three songs, and you cut the weakest. The other two each beat it.', Icon: ThumbsDown, hue: -86 },
   { id: 'benchmark', label: 'Against your top 10%', hint: 'A song against your top-10% line.', blurb: 'A challenger against the song on your top-10% line. Does it clear it?', Icon: Crown, hue: 150 },
-  { id: 'tens', label: 'Is it a 10?', hint: 'Call the songs that deserve a 10/10.', blurb: 'Your best songs, one at a time: a 10/10, or not quite? It builds the stretched rating, where your 10s read as 10s.', tag: 'Stretch', Icon: Sparkles, hue: 300 },
+  { id: 'tens', label: 'Is it a 10?', hint: 'Call the songs that deserve a 10/10.', blurb: 'Your best songs, one at a time: a 10/10, or not quite? Shapes the curve of the stretched rating scale.', tag: 'Stretch', Icon: Sparkles, hue: 300 },
   { id: 'love', label: 'Gut check', hint: 'Love it, or meh?', blurb: 'One song with hardly any votes. No thinking: love it or meh.', tag: 'Quick', Icon: Heart, hue: 196 },
 ];
 
@@ -59,7 +59,6 @@ export function ModePicker({ current, onPick, onClose }: { current: Mode | null;
           <h1 className="text-2xl font-extrabold leading-tight sm:text-4xl">How do you want to rank?</h1>
           <p className="mt-1 max-w-xl text-sm text-muted">Every answer is a vote. Pick the format that fits your mood. You can switch at any time, and the Rank page remembers your choice.</p>
         </div>
-        {onClose && current && <button className="btn btn-ghost ml-auto !py-1 text-sm" onClick={onClose}>Back to {MODES.find((m) => m.id === current)?.label}</button>}
       </div>
       <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 lg:grid-cols-3">
         {MODES.map((m, i) => (
