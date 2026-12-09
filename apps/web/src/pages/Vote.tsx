@@ -251,7 +251,14 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
       </>, slot)}
       {/* each card fills its share of the height that is left (on a phone they stack and share it), and lays itself out inside that space */}
       <div className="rk-stage">
-      <div className={cn('rk-pair', compact && 'rk-pair-tight')}>
+      <div className={cn('rk-pair', compact && 'rk-pair-tight')}
+        // a card that was swiped away leaves its slot empty until the next pair arrives: a tap there is a tap on that slot (next pair, preview it)
+        onPointerUp={(e) => {
+          if (!picked || (e.target as Element).closest('.vote-card')) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          const side = r.width >= 640 ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
+          pendingTap.current = side < 0.5 ? 0 : 1; finishPick.current?.();
+        }}>
         {[a, b].map((t, i) => t && (
           // the cover is the biggest thing on the card; the text and the button stay small. Swipe it either way to pick it.
           <RankCard key={t.id} t={t} compact={compact} playing={playing === t.id} onPreview={() => { if (!picked) snippet(t); }} onBusyTap={() => { pendingTap.current = i; finishPick.current?.(); }}

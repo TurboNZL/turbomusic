@@ -107,7 +107,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const tilt = (dx / s.w) * 16 + Math.sign(ux || 1) * 8;
     el.style.transform = `translate3d(${dx + ux * remaining}px, ${dy + uy * remaining}px, 0) rotate(${tilt}deg)`;
     el.style.opacity = '0';
-    el.style.pointerEvents = 'none';
+    // the card stays hit-testable (invisible): a tap where it was is a tap on that slot, which the page turns into "next pair, preview this side"
     haptic('confirm');
     // the flown-off card is normally gone by now (the next pair has other elements), but one that stays on screen (the same song in the next pair) must come back
     setTimeout(() => { if (el.isConnected) { delete el.dataset.flung; el.style.transition = 'none'; el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; el.style.zIndex = ''; } }, 900);
