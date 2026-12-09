@@ -211,8 +211,10 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
   /** Play 15 s from the middle of the track, as the original cleanup page did. The music player is paused meanwhile. */
   function snippet(t: Track, onlyStart = false) {
     if (playing === t.id) return onlyStart ? undefined : stop();
-    const loading = previews.current.get(t.id);
-    if (!t.file || !loading) return;
+    if (!t.file) return;
+    // a card whose load was not registered yet (the pair just swapped in) loads now instead of ignoring the tap
+    let loading = previews.current.get(t.id);
+    if (!loading) { loading = loadPreview(t.file, usePlayer.getState().volume); previews.current.set(t.id, loading); }
     stop();
     usePlayer.getState().pause();
     setPlaying(t.id);
