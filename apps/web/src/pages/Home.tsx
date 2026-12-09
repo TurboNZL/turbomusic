@@ -125,6 +125,8 @@ export function HomePage() {
       <RecapPrompt lib={lib} />
       <section className="card relative overflow-hidden p-5 sm:p-6">
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-accent/20 blur-3xl" aria-hidden />
+        {resumeInfo && <div className="pointer-events-none absolute inset-0 -z-0 scale-125 opacity-30 blur-3xl saturate-150 [&>*]:!h-full [&>*]:!w-full [&>*]:!rounded-none" aria-hidden><Cover hash={resumeInfo.t.cover} seed={resumeInfo.t.albumTitle ?? resumeInfo.t.title} /></div>}
+        <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-accent/10 blur-3xl" aria-hidden />
         <div className="relative grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-x-5" onContextMenu={resumeInfo ? menu.onContextMenu(trackItems(resumeInfo.t, resume), `Actions for ${resumeInfo.t.title}`, 'resume') : undefined}>
           {resumeInfo ? <>
             <Cover hash={resumeInfo.t.cover} seed={resumeInfo.t.albumTitle ?? resumeInfo.t.title} className="h-24 w-24 sm:row-span-2 sm:h-28 sm:w-28" />
