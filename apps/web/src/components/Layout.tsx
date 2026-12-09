@@ -198,6 +198,8 @@ export function Layout() {
     const s = parseSearch(new URLSearchParams(location.search));
     setQ(s.q); setChips(s.chips);
   }, [onSearchPage, location.search]);
+  const autoClear = useStore((s) => s.settings.searchAutoClear);
+  useEffect(() => { if (autoClear && !onSearchPage) { setQ(''); setChips([]); } }, [autoClear, onSearchPage, pathname]);
   // words typed so far, without a half-typed `artist: ke`
   const words = () => (splitTyped(q) ? '' : q);
   const changeChips = (next: Chip[]) => {
