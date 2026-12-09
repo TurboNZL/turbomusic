@@ -189,7 +189,10 @@ export function createFeedback(o: FeedbackOptions) {
           method: 'PUT', headers: { Authorization: `Bearer ${s.token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: `feedback: ${o.app} ${f.path.split('/')[1]}`, content: f.base64 ? f.content : toBase64(f.content) }),
         });
-        if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 120)}`);
+        if (!res.ok) {
+          if (res.status === 404 || res.status === 403 || res.status === 401) throw new Error(`GitHub says ${res.status}. For a private repository that means the token cannot write to ${r.owner}/${r.repo}: make the token fine-grained, give it that repository with Contents: Read and write (or a classic token with the repo scope), and check the repository name in Settings.`);
+          throw new Error(`${res.status} ${(await res.text()).slice(0, 120)}`);
+        }
       }
       session = emptySession(o.app); save(); redraw(); toast('Feedback sent.');
     } catch (e) { toast(`Not sent (the draft is kept): ${(e as Error).message}`); }
