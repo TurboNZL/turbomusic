@@ -110,7 +110,7 @@ export function DeviceList({ onPick }: { onPick?: () => void }) {
           const isSoloist = !!soloist && d.name === soloist.deviceName;
           return (
             <button key={d.id || d.name} type="button" disabled={d.restricted} data-selected={selected || undefined} className={cn('flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-raised/60', d.restricted && 'cursor-not-allowed opacity-60 hover:bg-transparent')} aria-label={`Spotify device ${d.name}`}
-              title={d.restricted ? 'Spotify does not let other apps control this device (it reports it as restricted)' : selected ? 'Spotify tracks play here' : 'Play Spotify tracks on this device'} onClick={() => run(() => chooseSpotifyDevice(d), false)}>
+              title={d.restricted ? 'Spotify does not let other apps control this device (it reports it as restricted)' : selected ? 'Spotify tracks play here. Click to stop sending audio to it (Spotify pauses, the next song plays on this device)' : 'Play Spotify tracks on this device'} onClick={() => (selected ? run(() => localOnly()) : run(() => chooseSpotifyDevice(d), false))}>
               {d.type.toLowerCase() === 'speaker' ? <Speaker size={18} className={cn('shrink-0', selected ? 'text-accent' : 'text-muted')} /> : <Music size={18} className={cn('shrink-0', selected ? 'text-accent' : 'text-muted')} />}
               <span className="min-w-0 flex-1"><span className={cn('flex items-center gap-1.5 font-medium', selected && 'text-accent')}><span className="truncate">{d.name}</span>{playing && <Radio size={12} className="shrink-0 animate-pulse" aria-label="Playing" />}</span>
                 <span className="block truncate text-xs text-muted">{isSoloist ? `Soloist on ${soloist!.host}` : `Spotify · ${d.type}`}{d.restricted ? ' · restricted by Spotify' : ''}{d.active ? ' · active' : ''}{playing ? ' · playing from TurboMusic' : selected ? ' · where Spotify tracks play' : ''}</span></span>
@@ -119,9 +119,8 @@ export function DeviceList({ onPick }: { onPick?: () => void }) {
         })}
       </>}
       {!spotify.length && spotifyNote && <p className="border-t border-line/60 px-3 py-2 text-xs text-muted" role="status">{spotifyNote}</p>}
-      {notLocal && <div className="mt-1 flex gap-1.5 border-t border-line/60 px-3 pb-1 pt-2.5">
+      {notLocal && remote && <div className="mt-1 flex gap-1.5 border-t border-line/60 px-3 pb-1 pt-2.5">
         {remote && <button type="button" className="btn min-w-0 flex-1 justify-center truncate" onClick={() => run(() => localOnly({ pauseRemote: true }))} title={`Stop controlling ${remote.name} and pause it, then play on this device`}>Pause {remote.name}</button>}
-        <button type="button" className="btn min-w-0 flex-1 justify-center" onClick={() => run(() => localOnly())} title="Disconnect from other TurboMusic devices and from Spotify so local tracks start straight away. Another device keeps playing unless you pause it."><Unplug size={14} />This device only</button>
       </div>}
       {err && <p className="px-3 pb-2 text-xs text-bad">{err}</p>}
     </div>

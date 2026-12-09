@@ -133,7 +133,7 @@ export function HomePage() {
               <div className="truncate text-2xl font-bold">{resumeInfo.t.title}</div>
               <div className="truncate text-sm text-muted">{resumeInfo.t.artistName}{resumeInfo.t.albumTitle ? ` · ${resumeInfo.t.albumTitle}` : ''} · {ago(resumeInfo.at)}</div>
               </div>
-              <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:col-start-2 sm:self-start sm:pt-1 max-sm:[&>*]:flex-1"><button className="btn btn-accent max-w-full whitespace-nowrap" title={resumeInfo.queued > 0 ? `${resumeInfo.queued} more queued after it` : undefined} onClick={resume}><Play size={16} fill="currentColor" />Resume at {Math.floor(resumeInfo.pos / 60)}:{String(Math.floor(resumeInfo.pos % 60)).padStart(2, '0')}</button>
+              <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:col-start-2 sm:self-start sm:pt-1 max-sm:[&>*]:flex-1"><button className="btn btn-accent max-w-full min-w-0 overflow-hidden whitespace-nowrap [&>span]:truncate" title={resumeInfo.queued > 0 ? `${resumeInfo.queued} more queued after it` : undefined} onClick={resume}><Play size={16} fill="currentColor" className="shrink-0" /><span>Resume at {Math.floor(resumeInfo.pos / 60)}:{String(Math.floor(resumeInfo.pos % 60)).padStart(2, '0')}</span></button>
                 <Link to="/vote" className="btn whitespace-nowrap"><Swords size={16} />Keep ranking<span className="text-muted max-sm:hidden"> · {lib.tracks.length - done} to go</span></Link></div></>
           : pick ? <>
             <Cover hash={pick.cover} seed={pick.albumTitle ?? pick.title} className="h-24 w-24 sm:row-span-2 sm:h-28 sm:w-28" />
