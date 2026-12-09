@@ -125,7 +125,7 @@ function AddMenu() {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     // a press anywhere outside closes it (a full-screen backdrop inside the top bar's stacking context never reached the page)
-    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.fb-bar')) setOpen(false); };
     window.addEventListener('keydown', h);
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('blur', () => setOpen(false));

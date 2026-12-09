@@ -36,7 +36,7 @@ export function Popover({ open, anchor, onClose, align = 'left', pinned = false,
     if (!open) return;
     const down = (e: MouseEvent) => {
       const el = e.target as Element;
-      if (pinned || ref.current?.contains(el) || el.closest?.('[data-popover-trigger]')) return;
+      if (pinned || ref.current?.contains(el) || el.closest?.('[data-popover-trigger], .fb-bar')) return;
       onClose();
     };
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

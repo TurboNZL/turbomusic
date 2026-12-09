@@ -54,7 +54,7 @@ export function Select({ value, onChange, options, placeholder = 'Choose…', cl
   useEffect(() => {
     if (!open) return;
     setQ(''); setHi(Math.max(0, options.findIndex((o) => o.value === value)));
-    const down = (e: MouseEvent) => { const t = e.target as Node; if (!list.current?.contains(t) && !btn.current?.contains(t)) setOpen(false); };
+    const down = (e: MouseEvent) => { const t = e.target as Node; if (!list.current?.contains(t) && !btn.current?.contains(t) && !(t as Element).closest?.('.fb-bar')) setOpen(false); };
     window.addEventListener('mousedown', down);
     return () => window.removeEventListener('mousedown', down);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
