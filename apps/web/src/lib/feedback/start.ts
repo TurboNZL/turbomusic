@@ -7,6 +7,7 @@ export function startFeedback() {
   const fb = createFeedback({
     app: 'TurboMusic',
     settings: () => { const s = useStore.getState().settings; return { enabled: s.feedbackOn, repo: s.feedbackRepo, token: s.feedbackToken }; },
+    context: () => { const s = useStore.getState().settings; return { colours: String(s.theme), look: String(s.ui), glass: String(s.glass ?? ''), 'ui scale': String(s.uiScale ?? 1) }; },
     capture: (el) => toPng(el, { pixelRatio: 1, cacheBust: false }),
   });
   let last = '';
