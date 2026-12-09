@@ -210,7 +210,7 @@ export function AppearancePanel() {
             <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" onMouseLeave={() => hover.set({ ui: null })}>
               {styles.map((s) => <Tile key={s.id} selected={ui === s.id} onClick={() => updateSettings({ ui: s.id })} onEnter={() => hover.set({ ui: s.id })} onLeave={() => hover.set({ ui: null })}>{s.label}</Tile>)}
             </div>
-            <div className={cn('flex h-7 flex-wrap items-center gap-x-3 overflow-hidden text-sm', ui !== 'liquid' && ui !== 'expressive' && 'invisible')} aria-hidden={ui !== 'liquid' && ui !== 'expressive'}>
+            <div className={cn('flex h-7 flex-wrap items-center gap-x-3 overflow-hidden text-sm', ui !== 'liquid' && 'invisible')} aria-hidden={ui !== 'liquid'}>
               <span className="font-medium">{ui === 'expressive' ? 'Version' : 'Glass'}</span>
               <div role="radiogroup" aria-label={ui === 'expressive' ? 'Version' : 'Glass'} className="flex h-7 rounded-lg bg-raised p-0.5">
                 {(['clear', 'real'] as const).map((g) => (
