@@ -36,13 +36,13 @@ export function TenCheck() {
   };
   return (
     <div className="mx-auto w-full max-w-md space-y-4 text-center">
-      <p className="text-sm text-muted">Swipe right for a true 10/10, left for not quite. Your answers shape the curve of the stretched rating scale.</p>
+      <p className="text-sm text-muted">Swipe right for a true 10/10, left for not quite. Your answers change the curve of the stretched rating scale.</p>
       {next
         ? <div className="space-y-3">
-            <RankCard key={next.id} t={next} className="mx-auto aspect-[4/5] w-full max-w-[18rem]" playing={preview.playing === next.id} onPreview={() => preview.toggle(next)}
+            <div className="rk-deck mx-auto w-full max-w-[18rem]"><RankCard key={next.id} t={next} className="aspect-[4/5] w-full" playing={preview.playing === next.id} onPreview={() => preview.toggle(next)}
               fx={settle === null ? null : settle ? 'win' : 'down'} badge={<Rating track={next} size="sm" />} onStats={() => useEditor.getState().open({ kind: 'track-details', id: next.id })}
               swipe={{ dirs: 'both', right: 'A 10', left: 'Not quite', onSwipe: (d) => decide(next.id, d === 1) }}
-              action={<button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); decide(next.id, true); }}><Check size={13} /><span className="rk-lbl">A 10/10</span></button>} />
+              action={<button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); decide(next.id, true); }}><Check size={13} /><span className="rk-lbl">A 10/10</span></button>} /></div>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button className="btn flex-1" onClick={() => decide(next.id, false)}><X size={15} />Not quite</button>
               <button className="btn flex-1" onClick={() => setSkipped((s) => [...s, next.id])}><SkipForward size={14} />Not sure yet</button>
