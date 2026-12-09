@@ -37,11 +37,11 @@ function BootSplash() {
       <span className="ob-orb ob-orb-a" /><span className="ob-orb ob-orb-b" /><span className="ob-orb ob-orb-c" />
       <div className="flex flex-col items-center gap-6">
         <div className="bt-boot-mark relative grid h-24 w-24 place-items-center">
-          <svg className="bt-boot-ring absolute inset-0 h-full w-full" viewBox="0 0 96 96" aria-hidden="true">
+          <svg className="bt-boot-ring absolute inset-0 h-full w-full" viewBox="0 0 96 96" aria-hidden="true" style={{ willChange: "transform" }}>
             <circle cx="48" cy="48" r="44" fill="none" stroke="hsl(var(--accent) / .18)" strokeWidth="4" />
             <circle className="bt-boot-arc" cx="48" cy="48" r="44" fill="none" stroke="hsl(var(--accent))" strokeWidth="4" strokeLinecap="round" strokeDasharray="70 210" />
           </svg>
-          <img src="/icon.svg" alt="" className="ob-logo h-14 w-14" draggable={false} />
+          <img src="/icon.svg" alt="" className="bt-boot-logo h-14 w-14 rounded-2xl" draggable={false} />
         </div>
         <div className="bt-boot-bar h-1 w-40 overflow-hidden rounded-full bg-accent/20"><i className="block h-full w-1/3 rounded-full bg-accent" /></div>
         <div className="h-5 text-sm text-muted transition-opacity duration-500" style={{ opacity: late ? 1 : 0 }}>Loading your library…</div>
