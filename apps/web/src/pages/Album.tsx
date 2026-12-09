@@ -126,7 +126,7 @@ export function AlbumPage() {
         <Cover hash={cover} seed={album.title} className="w-48 shrink-0 sm:w-56" />
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-wider text-muted">{release ? 'Release' : 'Album'}{((album as { noYoutube?: boolean }).noYoutube || (album as { complete?: boolean }).complete) && <span className="chip !normal-case">Not on YouTube Music</span>}{(album as { hidden?: boolean }).hidden && <span className="chip !normal-case">Hidden</span>}</div>
-          <h1 title={album.title} className="line-clamp-3 max-w-full text-3xl font-bold leading-tight [overflow-wrap:anywhere]" style={album.title.length > 12 ? { fontSize: `clamp(1.5rem, ${album.title.length > 24 ? 2.4 : 3.4}vw, ${album.title.length > 24 ? 2.2 : 3rem})` } : undefined}>{album.title}</h1>
+          <h1 title={album.title} className="line-clamp-3 max-w-full text-3xl font-bold leading-tight [overflow-wrap:anywhere]" style={album.title.length > 12 ? { fontSize: `clamp(1.5rem, ${album.title.length > 24 ? 2.4 : 3.4}vw, ${album.title.length > 24 ? '2.2rem' : '3rem'})` } : undefined}>{album.title}</h1>
           {release && release.title !== album.title && <div className="text-sm font-medium">{release.title}{release.releaseDate && <span className="text-muted"> · {release.releaseDate}</span>}</div>}
           <div className="text-sm">
             <span className="font-medium"><ArtistLinks leads={album.leads} className="hover:underline" /></span>
