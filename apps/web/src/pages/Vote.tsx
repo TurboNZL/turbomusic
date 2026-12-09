@@ -220,10 +220,16 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     setPlaying(t.id);
     const seq = ++loadSeq.current;
     void loading.then((p) => {
-      if (!p || seq !== loadSeq.current) return;
+      if (seq !== loadSeq.current) return;
+      if (!p) { setPlaying(null); previews.current.delete(t.id); setFlash(`Couldn't load a preview of ${t.title}`); setTimeout(() => setFlash(null), 3000); return; }
       p.el.volume = usePlayer.getState().volume;
       p.el.currentTime = middle(p.el);
-      void p.el.play();
+      // a refused play (autoplay rules, an element another load took over) says so and tries once more with a fresh load, instead of leaving a selected card that is silent
+      p.el.play().catch((err: unknown) => {
+        if (seq !== loadSeq.current) return;
+        setPlaying(null); previews.current.delete(t.id);
+        setFlash(`Preview refused: ${(err as Error)?.name ?? 'error'}. Tap again.`); setTimeout(() => setFlash(null), 3000);
+      });
       timer.current = setTimeout(stop, SNIPPET_MS);
       // a track that ends before the 15 s are up (a short song, a slice) must deselect its card too
       p.el.addEventListener('ended', () => { if (seq === loadSeq.current) stop(); }, { once: true });
