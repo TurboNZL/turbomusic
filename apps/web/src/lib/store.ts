@@ -199,18 +199,24 @@ export const useStore = create<State>((set, get) => {
       const s = get().settings;
       applyAppearance(s);
       watchSystemTheme(() => get().settings);
-      const db = await localDb();
+      const t0 = performance.now(); const marks: Record<string, number> = {};
+      const db = await localDb(); marks.open = performance.now() - t0;
       const rows = emptyRows();
       // the app opens as soon as everything except the play history is in memory; the history (the largest table by far, with an imported
       // Spotify history) is read right after and the screens that show it are told when it is there
       const inTable = (t: string) => IDBKeyRange.bound([t, ''], [t, '\uffff']);
       const tables = Object.keys(rows);
+      // the small settings reads run alongside the big table reads instead of after them
+      const extras = Promise.all([getMeta('audioCache', {}), getMeta('lastSync', null), db.count('outbox')]);
       await Promise.all(tables.filter((t) => t !== 'playbackLogs').map(async (t) => { for (const r of await db.getAll('records', inTable(t))) rows[r.table]?.set(r.id, r); }));
+      marks.tables = performance.now() - t0;
+      const [audioCache, lastSync, pending] = await extras;
       void (async () => {
         for (const r of await db.getAll('records', inTable('playbackLogs'))) rows[r.table]?.set(r.id, r);
         touch('playbackLogs');
       })();
-      set({ rows, audioCache: await getMeta('audioCache', {}), ready: true, rev: 1, sync: { ...get().sync, lastSync: await getMeta('lastSync', null), pending: await db.count('outbox'), state: configured() ? 'idle' : 'unconfigured' } });
+      marks.ready = performance.now() - t0; try { localStorage.setItem('turbomusic.bootTiming', JSON.stringify({ ms: marks, records: tables.reduce((n, t) => n + (rows as unknown as Record<string, Map<string, unknown>>)[t].size, 0) })); } catch { /* not kept */ }
+      set({ rows, audioCache, ready: true, rev: 1, sync: { ...get().sync, lastSync, pending, state: configured() ? 'idle' : 'unconfigured' } });
       if (!configured()) { migrateLegacyArtists(); migrateNotes(); }
       void get().syncNow();
       clearInterval(timer);

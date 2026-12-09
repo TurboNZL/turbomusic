@@ -23,13 +23,15 @@ export function useFitHeight() {
       for (const bar of document.querySelectorAll('.bt-player, .bt-tabbar, .bt-dock')) { const r = bar.getBoundingClientRect(); if (r.height > 0 && r.bottom > 0 && r.top < barTop) barTop = r.top; }
       setHeight(Math.max(200, Math.floor(barTop - pageTop - 10)));
     };
+    // the page is sized to end above the bars itself, so the area's own bottom padding (room reserved for them) would only add a scroll: drop it while this page is open
+    const keep = main.style.paddingBottom; main.style.paddingBottom = '0px';
     const poll = setInterval(measure, 500); // the player bar appears and goes without the area itself resizing
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(main);
     window.addEventListener('resize', measure);
     window.visualViewport?.addEventListener('resize', measure);
-    return () => { clearInterval(poll); ro.disconnect(); window.removeEventListener('resize', measure); window.visualViewport?.removeEventListener('resize', measure); };
+    return () => { main.style.paddingBottom = keep; clearInterval(poll); ro.disconnect(); window.removeEventListener('resize', measure); window.visualViewport?.removeEventListener('resize', measure); };
   }, [el]);
   return { ref, height };
 }
