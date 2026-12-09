@@ -23,6 +23,9 @@ const SPRING = 'transform 420ms cubic-bezier(.34,1.56,.64,1)';
 export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
   const st = useRef<{ x: number; y: number; w: number; locked: boolean; moves: { x: number; y: number; t: number }[]; passed: boolean; id: number } | null>(null);
   const swallow = useRef(false);
+  const flown = useRef<HTMLElement | null>(null);
+  /** brings a card that flew off back at once (the same song can stay on screen in the next pair, and it must be tappable straight away) */
+  const restore = useCallback(() => { const el = flown.current; flown.current = null; if (el?.isConnected) { delete el.dataset.flung; el.style.transition = 'none'; el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; el.style.zIndex = ''; } }, []);
   const cb = useRef({ onCommit, onStart }); cb.current = { onCommit, onStart };
 
   // one write per frame (a phone reports touches faster than it draws), and the stamp variables only when they visibly change:
@@ -98,6 +101,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const reach = Math.max(window.innerWidth * 0.8, s.w * 1.2);
     const remaining = Math.max(120, reach - dist), pace = Math.min(2.2, Math.max(0.9, speed));
     const ms = Math.round(Math.min(460, Math.max(220, remaining / pace)));
+    flown.current = el;
     el.dataset.flung = '1'; // a vote animation on the card would override the inline transform and stop it dead
     el.style.transition = `transform ${ms}ms cubic-bezier(.4,.4,.7,1), opacity ${ms}ms cubic-bezier(.4,0,.8,.6)`;
     const tilt = (dx / s.w) * 16 + Math.sign(ux || 1) * 8;
@@ -114,5 +118,6 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     bind: { onPointerDown, onPointerMove, onPointerUp: (e: React.PointerEvent<HTMLElement>) => end(e, false), onPointerCancel: (e: React.PointerEvent<HTMLElement>) => end(e, true) },
     /** true for the click that ends a drag */
     swallowClick: () => swallow.current,
+    restore,
   };
 }

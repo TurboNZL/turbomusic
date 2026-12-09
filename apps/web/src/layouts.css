@@ -109,3 +109,6 @@
   html[data-more-open] .bt-player.bt-shell.bt-shell { right: var(--more-cut, 12px); transition: right 220ms cubic-bezier(.3, .8, .3, 1); }
   html[data-more-open] .bt-player .bt-ptransport { display: none; }
 }
+
+/* dragging on the mini player never scrolls the page behind it (the bar has its own swipe: up opens the full-screen player) */
+@media (pointer: coarse) { .bt-player { touch-action: none; overscroll-behavior: contain; } }

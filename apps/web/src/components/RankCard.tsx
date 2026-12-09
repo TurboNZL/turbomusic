@@ -26,7 +26,7 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
 }) {
   const [flung, setFlung] = useState(false); // a card that flew off has its own motion: the win animation must not fight it
   const sw = useSwipe({ dirs: swipe?.dirs ?? 'right', onCommit: (d) => { setFlung(true); swipe?.onSwipe(d); } });
-  useEffect(() => { if (!fx) setFlung(false); }, [fx]);
+  useEffect(() => { if (!fx) { setFlung(false); sw.restore(); } }, [fx]); // eslint-disable-line react-hooks/exhaustive-deps
   // a tap while the pick animation plays: the browser may not turn a touch on a moving card into a click, so it is read from the pointer itself
   const down = useRef<{ x: number; y: number } | null>(null);
   const bad = swipe?.tone === 'bad';

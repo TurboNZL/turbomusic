@@ -18,7 +18,7 @@ function ensure(s: DeviceSettings): TurboThemes {
   engine = start({
     storagePrefix: 'turbomusic', // keeps the keys it always had: turbomusic.wallpaperImage
     fonts: 'none', // the fonts are bundled (src/fonts.css), so styles work offline
-    lens: () => !host.TurboMusicAndroid, // the Android app gets frosted glass without refraction
+    lens: () => true, // phones and the Android app refract too
     host: { desktopEnv: host.turbomusicDesktop?.desktopEnv },
     autoUpdate: s.themeUpdates,
     source: sourceFor(s),
