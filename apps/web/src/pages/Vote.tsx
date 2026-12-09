@@ -218,12 +218,14 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     stop();
     usePlayer.getState().pause();
     setPlaying(t.id);
+    if (!ready.has(t.id)) setFlash(`Loading a preview of ${t.title}…`); // the tap is registered: the sound starts as soon as the middle of the song has arrived
     const seq = ++loadSeq.current;
     void loading.then((p) => {
       if (seq !== loadSeq.current) return;
       if (!p) { setPlaying(null); previews.current.delete(t.id); setFlash(`Couldn't load a preview of ${t.title}`); setTimeout(() => setFlash(null), 3000); return; }
       p.el.volume = usePlayer.getState().volume;
       p.el.currentTime = middle(p.el);
+      setFlash((f) => (f?.startsWith('Loading a preview') ? null : f));
       // a refused play (autoplay rules, an element another load took over) says so and tries once more with a fresh load, instead of leaving a selected card that is silent
       p.el.play().catch((err: unknown) => {
         if (seq !== loadSeq.current) return;
