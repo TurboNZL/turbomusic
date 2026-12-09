@@ -28,11 +28,26 @@ const StatsPage = lazy(() => import('./pages/Stats.tsx').then((m) => ({ default:
 const SettingsPage = lazy(() => import('./pages/Settings.tsx').then((m) => ({ default: m.SettingsPage })));
 const VotePage = lazy(() => import('./pages/Vote.tsx').then((m) => ({ default: m.VotePage })));
 
-/** Shown while the library is read from this device (normally a fraction of a second): blank at first, so a fast start never flashes a message. */
+/** Shown while the library is read from this device. Drawn from the look's own tokens (background, accent, radius), so it belongs to whichever theme is on; the words only appear if it takes a while. */
 function BootSplash() {
   const [late, setLate] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setLate(true), 700); return () => clearTimeout(t); }, []);
-  return <div className="p-8 text-muted">{late ? 'Loading library…' : null}</div>;
+  useEffect(() => { const t = setTimeout(() => setLate(true), 900); return () => clearTimeout(t); }, []);
+  return (
+    <div className="bt-boot fixed inset-0 grid place-items-center overflow-hidden bg-bg text-fg" role="status" aria-live="polite">
+      <span className="ob-orb ob-orb-a" /><span className="ob-orb ob-orb-b" /><span className="ob-orb ob-orb-c" />
+      <div className="flex flex-col items-center gap-6">
+        <div className="bt-boot-mark relative grid h-24 w-24 place-items-center">
+          <svg className="bt-boot-ring absolute inset-0 h-full w-full" viewBox="0 0 96 96" aria-hidden="true">
+            <circle cx="48" cy="48" r="44" fill="none" stroke="hsl(var(--accent) / .18)" strokeWidth="4" />
+            <circle className="bt-boot-arc" cx="48" cy="48" r="44" fill="none" stroke="hsl(var(--accent))" strokeWidth="4" strokeLinecap="round" strokeDasharray="70 210" />
+          </svg>
+          <img src="/icon.svg" alt="" className="ob-logo h-14 w-14" draggable={false} />
+        </div>
+        <div className="bt-boot-bar h-1 w-40 overflow-hidden rounded-full bg-accent/20"><i className="block h-full w-1/3 rounded-full bg-accent" /></div>
+        <div className="h-5 text-sm text-muted transition-opacity duration-500" style={{ opacity: late ? 1 : 0 }}>Loading your library…</div>
+      </div>
+    </div>
+  );
 }
 
 export function App() {
