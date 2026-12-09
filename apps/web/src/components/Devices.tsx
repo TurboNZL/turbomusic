@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useOutsidePress } from '../lib/useOutsidePress.ts';
 import { Cast, Check, Monitor, Music, Radio, Smartphone, Speaker, Unplug } from 'lucide-react';
 import type { DeviceInfo } from '@turbomusic/core';
 import { useLibrary } from '../lib/derive.ts';
@@ -141,16 +142,17 @@ export function DevicesPopover({ anchor }: { anchor: HTMLElement | null }) {
 /** The top-bar button: reachable even when the player bar is hidden (nothing is playing here but another device is). */
 export function DevicesMenu() {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useOutsidePress(open, box, () => setOpen(false));
   const count = useConnect((s) => s.devices.length);
   const remote = useConnect((s) => s.remoteId);
   const configured = useStore((s) => !!s.settings.token);
   if (!configured) return null;
   return (
-    <div className="relative">
+    <div className="relative" ref={box}>
       <button type="button" className={cn('btn btn-ghost !p-2', remote && 'text-accent')} aria-haspopup="menu" aria-expanded={open} title="Play on a device" aria-label="Play on a device" onClick={() => setOpen(!open)}>
         <Cast size={16} />{count > 1 && <span className="text-xs tabular-nums">{count}</span>}</button>
       {open && <>
-        <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
         <div role="menu" className="bt-menu absolute right-0 z-30 mt-2 w-72 origin-top-right overflow-hidden"><DeviceList onPick={() => setOpen(false)} /></div></>}
     </div>
   );

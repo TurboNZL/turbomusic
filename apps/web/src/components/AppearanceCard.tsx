@@ -211,15 +211,6 @@ export function AppearancePanel() {
             <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" onMouseLeave={() => hover.set({ ui: null })}>
               {styles.map((s) => <Tile key={s.id} selected={ui === s.id} onClick={() => updateSettings({ ui: s.id })} onEnter={() => hover.set({ ui: s.id })} onLeave={() => hover.set({ ui: null })}>{s.label}</Tile>)}
             </div>
-            <div className={cn('flex h-7 flex-wrap items-center gap-x-3 overflow-hidden text-sm', ui !== 'expressive' && 'invisible')} aria-hidden={ui !== 'expressive'}>
-              <span className="font-medium">{ui === 'expressive' ? 'Version' : 'Glass'}</span>
-              <div role="radiogroup" aria-label={ui === 'expressive' ? 'Version' : 'Glass'} className="flex h-7 rounded-lg bg-raised p-0.5">
-                {(['clear', 'real'] as const).map((g) => (
-                  <button key={g} role="radio" aria-checked={settings.glass === g} tabIndex={ui === 'expressive' ? 0 : -1} onClick={() => updateSettings({ glass: g })}
-                    className={cn('rounded-md px-3 text-xs font-medium capitalize', settings.glass === g ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}>{ui === 'expressive' ? (g === 'real' ? 'Standard' : 'Reference') : g}</button>))}
-              </div>
-              <span className="truncate text-xs text-muted">{ui === 'expressive' ? (settings.glass === 'real' ? 'Springy shapes that morph on press.' : 'The Material 3 Expressive music player from the screenshots: pill mini player, tonal cards, connected groups.') : settings.glass === 'real' ? 'A close copy of the Liquid Glass docs: quiet dark or white bodies with a thin rim, a pill handle that becomes a lens.' : 'See-through glass over the page. Best over bold artwork.'}</span>
-            </div>
           </Row>
           <Row title="Colours" hint="Any colour works with any look.">
             <div className="flex flex-wrap items-center gap-3">

@@ -285,6 +285,7 @@ export function VotePage() {
   const [picking, setPicking] = useState(() => !place && !storedMode()); // the first visit starts on the mode screen
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const setMode = (m: Mode) => { setModeState(m); setPicking(false); if (params.has('place')) setParams({}, { replace: true }); try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ } };
+  useEffect(() => { const r = document.documentElement; if (picking || !mode) delete r.dataset.rankPlay; else r.dataset.rankPlay = '1'; return () => { delete r.dataset.rankPlay; }; }, [picking, mode]);
   if (picking || !mode) return <div className="min-h-0 flex-1"><ModePicker current={mode} onPick={setMode} onClose={mode ? () => setPicking(false) : undefined} /></div>;
   return (
     <div className="flex min-h-0 flex-1 flex-col">

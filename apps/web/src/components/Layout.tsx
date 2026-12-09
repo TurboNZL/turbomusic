@@ -141,13 +141,25 @@ function AddMenu() {
 /** Phone-only: the pages that do not fit in the bottom bar. */
 function MoreMenu({ dock, items }: { dock: boolean; items: typeof NAV_BASE }) {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useOutsidePress(open, box, () => setOpen(false));
   // while the list of pages is open the player bar shrinks (see layouts.css) so the two do not cover each other
-  useEffect(() => { if (open) document.documentElement.setAttribute('data-more-open', ''); return () => document.documentElement.removeAttribute('data-more-open'); }, [open]);
+  // the list sits at the right of the tab bar; the player bar is cut short on that side (layouts.css reads --more-cut) so the two never overlap
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const m = box.current?.querySelector<HTMLElement>('.bt-menu'); const r = box.current?.getBoundingClientRect();
+      if (m && r) root.style.setProperty('--more-cut', `${Math.round(window.innerWidth - (r.right - m.offsetWidth) + 8)}px`);
+    };
+    measure(); root.setAttribute('data-more-open', '');
+    window.addEventListener('resize', measure);
+    return () => { window.removeEventListener('resize', measure); root.removeAttribute('data-more-open'); root.style.removeProperty('--more-cut'); };
+  }, [open]);
   return (
-    <div className={cn('relative flex flex-1', dock && 'md:hidden')}>
+    <div ref={box} className={cn('relative flex flex-1', dock && 'md:hidden')}>
       <button type="button" className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] text-muted" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><MoreHorizontal size={20} />More</button>
       {open && <>
-        <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
         <div role="menu" className="bt-menu absolute bottom-full right-0 z-30 mb-2 w-48 origin-bottom-right overflow-hidden py-1">
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2.5 text-sm"><Icon size={16} />{label}</NavLink>))}
@@ -156,6 +168,7 @@ function MoreMenu({ dock, items }: { dock: boolean; items: typeof NAV_BASE }) {
   );
 }
 
+import { useOutsidePress } from '../lib/useOutsidePress.ts';
 import { AutoHistoryEntities } from './AutoHistoryEntities.tsx';
 
 export function Layout() {
@@ -260,7 +273,7 @@ export function Layout() {
           ))}
           <div className="mt-auto"><SyncDot /></div>
         </aside>}
-        <main ref={mainRef} className={cn('min-w-0 flex-1 overflow-x-hidden', rankRoute ? 'overflow-y-hidden' : 'overflow-y-auto', hasPlayer && 'has-player')}>
+        <main ref={mainRef} className={cn('min-w-0 flex-1 overflow-x-hidden', rankRoute ? 'overflow-y-auto [html[data-rank-play]_&]:overflow-y-hidden' : 'overflow-y-auto', hasPlayer && 'has-player')}>
           <form className="bt-top bt-shell sticky top-0 z-10 p-3 backdrop-blur" onSubmit={(e) => { e.preventDefault(); if (words().trim() || chips.length) nav(searchHref({ q: words(), chips, kind: searchKind })); }}>
             <div className="bt-topin relative mx-auto flex max-w-3xl items-center gap-2 md:gap-3">
               <div className={cn('flex shrink-0 items-center gap-2 font-bold', !noSide && 'md:hidden')}><img src={logo} alt="TurboMusic" width={28} height={28} className="h-7 w-7 shrink-0" draggable={false} />{topbar && <span className="hidden md:inline">TurboMusic</span>}</div>

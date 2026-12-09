@@ -34,14 +34,14 @@ export function Popover({ open, anchor, onClose, align = 'left', pinned = false,
 
   useEffect(() => {
     if (!open) return;
-    const down = (e: MouseEvent) => {
+    const down = (e: Event) => {
       const el = e.target as Element;
       if (pinned || ref.current?.contains(el) || el.closest?.('[data-popover-trigger], .fb-bar')) return;
       onClose();
     };
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('mousedown', down); window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('keydown', key); };
+    window.addEventListener('pointerdown', down, true); window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key); };
   }, [open, pinned, onClose]);
 
   if (!mounted) return null;
