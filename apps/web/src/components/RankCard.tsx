@@ -1,3 +1,4 @@
+import { dbg } from '../lib/feedback/debugRec.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Play, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-react';
 import type { Track } from '../lib/derive.ts';
@@ -28,18 +29,22 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
   const sw = useSwipe({ dirs: swipe?.dirs ?? 'right', onCommit: (d) => { setFlung(true); swipe?.onSwipe(d); } });
   useEffect(() => { if (!fx) { setFlung(false); sw.restore(); } }, [fx]); // eslint-disable-line react-hooks/exhaustive-deps
   // a tap while the pick animation plays: the browser may not turn a touch on a moving card into a click, so it is read from the pointer itself
-  const down = useRef<{ x: number; y: number } | null>(null);
+  const down = useRef<{ x: number; y: number; t: number } | null>(null);
+  // The browser sometimes never turns a finger tap into a click (a recording from a phone showed pointerdown/up with no click right after a
+  // swipe), so a touch tap is read from the pointer itself and the click that may follow it is ignored.
+  const tapped = useRef(0);
+  const tap = () => { if (fx) onBusyTap?.(); else onPreview(); };
   const bad = swipe?.tone === 'bad';
   return (
     <div role="button" tabIndex={0} aria-pressed={playing} aria-label={`${playing ? 'Stop preview of' : 'Preview'} ${t.title}`} onContextMenu={onMenu}
-      onClick={(e) => { if (sw.swallowClick() || (e.target as Element).closest('a, button, input')) return; if (fx) { onBusyTap?.(); return; } onPreview(); }}
+      onClick={(e) => { if (sw.swallowClick() || (e.target as Element).closest('a, button, input')) return; if (performance.now() - tapped.current < 700) return; tap(); }}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!fx) onPreview(); } }}
       {...(swipe ? sw.bind : {})}
-      onPointerDownCapture={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerDownCapture={(e) => { down.current = { x: e.clientX, y: e.clientY, t: performance.now() }; }}
       onPointerUp={(e) => {
         if (swipe) sw.bind.onPointerUp(e);
         const d = down.current; down.current = null;
-        if (fx && onBusyTap && d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && !(e.target as Element).closest('a, button, input')) onBusyTap();
+        if (d && e.pointerType !== 'mouse' && performance.now() - d.t < 700 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && !(e.target as Element).closest('a, button, input')) { tapped.current = performance.now(); dbg('rank:pointerTap', { fx: !!fx }); tap(); }
       }}
       style={{ touchAction: swipe ? 'none' : undefined, transformOrigin: '50% 115%', willChange: swipe ? 'transform' : undefined, ['--band' as string]: compact ? '2.1rem' : '3rem' }}
       data-selected={playing || undefined}

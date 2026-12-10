@@ -39,7 +39,7 @@ export function CoverPreview({ anchor, track }: { anchor: HTMLElement | null; tr
         <div className="flex flex-col gap-2 md:hidden">
           <div className="flex items-center gap-2 text-xs tabular-nums text-muted">
             <span className="w-9 text-right">{fmtTime(v.time)}</span>
-            <input type="range" aria-label="Seek" className="bt-range bt-hit flex-1" style={pct(v.time, v.duration)} min={0} max={v.duration || 1} step={0.1} value={v.time} onChange={(e) => v.seek(Number(e.target.value))} />
+            <input type="range" aria-label="Seek" data-playing={v.playing || undefined} className="bt-range bt-hit flex-1" style={pct(v.time, v.duration)} min={0} max={v.duration || 1} step={0.1} value={v.time} onChange={(e) => v.seek(Number(e.target.value))} />
             <span className="w-9">{fmtTime(v.duration)}</span>
           </div>
           <div className="flex items-center gap-2">

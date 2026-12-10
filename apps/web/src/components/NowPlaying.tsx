@@ -210,7 +210,7 @@ export function NowPlaying() {
       {ctl !== 'none' && <footer className={cn('z-10 mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] transition-opacity duration-500', collapse ? 'absolute inset-x-0 bottom-0' : 'relative', hidden && 'pointer-events-none opacity-0')}>
         <div className="flex items-center gap-2 text-xs tabular-nums text-muted">
           <span className="w-10 text-right">{fmtTime(v.time)}</span>
-          <input type="range" aria-label="Seek" className="bt-range bt-hit flex-1" style={{ '--p': `${v.duration > 0 ? Math.min(100, (v.time / v.duration) * 100) : 0}%` } as React.CSSProperties} min={0} max={v.duration || 1} step={0.1} value={v.time} onChange={(e) => v.seek(Number(e.target.value))} />
+          <input type="range" aria-label="Seek" data-playing={v.playing || undefined} className="bt-range bt-hit flex-1" style={{ '--p': `${v.duration > 0 ? Math.min(100, (v.time / v.duration) * 100) : 0}%` } as React.CSSProperties} min={0} max={v.duration || 1} step={0.1} value={v.time} onChange={(e) => v.seek(Number(e.target.value))} />
           <span className="w-10">{fmtTime(v.duration)}</span>
         </div>
         <div className="bt-now-transport flex items-center justify-center gap-3">
