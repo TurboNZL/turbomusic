@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Play } from 'lucide-react';
+import { MoreHorizontal, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Cover } from './Cover.tsx';
 import { cn } from '../lib/cn.ts';
@@ -23,13 +23,14 @@ export function EntityList({ rows, allIds, trackIdsOf, hide, play }: { play?: (i
         <Link key={r.id} to={r.to} data-selected={sel.has(r.id) || undefined} className={cn('bt-row flex items-center gap-3 px-3 py-2 hover:bg-raised/60')} onContextMenu={r.menu}
           onMouseDown={(e) => { if (selectable && e.shiftKey) e.preventDefault(); }}
           onClick={(e) => { if (selectable && (e.shiftKey || e.ctrlKey || e.metaKey || sel.size > 0)) { e.preventDefault(); sel.click(r.id, e); } }}>
-          {play && <button type="button" data-keepsel aria-label={`Play ${r.title}`} className="group/num relative hidden h-7 w-7 shrink-0 items-center justify-center text-xs tabular-nums text-muted sm:flex"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); play(r.id); }}>
-            <span className="group-hover/num:invisible group-focus-visible/num:invisible">{n + 1}</span>
-            <Play size={14} fill="currentColor" className="absolute opacity-0 group-hover/num:opacity-100 group-focus-visible/num:opacity-100" /></button>}
-          <Cover kind={r.kind} hash={r.cover} seed={r.seed} className="h-11 w-11 shrink-0" />
+<div className="group/num relative h-11 w-11 shrink-0">
+            <Cover kind={r.kind} hash={r.cover} seed={r.seed} className="h-full w-full" framed />
+            {play && <button type="button" data-keepsel aria-label={`Play ${r.title}`} className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/45 text-white opacity-0 transition-opacity group-hover/num:opacity-100 focus-visible:opacity-100"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); play(r.id); }}><Play size={16} fill="currentColor" /></button>}
+          </div>
           <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{r.title}</div>{r.sub && <div className="truncate text-xs text-muted">{r.sub}</div>}</div>
           {r.meta && <div className="shrink-0 text-right text-xs tabular-nums text-muted">{r.meta}</div>}
+          {r.menu && <button type="button" data-keepsel aria-label={`More for ${r.title}`} className="btn btn-ghost !px-1.5 !py-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); r.menu!(e); }}><MoreHorizontal size={16} /></button>}
         </Link>))}
       {selectable && <EntitySelectionBar sel={sel} total={allIds?.length ?? rows.length} trackIdsOf={trackIdsOf!} hide={hide} />}
     </div>
