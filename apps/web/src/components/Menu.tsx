@@ -71,10 +71,10 @@ export function ContextMenu({ at, onClose, leaving = false }: { at: MenuAt; onCl
 
   useEffect(() => {
     const inside = (el: Element | null) => !!el?.closest?.('[data-menu-panel]');
-    const down = (e: MouseEvent) => { const el = e.target as Element; if (inside(el) || el.closest?.('[data-menu-trigger], .fb-bar')) return; onClose(); };
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const down = (e: MouseEvent) => { const el = e.target as Element; if (inside(el) || el.closest?.('[data-menu-trigger], .fb-bar, .fb-note, .fb-ov')) return; onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     // scrolling a MENU (a long one on a phone) must not close it; only the page moving underneath does
-    const scroll = (e: Event) => { if (e.target instanceof Element && inside(e.target)) return; onClose(); };
+    const scroll = (e: Event) => { if (e.target instanceof Element && (inside(e.target) || e.target.closest('.fb-note, .fb-bar'))) return; onClose(); };
     // a phone's address bar growing or shrinking fires a resize that only changes the height: not a reason to close
     let w = window.innerWidth;
     const resize = () => { if (window.innerWidth !== w) onClose(); w = window.innerWidth; };
