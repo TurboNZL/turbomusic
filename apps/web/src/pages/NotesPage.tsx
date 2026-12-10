@@ -50,7 +50,7 @@ export function NotesPage() {
         {used.map((c) => <button key={c.id} className={chip(cat === c.id)} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>)}
         {lib.groups.some((g) => !g.categoryId) && <button className={chip(cat === '')} aria-pressed={cat === ''} onClick={() => setCat('')}>No category</button>}
       </div>}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{notes.map((g) => <NoteCard key={g.id} lib={lib} note={g} />)}</div>
+      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{notes.map((g) => <NoteCard key={g.id} lib={lib} note={g} />)}</div>
       {playlistNotes.length > 0 && <section className="space-y-2">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><ListMusic size={17} className="text-accent" />Playlist notes <span className="text-sm font-normal text-muted">{playlistNotes.length}</span></h2>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{playlistNotes.map((x) => (

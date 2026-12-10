@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Disc3, ListMusic, Layers, Music2, Pencil, Plus, User } from 'lucide-react';
 import { notesFor, resolveEntity, type EntityType } from '../lib/entities.ts';
@@ -13,6 +14,7 @@ export const ENTITY_ICON = { artist: User, album: Disc3, track: Music2, release:
 /** One note as a card: category, title, text and the other things it is tied to. `from` is the page it is shown on (hidden from its links). */
 export function NoteCard({ lib, note, from }: { lib: Library; note: Library['groups'][number]; from?: { type: EntityType; id: string } }) {
   const edit = useEditor((s) => s.open);
+  const [allChips, setAllChips] = useState(false);
   const category = note.categoryId ? lib.noteCategories.find((c) => c.id === note.categoryId) : undefined;
   return (
     <div className="card min-w-0 space-y-2 p-4">
@@ -22,13 +24,13 @@ export function NoteCard({ lib, note, from }: { lib: Library; note: Library['gro
       {note.description && <>
         <p className="line-clamp-4 whitespace-pre-line break-words text-sm text-muted"><NoteText lib={lib} text={note.description} /></p>
         {note.description.length > CARD_CLAMP_CHARS || note.description.split('\n').length > 4 ? <Link to={`/notes/${note.id}`} className="text-xs text-accent hover:underline">Read the whole note</Link> : null}</>}
-      <div className="flex min-w-0 flex-wrap gap-1.5 pt-1">{note.members.filter((m) => !(from && m.entityType === from.type && m.entityId === from.id)).map((m, i) => {
+      <div className="flex min-w-0 flex-wrap gap-1.5 pt-1">{note.members.filter((m) => !(from && m.entityType === from.type && m.entityId === from.id)).slice(0, allChips ? undefined : 6).map((m, i) => {
         const r = resolveEntity(lib, m.entityType, m.entityId);
         if (!r) return null;
         const Icon = ENTITY_ICON[r.type];
         const body = <><Icon size={11} className="shrink-0" /><span className="min-w-0 truncate">{r.label}</span></>;
         return r.to ? <Link key={i} to={r.to} className="chip max-w-full min-w-0 gap-1 hover:text-fg" title={r.label}>{body}</Link> : <span key={i} className="chip max-w-full min-w-0 gap-1" title={r.label}>{body}</span>;
-      })}</div>
+      })}{!allChips && note.members.length > 6 && <button type="button" className="chip cursor-pointer" onClick={() => setAllChips(true)}>+{note.members.length - 6} more</button>}</div>
     </div>
   );
 }
@@ -42,7 +44,7 @@ export function Notes({ lib, type, id }: { lib: Library; type: EntityType; id: s
       <div className="flex items-center gap-2"><h2 className="text-lg font-semibold">Notes</h2>
         <button className="btn btn-ghost !p-1.5" aria-label="New note" onClick={() => edit({ kind: 'new-note', id: `${type}:${id}` })}><Plus size={16} /></button></div>
       {!notes.length && <p className="text-sm text-muted">No notes yet.</p>}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">{notes.map((n) => <NoteCard key={n.id} lib={lib} note={n} from={{ type, id }} />)}</div>
+      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-1">{notes.map((n) => <NoteCard key={n.id} lib={lib} note={n} from={{ type, id }} />)}</div>
     </section>
   );
 }
