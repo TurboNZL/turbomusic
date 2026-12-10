@@ -131,7 +131,7 @@ function AddMenu() {
     <div className="relative" ref={box}>
       <button type="button" className="btn btn-accent bt-add" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded={open} onClick={() => { if (open) shut(); else { setLeaving(false); setOpen(true); } }}><Plus size={16} /><span className="hidden sm:inline">Add</span></button>
       {(open || leaving) && <>
-        <div role="menu" data-leaving={open ? undefined : ''} className="bt-menu absolute right-0 z-30 mt-2 w-64 origin-top-right overflow-hidden py-1">
+        <div role="menu" data-leaving={open ? undefined : ''} className="bt-menu absolute right-0 z-30 mt-2 w-64 origin-top-right overflow-hidden py-1" style={{ transformOrigin: '100% 0' }}>
           {ADD.map(({ label, icon: Icon, target }) => (
             <button key={label} role="menuitem" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm" onClick={() => { shut(); edit(target); }}><Icon size={16} />{label}</button>))}
         </div></>}
@@ -161,7 +161,7 @@ function MoreMenu({ dock, items }: { dock: boolean; items: typeof NAV_BASE }) {
     <div ref={box} className={cn('relative flex flex-1', dock && 'md:hidden')}>
       <button type="button" className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] text-muted" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><MoreHorizontal size={20} />More</button>
       {open && <>
-        <div role="menu" className="bt-menu absolute bottom-full right-0 z-30 mb-2 w-48 origin-bottom-right overflow-hidden py-1">
+        <div role="menu" className="bt-menu absolute bottom-full right-0 z-30 mb-2 w-48 origin-bottom-right overflow-hidden py-1" style={{ transformOrigin: '100% 100%' }}>
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2.5 text-sm"><Icon size={16} />{label}</NavLink>))}
         </div></>}

@@ -17,14 +17,22 @@ export function Cover({ hash, seed, kind = 'album', className, radius, children 
   const fallback = defaultImage(useLibrary(), kind === 'artist' ? 'defaultArtistImage' : 'defaultAlbumCover');
   const url = useFileUrl(hash || fallback);
   const still = useStaticRender(); // the copy that becomes a picture must load every image now, not when scrolled near
+  // The frame (outer element) carries the rounding and is the same shape as whatever holds the cover; the picture inside has almost square corners,
+  // so a round look never cuts the artwork's corners away. Artists stay one round picture.
+  const round = kind === 'artist';
+  const frame = radius ?? 'min(var(--radius, 0.5rem), 22%)';
+  // room the frame needs so its rounded corner never reaches the picture's square corner (0.29 x the radius, a little more for safety)
+  const pad = `min(calc(${radius ?? 'var(--radius, 0.5rem)'} * 0.32), 7%)`;
   return (
-    <div data-kind={kind} className={cn('bt-cover relative aspect-square overflow-hidden bg-raised', kind === 'artist' ? 'rounded-full' : 'rounded-theme', className)}
-      // a round look's big corner radius must not turn a small cover into a circle: never more than a fifth of the cover's size
-      style={{ ...(kind === 'album' ? { borderRadius: radius ?? 'min(var(--radius, 0.5rem), 22%)' } : null), ...(url ? null : { backgroundImage: gradient(seed) }) }}>
-      {url
-        ? <img src={url} alt="" loading={still ? 'eager' : 'lazy'} className="h-full w-full object-cover" />
-        : <Icon className="absolute inset-0 m-auto h-1/3 w-1/3 text-white/40" strokeWidth={1.25} />}
-      {children}
+    <div data-kind={kind} className={cn('bt-cover relative aspect-square overflow-hidden', round ? 'rounded-full bg-raised' : 'rounded-theme bg-raised', className)}
+      style={{ ...(round ? null : { borderRadius: frame, padding: pad }) }}>
+      <div className={cn('relative h-full w-full overflow-hidden', round && 'rounded-full')}
+        style={{ ...(round ? null : { borderRadius: `clamp(2px, calc(${frame} - ${pad}), 6px)` }), ...(url ? null : { backgroundImage: gradient(seed) }) }}>
+        {url
+          ? <img src={url} alt="" loading={still ? 'eager' : 'lazy'} className="h-full w-full object-cover" />
+          : <Icon className="absolute inset-0 m-auto h-1/3 w-1/3 text-white/40" strokeWidth={1.25} />}
+        {children}
+      </div>
     </div>
   );
 }

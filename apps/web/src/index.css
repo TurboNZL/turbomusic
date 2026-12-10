@@ -118,6 +118,14 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
   .rk-sub { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .rk-text > button, .rk-text > span { align-self: stretch; justify-content: center; }
 }
+/* One thumb on a phone (Settings > Playback > Rank). A thumb reaches about the lower half of the screen and the right two thirds, so the stage sits at the bottom, each card is a short row, and the cover (the big preview target) is on the thumb's side; swiping works anywhere on a card. */
+@media (max-width: 639px) {
+  .rk-stage[data-thumb] { display: flex; align-items: flex-end; }
+  .rk-stage[data-thumb] .rk-pair { height: auto; width: 100%; grid-template-rows: repeat(2, 7.4rem); gap: 0.6rem; }
+  .rk-stage[data-thumb="right"] .rk-body { flex-direction: row-reverse; }
+  .rk-stage[data-thumb] .rk-text { padding-inline: 0.4rem; }
+  .rk-stage[data-thumb] .rk-title { font-size: 0.95rem; }
+}
 /* a narrow card (a grid of three or four on a phone) keeps its names readable: the button shrinks to its icon */
 @container (max-width: 13rem) { .rk-lbl { display: none; } .rk-text > button { padding-inline: 0.5rem !important; } }
 

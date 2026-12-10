@@ -54,6 +54,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
   useEffect(() => { keptPair = pair; }, [pair]);
   // ranking is about listening, so tracks with audio come first by default
   const onlyPlayable = useStore((st) => st.settings.rankWithAudio);
+  const thumb = useStore((st) => st.settings.rankThumb);
   /** the tracks of the pair on screen whose preview is buffered and can start at once */
   const [ready, setReady] = useState<ReadonlySet<string>>(new Set());
   const [playing, setPlaying] = useState<string | null>(null);
@@ -252,7 +253,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
         {noHistory && !compact && <span className="order-5 basis-full text-xs text-warn">Fewer than two tracks have been played yet, so every track is used.</span>}
       </>, slot)}
       {/* each card fills its share of the height that is left (on a phone they stack and share it), and lays itself out inside that space */}
-      <div className="rk-stage">
+      <div className="rk-stage" data-thumb={thumb === 'off' ? undefined : thumb}>
       <div className={cn('rk-pair', compact && 'rk-pair-tight')}
         // a card that was swiped away leaves its slot empty until the next pair arrives: a tap there is a tap on that slot (next pair, preview it)
         onPointerUp={(e) => {
@@ -274,8 +275,8 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
       </div>
       </div>
       {menu.element}
-      <div className={cn('flex shrink-0 flex-col items-center gap-1', compact ? 'mt-1' : 'mt-2 sm:mt-3')}>
-        <div className="flex flex-wrap justify-center gap-1.5">
+      <div className={cn('flex shrink-0 flex-col items-center gap-1', thumb === 'right' && 'max-sm:items-end', thumb === 'left' && 'max-sm:items-start', compact ? 'mt-1' : 'mt-2 sm:mt-3')}>
+        <div className={cn('flex flex-wrap justify-center gap-1.5', thumb === 'right' && 'max-sm:justify-end', thumb === 'left' && 'max-sm:justify-start')}>
           <button className="btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs" onClick={() => vote(null, true)} title="Both are as good as each other. This is saved as a draw and moves both ratings towards each other."><Equal size={14} />Equal<Key k="↓" /></button>
           <button className={cn('btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs', strong && 'btn-accent')} aria-pressed={strong} onClick={() => setStrong((x) => !x)} title="Your next pick counts for more: use it when the difference is obvious to you (M)"><ChevronsUp size={14} />Much better<Key k="M" /></button>
           <button className="btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs" onClick={() => !picked && next()} title="Not sure, or you don't want to rank this pair. Nothing is saved; you just get a new pair."><SkipForward size={14} />Skip<Key k="↑" /></button>

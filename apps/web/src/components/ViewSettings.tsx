@@ -42,6 +42,14 @@ export function NowPlayingSettings() {
 export function RankSettings() {
   const { settings, updateSettings } = useStore();
   return (
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 shrink-0" checked={settings.rankWithAudio} onChange={(e) => updateSettings({ rankWithAudio: e.target.checked })} /><span>Only compare songs that have audio <span className="text-muted">(so every card can be previewed; with fewer than two such songs all of them are used)</span></span></label>
+    <div className="space-y-3">
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 shrink-0" checked={settings.rankWithAudio} onChange={(e) => updateSettings({ rankWithAudio: e.target.checked })} /><span>Only compare songs that have audio <span className="text-muted">(so every card can be previewed; with fewer than two such songs all of them are used)</span></span></label>
+      <div className="text-sm">
+        <div className="mb-1">One-handed Rank on a phone <span className="text-muted">(the cards, the picture side and the answer buttons stay in the lower half, where your thumb reaches)</span></div>
+        <div className="bt-btngroup inline-flex gap-0.5">
+          {(['right', 'left', 'off'] as const).map((v) => <button key={v} type="button" className={`btn !py-1 text-xs ${settings.rankThumb === v ? 'btn-accent' : ''}`} aria-pressed={settings.rankThumb === v} onClick={() => updateSettings({ rankThumb: v })}>{v === 'right' ? 'Right thumb' : v === 'left' ? 'Left thumb' : 'Off'}</button>)}
+        </div>
+      </div>
+    </div>
   );
 }
