@@ -43,7 +43,7 @@ export function HealthHero({ lib, problems, total }: { lib: Library; problems: n
             {metrics.map((m) => (
               <div key={m.id} className="min-w-0">
                 <div className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-medium"><m.icon size={13} className="text-muted" />{m.label}</span><span className="tabular-nums text-muted">{m.of} · {pct(m.value)}%</span></div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-[width] duration-700', toneBg(m.value))} style={{ width: `${m.value * 100}%` }} /></div>
+                <div className="bt-glassbar mt-1 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-[width] duration-700', toneBg(m.value))} style={{ width: `${m.value * 100}%` }} /></div>
               </div>))}
           </div>
         </div>
