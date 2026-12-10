@@ -78,7 +78,8 @@ export function ArtistPage() {
     const released = { albums: albums.filter((a) => !vaultAlbumIds.has(a.id)), singles: byDate(tracks.filter((t) => !t.albumId && !t.vault)), tracks: tracks.filter((t) => !vaultTrackIds.has(t.id)), features: features.filter((t) => !vaultTrackIds.has(t.id)) };
     return { ...released, vaultAlbums, vaultSingles, vaultTracks, eraIds };
   }, [lib, artist, era, newestKey]);
-  const [list, setList] = useState<'tracks' | 'features' | 'vault'>('tracks');
+  const [chosen, setList] = useState<'tracks' | 'features' | 'vault' | null>(null);
+  const list = chosen ?? (tracks.length ? 'tracks' : features.length ? 'features' : vaultTracks.length ? 'vault' : 'tracks');
   const playable = useMemo(() => tracks.filter(canPlay).map((t) => t.id), [tracks]);
   const resetKey = `${id}|${era}|${newestKey}`;
   const albumChunks = useChunks(albums.length, ALBUM_CHUNK, resetKey);
@@ -139,7 +140,7 @@ export function ArtistPage() {
       <section>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div role="tablist" className="flex gap-1" aria-label="Tracks or features">
-            <button role="tab" aria-selected={list === 'tracks'} className={cn('btn !py-1', list === 'tracks' && 'btn-accent')} onClick={() => setList('tracks')}>Tracks <span className="text-xs opacity-70">{tracks.length}</span></button>
+            {tracks.length > 0 && <button role="tab" aria-selected={list === 'tracks'} className={cn('btn !py-1', list === 'tracks' && 'btn-accent')} onClick={() => setList('tracks')}>Tracks <span className="text-xs opacity-70">{tracks.length}</span></button>}
             {features.length > 0 && <button role="tab" aria-selected={list === 'features'} className={cn('btn !py-1', list === 'features' && 'btn-accent')} onClick={() => setList('features')}>Features <span className="text-xs opacity-70">{features.length}</span></button>}
             {vaultTracks.length > 0 && <button role="tab" aria-selected={list === 'vault'} className={cn('btn !py-1', list === 'vault' && 'btn-accent')} onClick={() => setList('vault')}>Vault <span className="text-xs opacity-70">{vaultTracks.length}</span></button>}
           </div>

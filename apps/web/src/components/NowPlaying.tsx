@@ -115,6 +115,8 @@ export function NowPlaying() {
     setShowLyrics(l); setCtl(c); setSaver(false); held.current = false; setHeldNow(false);
     wake();
     const key = (e: KeyboardEvent) => {
+      const tg = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || tg?.closest?.('input, textarea, select, [contenteditable="true"], [data-feedback], .fb-root')) return; // typing a note must not change the screen
       if (e.key === 'Escape' && !document.fullscreenElement) setNow(false);
       else if (e.key.toLowerCase() === 'l') pickLyrics();
       else if (e.key.toLowerCase() === 'c') cycleRef.current();

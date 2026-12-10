@@ -36,19 +36,16 @@ export function TenCheck() {
   };
   return (
     <div className="mx-auto w-full max-w-md space-y-4 text-center">
-      <p className="text-sm text-muted">Swipe right for a true 10/10, left for not quite. Your answers change the curve of the stretched rating scale.</p>
       {next
         ? <div className="space-y-3">
             <div className="rk-deck mx-auto w-full max-w-[18rem]"><RankCard key={next.id} t={next} className="aspect-[4/5] w-full" playing={preview.playing === next.id} onPreview={() => preview.toggle(next)}
               fx={settle === null ? null : settle ? 'win' : 'down'} badge={<Rating track={next} size="sm" />} onStats={() => useEditor.getState().open({ kind: 'track-details', id: next.id })}
-              swipe={{ dirs: 'both', right: 'A 10', left: 'Not quite', onSwipe: (d) => decide(next.id, d === 1) }}
+              swipe={{ dirs: 'both', right: 'A 10', left: 'A 10', onSwipe: (d) => decide(next.id, d === 1) }}
               action={<button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); decide(next.id, true); }}><Check size={13} /><span className="rk-lbl">A 10/10</span></button>} /></div>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <button className="btn flex-1" onClick={() => decide(next.id, false)}><X size={15} />Not quite</button>
               <button className="btn flex-1" onClick={() => setSkipped((s) => [...s, next.id])}><SkipForward size={14} />Not sure yet</button>
               {last && <button className="btn flex-1" onClick={undo}><Undo2 size={14} />Undo</button>}
             </div>
-            <p className="text-xs text-muted">Tap the card to preview, swipe to answer.</p>
           </div>
         : <div className="card p-6 text-sm text-muted">{pool.length ? 'You have been through your top songs. Compare more songs to bring new ones up here.' : 'Rank some songs first: this picks from the ones you rate highest.'}{last && <div className="mt-3"><button className="btn btn-ghost !py-1 text-xs" onClick={undo}><Undo2 size={13} />Undo</button></div>}</div>}
     </div>

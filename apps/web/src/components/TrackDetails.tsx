@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { fmtDate } from './SingleCard.tsx';
 import { BarChart3, CalendarDays, Clock, Headphones, Pencil, Play, SkipForward, StickyNote, Trophy, Zap } from 'lucide-react';
 import { Cover } from './Cover.tsx';
 import { useNavigate } from 'react-router-dom';
@@ -40,7 +41,7 @@ export function TrackDetails({ id, onClose }: { id: string; onClose: () => void 
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {stat('Elo', Math.round(t.elo).toString(), <Zap size={15} />, 'top')}{stat('Plays', String(info.plays), <Headphones size={15} />, 'accent')}{stat('Skips', String(info.skips), <SkipForward size={15} />, info.skips ? 'warn' : 'good')}
-        {stat('Won / lost', `${info.wins} / ${info.losses}`, <Trophy size={15} />, 'good')}{stat('Listened', fmtListened(info.secondsListened), <Clock size={15} />, 'accent')}{stat(t.albumId ? 'First released' : 'Released', t.releaseDate ?? '—', <CalendarDays size={15} />, 'top')}
+        {stat('Won / lost', `${info.wins} / ${info.losses}`, <Trophy size={15} />, 'good')}{stat('Listened', fmtListened(info.secondsListened), <Clock size={15} />, 'accent')}{stat(t.albumId ? 'First released' : 'Released', t.releaseDate ? fmtDate(t.releaseDate) : '—', <CalendarDays size={15} />, 'top')}
       </div>
       <div className="text-xs text-muted">{info.lastPlayed ? `Last played ${new Date(info.lastPlayed).toLocaleString()}` : 'Never played here'}</div>
     </Modal>

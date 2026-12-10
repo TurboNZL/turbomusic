@@ -604,6 +604,14 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
   const [trackIds, setTrackIds] = useState<string[]>(existing?.trackIds ?? []);
   const [playlistIds, setPlaylistIds] = useState<string[]>(existing?.playlistIds ?? []);
   const eraPool = [...new Set([...(e.covers ?? []), ...albumIds.map((id) => lib.albumById.get(id)?.cover), ...trackIds.map((id) => lib.trackById.get(id)?.cover)].filter((h): h is string => !!h))];
+  // the artist with the most of the era's albums and songs, offered so you need not search for them
+  const suggestedArtist = (() => {
+    const n = new Map<string, number>();
+    for (const id of albumIds) for (const l of lib.albumById.get(id)?.leads ?? []) n.set(l.id, (n.get(l.id) ?? 0) + 1);
+    for (const id of trackIds) for (const l of lib.trackById.get(id)?.leads ?? []) n.set(l.id, (n.get(l.id) ?? 0) + 1);
+    const top = [...n.entries()].sort((a, b) => b[1] - a[1])[0];
+    return top ? lib.artists.find((a) => a.id === top[0]) ?? null : null;
+  })();
   if (eraId && !existing) return null;
   const rawEra = (table: 'albums' | 'tracks', id: string) => (useStore.getState().rows[table].get(id)?.data as { eraId?: string | null } | undefined)?.eraId;
   /** a list of chips with a search to add more */
@@ -647,10 +655,9 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
       <Field label="Description"><textarea className="input" rows={3} value={e.description ?? ''} onChange={(x) => setE({ ...e, description: x.target.value })} /></Field>
       <Field half label="Artist's era" hint="Tie the era to one artist and give it dates, and it becomes a stretch of that artist's timeline on their page. Leave it empty for an ordinary collection.">
         <Select value={e.artistId ?? ''} onChange={(v) => setE({ ...e, artistId: v || null })} searchable placeholder="No one in particular"
-          options={[{ value: '', label: 'No one in particular' }, ...[...lib.artists].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]} /></Field>
+          options={[{ value: '', label: 'No one in particular' }, ...[...lib.artists].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]} />
+        {!e.artistId && suggestedArtist && <button type="button" className="chip mt-1.5 cursor-pointer" onClick={() => setE({ ...e, artistId: suggestedArtist.id })}>Suggested: {suggestedArtist.name}</button>}</Field>
       {e.artistId && <Field label="Timeline"><EraTimeline lib={lib} eraId={eraId} artistId={e.artistId} from={e.from ?? null} to={e.to ?? null} onChange={(a, b) => setE({ ...e, from: a, to: b })} /></Field>}
-      {e.artistId && <><Field half label="From"><DateInput value={e.from ?? ''} onChange={(v) => setE({ ...e, from: v || null })} /></Field>
-        <Field half label="To" hint="Leave empty if it is still going."><DateInput value={e.to ?? ''} onChange={(v) => setE({ ...e, to: v || null })} /></Field></>}
       {list('Albums', albumIds, setAlbumIds, lib.albums, (a) => `${a.title} · ${a.artistName}`)}
       {list('Tracks and singles', trackIds, setTrackIds, lib.tracks, (t) => `${t.title} · ${t.artistName}${t.albumTitle ? ` · ${t.albumTitle}` : ''}`, true)}
       {list('Playlists', playlistIds, setPlaylistIds, lib.playlists, (p) => p.name)}

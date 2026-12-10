@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { fmtDate } from '../components/SingleCard.tsx';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Layers, ListOrdered, ListPlus, MoreHorizontal, Loader2, Pencil, Play, Plus, Shuffle } from 'lucide-react';
@@ -95,11 +96,11 @@ export function AlbumPage() {
                 <button role="radio" aria-checked={on} className="flex min-w-0 flex-1 items-center gap-3 text-left text-sm" onClick={() => choose({ kind: 'release', id: r.id })}>
                   <Cover hash={r.cover || album.cover} seed={r.title} className="h-11 w-11 shrink-0" radius="max(calc(var(--radius, .75rem) - .5rem), 4px)" />
                   {/* the name has the whole first line; the labels sit on the second line in front of the date, which is what gives way when it is tight */}
-                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{reuse ? (r.releaseDate ?? 'Undated') : r.title}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{reuse ? (r.releaseDate ? fmtDate(r.releaseDate) : 'Undated') : r.title}</span>
                     <span className="flex items-center gap-1.5 text-xs text-muted">
                       <span className="shrink-0">{plural(r.trackIds.length, 'track')}</span>
                       {isDefault && <span className="chip shrink-0 !py-0">default</span>}{(r as { vault?: boolean }).vault && <span className="chip shrink-0 !py-0">vault</span>}
-                      {!reuse && <span className="min-w-0 truncate">· {r.releaseDate ?? 'undated'}</span>}</span></span>
+                      {!reuse && <span className="min-w-0 truncate">· {r.releaseDate ? fmtDate(r.releaseDate) : 'undated'}</span>}</span></span>
                 </button>
                 <button className="-my-2 flex shrink-0 items-center self-stretch px-2.5 text-muted hover:text-fg" aria-label={`Edit ${r.title}`} title="Edit release" onClick={() => edit({ kind: 'release', id: r.id })}><Pencil size={14} /></button>
                 <button className="-my-2 flex shrink-0 items-center self-stretch px-2.5 text-muted hover:text-fg" aria-label={`Add ${r.title} to an album playlist`} title="Add this release to an album playlist" onClick={() => edit({ kind: 'add-album-to-playlist', id: r.id })}><ListPlus size={14} /></button>
@@ -127,7 +128,7 @@ export function AlbumPage() {
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-wider text-muted">{release ? 'Release' : 'Album'}{((album as { noYoutube?: boolean }).noYoutube || (album as { complete?: boolean }).complete) && <span className="chip !normal-case">Not on YouTube Music</span>}{(album as { hidden?: boolean }).hidden && <span className="chip !normal-case">Hidden</span>}</div>
           <h1 title={album.title} className="line-clamp-3 max-w-full text-3xl font-bold leading-tight [overflow-wrap:anywhere]" style={album.title.length > 12 ? { fontSize: `clamp(1.5rem, ${album.title.length > 24 ? 2.4 : 3.4}vw, ${album.title.length > 24 ? '2.2rem' : '3rem'})` } : undefined}>{album.title}</h1>
-          {release && release.title !== album.title && <div className="text-sm font-medium">{release.title}{release.releaseDate && <span className="text-muted"> · {release.releaseDate}</span>}</div>}
+          {release && release.title !== album.title && <div className="text-sm font-medium">{release.title}{release.releaseDate && <span className="text-muted"> · {fmtDate(release.releaseDate)}</span>}</div>}
           <div className="text-sm">
             <span className="font-medium"><ArtistLinks leads={album.leads} className="hover:underline" /></span>
             <span className="text-muted"> · {plural(tracks.length, 'track')}</span><AvgChip value={album.rating ?? null} className="ml-2 align-middle" />

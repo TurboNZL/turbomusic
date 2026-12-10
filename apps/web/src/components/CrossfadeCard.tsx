@@ -123,8 +123,8 @@ export function CrossfadeCard() {
   const update = useStore((s) => s.updateSettings);
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">The end of a song fades out while the next one fades in. It happens when a song runs out by itself; pressing Next or choosing a song still changes at once. A playback rule can give one pair of songs its own length (or none), and that wins over this slider. It works where the page plays the sound (browsers and the desktop app); the Android app's own player and Spotify devices do not crossfade.{isAndroidApp() ? ' This is the Android app, so it has no effect here.' : ''}</p>
-      <label className="block text-sm"><span className="mb-1 flex justify-between"><span className="font-medium">Crossfade</span><span className="tabular-nums text-muted">{fadeLabel(sec)}</span></span>
+      
+      <label className="block text-sm"><span className="mb-1 flex justify-between"><span className="font-medium">Default crossfade</span><span className="tabular-nums text-muted">{fadeLabel(sec)}</span></span>
         <FadeSlider label="Crossfade in seconds" value={sec} onChange={(v) => update({ crossfade: v })} /></label>
     </div>
   );

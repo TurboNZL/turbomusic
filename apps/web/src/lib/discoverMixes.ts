@@ -134,5 +134,5 @@ export function unfinishedAlbums(albums: { id: string; trackIds: string[] }[], h
     const ids = a.trackIds.filter(playable);
     const h = ids.filter((id) => heard.has(id));
     return { albumId: a.id, heard: h.length, total: ids.length, missing: ids.filter((id) => !heard.has(id)) };
-  }).filter((u) => u.total >= 3 && u.heard > 0 && u.heard < u.total).sort((a, b) => b.heard / b.total - a.heard / a.total || b.total - a.total);
+  }).filter((u) => u.total >= 3 && u.heard > 0 && u.heard < u.total && (u.total < 8 || u.heard / u.total < 0.85)).sort((a, b) => b.heard / b.total - a.heard / a.total || b.total - a.total);
 }

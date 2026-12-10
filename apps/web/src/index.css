@@ -87,6 +87,8 @@ html, body { overflow-x: hidden; overscroll-behavior-x: none; }
 
 /* the full-screen now-playing view covers the desktop app's drawn title bar, but that bar's drag area is an OS-level region and would
    keep taking the clicks meant for the player's own buttons: off while the page is full screen */
+html[data-wf-side="right"] .bt-wf-btns { order: 1 !important; }
+html[data-wf-side="left"] .bt-wf-btns { order: -1 !important; }
 html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 
 @keyframes bt-indeterminate { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }

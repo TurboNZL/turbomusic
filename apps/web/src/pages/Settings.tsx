@@ -184,7 +184,7 @@ export function SettingsPage() {
       {tab === 'playback' && <>
       <Section title="Sound (equalizer)"><EqualizerCard /></Section>
 
-      <Section title="Crossfade"><CrossfadeCard /></Section>
+      <Section title="Crossfade between tracks"><CrossfadeCard /></Section>
 
       <Section title="Playback rules"><PlaybackRules /></Section>
 

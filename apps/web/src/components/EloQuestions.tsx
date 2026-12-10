@@ -91,7 +91,7 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
         <ChevronDown size={16} className={cn('shrink-0 text-muted transition-transform', open && 'rotate-180')} />
       </button>}
       <Collapse open={open}><div className={cn('space-y-3', !embedded && 'px-4 pb-4')}>
-        <p className="text-sm text-muted">{q.why}</p>
+        {!embedded && <p className="text-sm text-muted">{q.why}</p>}
         {q.kind === 'duel' && <div className="mx-auto grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">{tracks.map((t) => card(t, { wide: true, swipe: pickSwipe(() => answer(t.id)) }))}</div>}
         {q.kind === 'triple' && <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3">{tracks.map((t) => card(t, { label: 'Best', swipe: pickSwipe(() => answer(t.id)) }))}</div>}
         {/* a grid of four is a grid, not a stack of cards: no swiping here, tap a card to hear it and press its button to pick it */}
@@ -105,15 +105,14 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
           </div>); })()}
         {q.kind === 'love' && (() => { const [t] = tracks; return (
           <div className="mx-auto max-w-[14rem] space-y-2">
-            {card(t, { swipe: embedded ? { dirs: 'both', right: 'LOVE', left: 'MEH', onSwipe: (d) => answer(d > 0 ? 'yes' : 'no') } : null, action: embedded ? <span className="text-[11px] text-muted">swipe, or:</span> : undefined })}
+            {card(t, { swipe: embedded ? { dirs: 'both', right: 'LOVE', left: 'LOVE', onSwipe: () => answer('yes') } : null })}
             <div className="grid grid-cols-2 gap-2"><button className="btn min-w-0 justify-center !py-1 text-xs" onClick={() => answer('no')}><ThumbsDown size={13} />Meh</button><button className="btn btn-accent min-w-0 justify-center !py-1 text-xs" onClick={() => answer('yes')}><ThumbsUp size={13} />Love it</button></div>
           </div>); })()}
         <div className="flex flex-wrap gap-2">
           {q.kind === 'duel' && <button className="btn btn-ghost" onClick={() => answer('equal')}><Equal size={14} />Equal</button>}
           <button className="btn btn-ghost" onClick={() => answer('skip')}><SkipForward size={14} />Skip</button>
           {!fixedKind && <button className="btn btn-ghost" onClick={() => next(q.kind)}><RefreshCw size={14} />Another kind</button>}
-          {fixedKind && <button className="btn btn-ghost" onClick={() => next(q.kind)}><RefreshCw size={14} />Another one</button>}
-        </div>
+                  </div>
       </div></Collapse>
       {menu.element}
     </section>

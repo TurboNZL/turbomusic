@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useStore } from '../lib/store.ts';
+import { desktop } from '../lib/settings.ts';
 import { Select } from './Select.tsx';
 
 /** Settings > Appearance: the size of everything. Applied when you let go, so the page does not reflow under the slider. */
@@ -44,6 +45,12 @@ export function RankSettings() {
   return (
     <div className="space-y-3">
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 shrink-0" checked={settings.rankWithAudio} onChange={(e) => updateSettings({ rankWithAudio: e.target.checked })} /><span>Only compare songs that have audio <span className="text-muted">(so every card can be previewed; with fewer than two such songs all of them are used)</span></span></label>
+      {desktop()?.customFrame && <div className="text-sm">
+        <div className="mb-1">Window buttons <span className="text-muted">(minimise, maximise and close)</span></div>
+        <div className="bt-btngroup inline-flex gap-0.5">
+          {(['auto', 'left', 'right'] as const).map((v) => <button key={v} type="button" className={`btn !py-1 text-xs ${settings.windowButtons === v ? 'btn-accent' : ''}`} aria-pressed={settings.windowButtons === v} onClick={() => updateSettings({ windowButtons: v })}>{v === 'auto' ? 'Like the look' : v === 'left' ? 'Left' : 'Right'}</button>)}
+        </div>
+      </div>}
       <div className="text-sm">
         <div className="mb-1">One-handed Rank on a phone <span className="text-muted">(the cards, the picture side and the answer buttons stay in the lower half, where your thumb reaches)</span></div>
         <div className="bt-btngroup inline-flex gap-0.5">

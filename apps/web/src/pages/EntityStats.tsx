@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { fmtDate } from '../components/SingleCard.tsx';
 import { PlayControls } from '../components/PlayControls.tsx';
 import { Link, useParams } from 'react-router-dom';
 import { Clock, ExternalLink, MoreHorizontal, Pencil, Play, Shuffle, SkipForward, Star, Swords, Music2, StickyNote } from 'lucide-react';
@@ -128,7 +129,7 @@ export function EntityStatsPage() {
         <Panel title="This track" right={<Rating track={track} size="lg" />}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {stat('Elo', Math.round(track.elo).toString())}{stat('Vote rating', track.rating.toFixed(2))}{stat('Place in your ranking', placeLabel)}{stat('Comparisons', String(track.comparisons))}
-            {stat('Memories', String(track.memories ?? 0))}{stat(track.albumId ? 'Album released' : 'Released', track.releaseDate ?? '—')}{stat('Average play', info.plays ? fmtListened(info.secondsListened / info.plays) : '—')}{stat('Genres', track.genres.join(', ') || '—')}
+            {stat('Memories', String(track.memories ?? 0))}{stat(track.albumId ? 'Album released' : 'Released', track.releaseDate ? fmtDate(track.releaseDate) : '—')}{stat('Average play', info.plays ? fmtListened(info.secondsListened / info.plays) : '—')}{stat('Genres', track.genres.join(', ') || '—')}
           </div>
           <p className="text-xs text-muted">{track.comparisons < 3 ? `Needs ${3 - track.comparisons} more comparison${3 - track.comparisons === 1 ? '' : 's'} before the vote rating is used. ` : ''}
             {track.file ? `Audio on the server${track.file in cache ? ', saved on this device' : ''} (${track.file.slice(0, 8)}…${cache[track.file] ? `, ${fmtBytes(cache[track.file].size)}` : ''})` : 'No audio file'}{track.bitrate && ` · ${track.bitrate}`}</p>

@@ -1,4 +1,5 @@
 import { Select, albumOptions } from './Select.tsx';
+import { fmtDate } from './SingleCard.tsx';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
@@ -55,7 +56,7 @@ export function ReleaseChoicePicker({ albumId, trackTitle, hasOwnCover, cover, v
           <input type="checkbox" checked={value.releaseIds.includes(r.id)} onChange={(e) => toggle(r.id, e.target.checked)} />
           <Cover hash={r.cover ?? album.cover} seed={r.title} className="h-9 w-9 shrink-0" />
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}{album.defaultReleaseId === r.id && <span className="chip ml-2">default</span>}</span>
-            <span className="block text-xs text-muted">{r.releaseDate ?? 'undated'} · {plural(r.trackIds.length, 'track')}</span></span>
+            <span className="block text-xs text-muted">{r.releaseDate ? fmtDate(r.releaseDate) : 'undated'} · {plural(r.trackIds.length, 'track')}</span></span>
         </label>))}
     </fieldset>
   );
