@@ -6,6 +6,10 @@ import { App } from './App.tsx';
 import './index.css';
 import './fonts.css';
 import { applyAppearance } from './lib/appearance.ts';
+
+// the focus ring is only for keyboard navigation (Tab), not for a click followed by any other key
+addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pointer', ''), true);
+addEventListener('keydown', (e) => { if (e.key === 'Tab') document.documentElement.removeAttribute('data-pointer'); }, true);
 import { startConnect } from './lib/connect.ts';
 import { startSpotifySdkIfWanted } from './lib/spotifySdk.ts';
 import { startSpotifyMirror } from './lib/spotifyMirror.ts';

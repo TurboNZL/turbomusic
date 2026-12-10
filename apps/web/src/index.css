@@ -183,3 +183,6 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 
 /* every album cover gets the same hairline edge, so a cover on any surface (card, tile, row) looks deliberate whatever the look's corner size is */
 .bt-cover[data-kind="album"]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px hsl(var(--fg) / .1); pointer-events: none; }
+
+/* A press after a click (a screenshot key, Space...) made the browser draw its white focus ring on whatever was clicked. The ring only shows when the last input was the keyboard's Tab. */
+html[data-pointer] :focus-visible { outline: none !important; }
