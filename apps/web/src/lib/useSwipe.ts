@@ -1,3 +1,4 @@
+import { dbg } from './feedback/debugRec.ts';
 import { useCallback, useRef } from 'react';
 import { haptic } from './haptics.ts';
 
@@ -25,7 +26,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
   const swallow = useRef(false);
   const flown = useRef<HTMLElement | null>(null);
   /** brings a card that flew off back at once (the same song can stay on screen in the next pair, and it must be tappable straight away) */
-  const restore = useCallback(() => { const el = flown.current; flown.current = null; if (el?.isConnected) { delete el.dataset.flung; el.style.transition = 'none'; el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; el.style.zIndex = ''; } }, []);
+  const restore = useCallback(() => { dbg('swipe:restore'); const el = flown.current; flown.current = null; if (el?.isConnected) { delete el.dataset.flung; el.style.transition = 'none'; el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; el.style.zIndex = ''; } }, []);
   const cb = useRef({ onCommit, onStart }); cb.current = { onCommit, onStart };
 
   // one write per frame (a phone reports touches faster than it draws), and the stamp variables only when they visibly change:
@@ -69,7 +70,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const dx = e.clientX - s.x, dy = e.clientY - s.y;
     if (!s.locked) {
       if (Math.hypot(dx, dy) < 8) return; // not a drag yet (the card's touch-action is none, so the page never scrolls from a card)
-      s.locked = true; cb.current.onStart?.();
+      s.locked = true; dbg('swipe:lock', { dx: Math.round(dx), dy: Math.round(dy) }); cb.current.onStart?.();
       e.currentTarget.style.zIndex = '40'; // above its neighbour: a card dragged across the other one must not slide behind it (it looked like it hit a wall)
       e.currentTarget.setPointerCapture(e.pointerId);
     }
@@ -83,6 +84,7 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const s = st.current;
     if (!s || s.id !== e.pointerId) return;
     st.current = null;
+    dbg('swipe:end', { cancelled, locked: s.locked, dx: Math.round(e.clientX - s.x), dy: Math.round(e.clientY - s.y) });
     if (!s.locked) return;
     swallow.current = true; setTimeout(() => { swallow.current = false; }, 0); // the click that ends a drag is not a tap on the card
     const el = e.currentTarget;
@@ -93,7 +95,8 @@ export function useSwipe({ dirs, onCommit, onStart }: SwipeOpts) {
     const dist = Math.hypot(dx, dy), speed = Math.hypot(vx, vy);
     const far = dist >= Math.min(110, s.w * 0.3), thrown = speed > 0.55 && dist > 36;
     const ok = !cancelled && (far || thrown) && (dirs === 'both' || dx > 0);
-    if (!ok) { reset(el); return; }
+    if (!ok) { dbg('swipe:reset', { far, thrown, speed: Math.round(speed * 100) / 100 }); reset(el); return; }
+    dbg('swipe:commit', { dist: Math.round(dist), speed: Math.round(speed * 100) / 100 });
     settle(el);
     // fly off the way it was dragged or thrown, whichever way that is
     const ux = thrown ? vx / speed : dx / (dist || 1), uy = thrown ? vy / speed : dy / (dist || 1);

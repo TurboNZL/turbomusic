@@ -17,6 +17,7 @@ import { useStore } from '../lib/store.ts';
 import { useEditor, type EditTarget } from '../lib/editor.ts';
 import { EditorHost } from './EditorHost.tsx';
 import { ImportToasts } from './ImportToasts.tsx';
+import { DebugRecorder } from './DebugRecorder.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
 import { VolumeButton } from './VolumeButton.tsx';
 import { NowPlaying } from './NowPlaying.tsx';
@@ -299,6 +300,7 @@ export function Layout() {
       </div>
       <PlayerBar />
       <ImportToasts />
+      <DebugRecorder />
       <EditorHost />
       <NowPlaying />
       <nav ref={tabRef} className={cn('bt-tabbar bt-shell relative flex', !dock && 'md:hidden')}>

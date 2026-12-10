@@ -1,3 +1,4 @@
+import { dbg } from '../lib/feedback/debugRec.ts';
 import { haptic } from '../lib/haptics.ts';
 import { ThemedSelect } from '../components/ThemedSelect.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -166,6 +167,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     const wait = pickDelay();
     if (!wait) { setPair(choose(pair)); return; }
     stop();
+    dbg('rank:vote', { winnerId, isEqual, wait });
     setPicked(isEqual ? 'equal' : winnerId);
     const timer = setTimeout(() => { finishPick.current = null; setPicked(null); setPair(choose(pair)); }, wait);
     finishPick.current = () => { clearTimeout(timer); finishPick.current = null; setPicked(null); setPair(choose(pair)); };
@@ -257,11 +259,11 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
           if (!picked || (e.target as Element).closest('.vote-card')) return;
           const r = e.currentTarget.getBoundingClientRect();
           const side = r.width >= 640 ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
-          pendingTap.current = side < 0.5 ? 0 : 1; finishPick.current?.();
+          pendingTap.current = side < 0.5 ? 0 : 1; dbg('rank:emptySlotTap', { slot: pendingTap.current }); finishPick.current?.();
         }}>
         {[a, b].map((t, i) => t && (
           // the cover is the biggest thing on the card; the text and the button stay small. Swipe it either way to pick it.
-          <RankCard key={t.id} t={t} compact={compact} playing={playing === t.id} onPreview={() => { if (!picked) snippet(t); }} onBusyTap={() => { pendingTap.current = i; finishPick.current?.(); }}
+          <RankCard key={t.id} t={t} compact={compact} playing={playing === t.id} onPreview={() => { dbg('rank:preview', { id: t.id, picked }); if (!picked) snippet(t); }} onBusyTap={() => { dbg('rank:busyTap', { i }); pendingTap.current = i; finishPick.current?.(); }}
             fx={picked === t.id ? 'win' : picked === 'equal' ? 'equal' : picked ? 'lose' : null}
             swipe={{ dirs: 'both', right: 'Pick', onSwipe: () => vote(t.id) }}
             badge={<Rating track={t} size="sm" />}
