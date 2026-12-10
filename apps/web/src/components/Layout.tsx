@@ -84,6 +84,9 @@ function SyncDot() {
   const { state, error } = useStore((s) => s.sync);
   const color = { idle: 'bg-good', syncing: 'bg-warn animate-pulse', offline: 'bg-muted', error: 'bg-bad', unconfigured: 'bg-muted' }[state];
   const text = { idle: 'Synced', syncing: 'Syncing…', offline: 'Offline', error: error ?? 'Sync error', unconfigured: 'Local only' }[state];
+  // nothing to show while all is well; the logo wears a coloured ring when something is wrong (see index.css), the words appear only for a problem
+  useEffect(() => { document.documentElement.dataset.sync = state === 'idle' || state === 'unconfigured' ? 'ok' : state; return () => { delete document.documentElement.dataset.sync; }; }, [state]);
+  if (state === 'idle' || state === 'unconfigured' || state === 'syncing') return null;
   return <div className="flex items-center gap-2 px-1 text-xs text-muted md:px-3" title={error ?? text} aria-label={text}><span className={cn('h-2 w-2 shrink-0 rounded-full', color)} /><span className="bt-label-text max-md:hidden">{text}</span></div>;
 }
 

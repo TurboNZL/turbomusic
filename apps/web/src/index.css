@@ -196,3 +196,8 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 
 /* A press after a click (a screenshot key, Space...) made the browser draw its white focus ring on whatever was clicked. The ring only shows when the last input was the keyboard's Tab. */
 html[data-pointer] :focus-visible { outline: none !important; }
+
+/* the sync state, shown as a ring around the logo: nothing when all is well */
+html[data-sync="syncing"] .bt-brand img { border-radius: 50%; outline: 2px solid hsl(var(--warn)); outline-offset: 2px; animation: pulse 1.4s ease-in-out infinite; }
+html[data-sync="offline"] .bt-brand img { border-radius: 50%; outline: 2px solid hsl(var(--muted)); outline-offset: 2px; }
+html[data-sync="error"] .bt-brand img { border-radius: 50%; outline: 2px solid hsl(var(--bad)); outline-offset: 2px; }

@@ -21,6 +21,14 @@ import { TrackSelectionBar } from './SelectionBar.tsx';
 import type { SourceType } from '@turbomusic/core';
 
 /** Compact rows for ranking/editing lists. `list` is the playback order handed to the queue. */
+/** the bit rate as the nearest common quality (a few kbps either way is the same master) */
+function qualityTier(b: number | string | null | undefined): string {
+  const n = typeof b === 'string' ? parseFloat(b) : b;
+  if (!n || !Number.isFinite(n)) return '';
+  const tiers = [64, 96, 128, 160, 192, 224, 256, 320];
+  if (n > 360) return `${Math.round(n / 10) * 10}`;
+  return String(tiers.reduce((a, c) => (Math.abs(c - n) < Math.abs(a - n) ? c : a)));
+}
 export function TrackTable({ tracks, queue, source, sourceId = null, numbered = false, showAlbum = true, covers = false, singleCovers = false, linkTitles = false, keepQueue = false, selectable = true, allowDelete = false, extra, below, above }: {
   tracks: Track[];
   /** the whole list when `tracks` is only the part drawn so far: playing a row queues all of it */
@@ -109,7 +117,7 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
           <div className="hidden w-40 justify-end gap-1 overflow-hidden [@container(min-width:36rem)]:flex">{t.allGenres.slice(0, 2).map((g) => <span key={g} className="chip">{g}</span>)}</div>
           <span className="hidden w-4 text-muted sm:block" title={t.file && cache[t.file] ? 'Saved on this device' : ''}>{t.file && cache[t.file] && <ArrowDownToLine size={13} />}</span>
           <div className="hidden w-24 text-right text-xs tabular-nums text-muted [@container(min-width:56rem)]:block" title="Release date">{t.releaseDate ? fmtDate(t.releaseDate) : ''}</div>
-          <div className="hidden w-14 text-right text-xs tabular-nums text-muted [@container(min-width:46rem)]:block">{t.bitrate ?? ''}</div>
+          <div className="hidden w-14 text-right text-xs tabular-nums text-muted [@container(min-width:46rem)]:block">{qualityTier(t.bitrate)}</div>
           <div className="hidden w-28 justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@container(min-width:42rem)]:flex">
             <button className="p-1 text-muted hover:text-fg" title="Details" onClick={() => edit({ kind: 'track-details', id: t.id })}><Info size={15} /></button>
             <button className="p-1 text-muted hover:text-fg" title="Edit" onClick={() => edit({ kind: 'track', id: t.id })}><Pencil size={15} /></button>

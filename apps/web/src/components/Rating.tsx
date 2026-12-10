@@ -18,8 +18,8 @@ export function Rating({ track, size = 'md' }: { track: Track; size?: 'sm' | 'md
         size === 'sm' && 'h-6 w-[3.8rem] text-[10px]', size === 'md' && 'h-7 w-[4.4rem] text-xs', size === 'lg' && 'h-8 w-[5.2rem] text-sm')}>
       <Star size={size === 'sm' ? 10 : 12} fill="currentColor" className="opacity-60" />
       {/* the label is always centred; the count only takes room once there is one */}
-      <span className="inline-flex h-full items-center justify-center text-center leading-none" style={{ minWidth: '3ch' }}>{label}</span>
-      {comparisons > 0 && <span className={cn('inline-flex h-full items-center justify-center text-center font-mono font-normal leading-none text-muted', size === 'sm' ? 'w-3.5' : size === 'md' ? 'w-[1.15rem]' : 'w-6', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{countText}</span>}
+      <span className="inline-flex h-full items-center justify-center text-center leading-none pt-[.12em]" style={{ minWidth: '3ch' }}>{label}</span>
+      {comparisons > 0 && <span className={cn('inline-flex h-full items-center justify-center text-center font-mono font-normal leading-none pt-[.12em] text-muted', size === 'sm' ? 'w-3.5' : size === 'md' ? 'w-[1.15rem]' : 'w-6', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{countText}</span>}
     </span>
   );
 }
