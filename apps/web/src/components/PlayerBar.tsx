@@ -14,7 +14,6 @@ import { Rating } from './Rating.tsx';
 import { RateBlock } from './RateBlock.tsx';
 import { ArtistLinks } from './ArtistLinks.tsx';
 import { MiniQueue } from './MiniQueue.tsx';
-import { DevicesPopover } from './Devices.tsx';
 import { usePlaybackView } from '../lib/connect.ts';
 import { CoverPreview } from './CoverPreview.tsx';
 import { useMenu } from './Menu.tsx';
@@ -44,8 +43,6 @@ export function PlayerBar() {
   const { toggleQueue, toggleCover } = usePopups.getState();
   const [coverBtn, setCoverBtn] = useState<HTMLButtonElement | null>(null);
   const [queueBtn, setQueueBtn] = useState<HTMLButtonElement | null>(null);
-  const [devBtn, setDevBtn] = useState<HTMLButtonElement | null>(null);
-  const devicesOpen = usePopups((s) => s.devicesOpen);
   // the cover card belongs to the playing track; it closes with it
   useEffect(() => { if (!current) usePopups.getState().closeCover(); }, [current]);
 
@@ -100,7 +97,6 @@ export function PlayerBar() {
           </div>
         </div>
         <div className="hidden w-1/3 items-center justify-end gap-2 md:flex">
-          <button ref={setDevBtn} type="button" data-popover-trigger className={cn('btn-ghost btn !p-2', (devicesOpen || v.remote) && 'text-accent')} title="Play on a device" aria-label="Play on a device" aria-expanded={devicesOpen} onClick={usePopups.getState().toggleDevices}><Cast size={16} /></button>
           <button ref={setQueueBtn} type="button" data-popover-trigger className={cn('btn-ghost btn !p-2', queueOpen && 'text-accent')} title="Queue" aria-label="Queue" aria-expanded={queueOpen} onClick={toggleQueue}><ListMusic size={16} /></button>
           <button type="button" className="btn-ghost btn !p-2" title="Now playing: cover and lyrics (F11 for full screen)" aria-label="Full screen now playing" onClick={() => usePopups.getState().setNow(true)}><Maximize2 size={16} /></button>
           <Volume2 size={16} className="text-muted" />
@@ -110,7 +106,6 @@ export function PlayerBar() {
       <div className="bt-pprog h-0.5 w-full bg-line/60 !p-0 sm:hidden" aria-hidden data-playing={v.playing || undefined}><div className="bt-pprog-fill h-full bg-accent" style={{ width: `${v.duration > 0 ? Math.min(100, (v.time / v.duration) * 100) : 0}%` }} /></div>
       <CoverPreview anchor={coverBtn} track={track} />
       <MiniQueue anchor={queueBtn} />
-      <DevicesPopover anchor={devBtn} />
       {menu.element}
     </div>
   );

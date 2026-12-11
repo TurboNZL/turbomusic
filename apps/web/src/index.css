@@ -161,7 +161,11 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 @media (prefers-reduced-motion: reduce) { .bt-now-in, .bt-now-out { animation-duration: 1ms; } .bt-now { transition: none; } }
 
 /* scroll bars drawn from the look's own colours instead of the system's */
-* { scrollbar-width: thin; scrollbar-color: hsl(var(--muted) / 0.45) transparent; }
+/* Chromium (the desktop app, Android's WebView) ignores the ::-webkit-scrollbar rules below as soon as scrollbar-width or scrollbar-color is
+   set, and then draws its native bar with arrow buttons; so the standard properties are only for Firefox, which has no ::-webkit-scrollbar. */
+@supports (-moz-appearance: none) { * { scrollbar-width: thin; scrollbar-color: hsl(var(--muted) / 0.45) transparent; } }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+*::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb { background: hsl(var(--muted) / 0.4); border-radius: 9999px; border: 2px solid transparent; background-clip: content-box; }

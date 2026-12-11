@@ -652,7 +652,8 @@ function EraDialog({ eraId, onClose }: { eraId?: string; onClose: () => void }) 
           {eraPool.map((h) => <button key={h} type="button" aria-label="Use this picture" aria-pressed={e.cover === h} onClick={() => setE({ ...e, cover: h })} className={`overflow-hidden rounded-theme border-2 ${e.cover === h ? 'border-accent' : 'border-transparent hover:border-line'}`}><Cover hash={h} seed={h} className="h-14 w-14" /></button>)}
         </div></Field>}
       <Field label="Name" hint="An era is a collection of albums, singles and playlists: a phase of an artist, a feud, a scene. Collections can overlap."><input autoFocus className="input" value={e.name} onChange={(x) => setE({ ...e, name: x.target.value })} /></Field>
-      <Field label="Description"><textarea className="input" rows={3} value={e.description ?? ''} onChange={(x) => setE({ ...e, description: x.target.value })} /></Field>
+      {/* no description for new eras: notes cover that. One written before stays editable so it can be cleared. */}
+      {!!existing?.description && <Field label="Description"><textarea className="input" rows={3} value={e.description ?? ''} onChange={(x) => setE({ ...e, description: x.target.value })} /></Field>}
       <Field half label="Artist's era" hint="Tie the era to one artist and give it dates, and it becomes a stretch of that artist's timeline on their page. Leave it empty for an ordinary collection.">
         <Select value={e.artistId ?? ''} onChange={(v) => setE({ ...e, artistId: v || null })} searchable placeholder="No one in particular"
           options={[{ value: '', label: 'No one in particular' }, ...[...lib.artists].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]} />
