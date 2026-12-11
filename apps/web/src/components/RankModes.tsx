@@ -14,7 +14,6 @@ export const MODES: ModeDef[] = [
   { id: 'triple', label: 'Best of three', hint: 'Three songs: pick your favourite.', blurb: 'Pick your favourite of three. That settles two matches at once.', Icon: Medal, hue: 76 },
   { id: 'quad', label: 'Best of four', hint: 'Four songs: pick your favourite.', blurb: 'A grid of four and one winner: three matches settled with a single tap.', Icon: LayoutGrid, hue: 118 },
   { id: 'odd', label: 'Odd one out', hint: 'Three songs: which do you like least?', blurb: 'Three songs, and you cut the weakest. The other two each beat it.', Icon: ThumbsDown, hue: -86 },
-  { id: 'benchmark', label: 'Against your top 10%', hint: 'A song against your top-10% line.', blurb: 'A challenger against the song on your top-10% line. Does it clear it?', Icon: Crown, hue: 150 },
   { id: 'tens', label: 'Is it a 10?', hint: 'Call the songs that deserve a 10/10.', blurb: 'Your best songs, one at a time: a 10/10, or not quite? Shapes the curve of the stretched rating scale.', tag: 'Stretch', Icon: Sparkles, hue: 300 },
   { id: 'love', label: 'Gut check', hint: 'Love it, or meh?', blurb: 'One song with hardly any votes. No thinking: love it or meh.', tag: 'Quick', Icon: Heart, hue: 196 },
 ];

@@ -4,7 +4,7 @@ import { haptic } from '../lib/haptics.ts';
 import { cn } from '../lib/cn.ts';
 
 /** From widest to sharpest, then the odd ones: the notches of the slider */
-const ORDER: Tier[] = ['any', 'upper', 'top25', 'top10', 'lower', 'few', 'range'];
+const ORDER: Tier[] = ['any', 'upper', 'top25', 'top10', 'line', 'lower', 'few', 'range'];
 const LABEL = Object.fromEntries(TIERS.map((t) => [t.id, t])) as Record<Tier, (typeof TIERS)[number]>;
 
 const fraction = (e: React.PointerEvent, el: HTMLElement) => { const r = el.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / (r.width || 1))); };

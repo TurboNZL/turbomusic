@@ -115,7 +115,10 @@ export function PlaceRank({ initialId }: { initialId?: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }); // every render: the handlers close over the current question
 
-  if (!subject || !p) {
+  // the Rank page stops the page from scrolling while you answer; the song picker is a long list, so it alone may scroll
+  const picking = !subject || !p;
+  useEffect(() => { if (!picking) return; const r = document.documentElement; r.dataset.rankScroll = '1'; return () => { delete r.dataset.rankScroll; }; }, [picking]);
+  if (picking) {
     const tile = (t: Track, hint: string) => (
       <button key={t.id} type="button" className="bt-tile group w-full text-left" onClick={() => { begin(t.id); setQ(''); }}>
         <div className="relative">

@@ -13,7 +13,7 @@ import { useLibraryLive, type Track } from '../lib/derive.ts';
 import { buildListens } from '../lib/listens.ts';
 import { heardTrackIds, onlyHeard } from '../lib/heard.ts';
 import { useEditor } from '../lib/editor.ts';
-import { pairLacksAudio, pickPair, rankPool, tierPool, type Tier, type TierChoice } from '../lib/pairing.ts';
+import { LINE_MIN_RANKED, pairLacksAudio, pickLinePair, pickPair, rankPool, tierPool, type Tier, type TierChoice } from '../lib/pairing.ts';
 import { useStore } from '../lib/store.ts';
 import { EloQuestions } from '../components/EloQuestions.tsx';
 import { usePreviews } from '../lib/usePreviews.ts';
@@ -83,6 +83,10 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
   const tiered = useMemo(() => tierPool(audioPool, tier), [audioPool, tier]);
   const tooFew = tiered.length < 2;
   const pool = tooFew ? audioPool : tiered; // a band with fewer than two tracks cannot make a pair: use everything and say so
+  // "against your top 10%" needs a line to measure against: until enough songs are ranked, the pairs are ordinary ones and the dial says so
+  const lineReady = useMemo(() => tier.tier === 'line' && pool.filter((t) => t.comparisons > 0).length >= LINE_MIN_RANKED, [tier.tier, pool]);
+  const lineRef = useRef(lineReady); lineRef.current = lineReady;
+  const pickNext = useCallback((from?: [string, string]) => (lineRef.current ? pickLinePair(poolRef.current, Math.random, from) : null) ?? pickPair(poolRef.current, Math.random, from), []);
 
   const volume = usePlayer((s) => s.volume);
   const playerPlaying = usePlayer((s) => s.playing);
@@ -102,23 +106,23 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
   const dropAhead = useCallback(() => { const a = ahead.current; ahead.current = null; a?.loads.forEach((p) => void p.then(release)); }, []);
   const aheadFor = useCallback((current: [string, string]) => {
     dropAhead();
-    const p = pickPair(poolRef.current, Math.random, current);
+    const p = pickNext(current);
     if (!p) return;
     const loads = new Map<string, Promise<Preview | null>>();
     for (const t of p) if (t.file) loads.set(t.id, loadPreview(t.file, usePlayer.getState().volume));
     ahead.current = { pair: [p[0].id, p[1].id], loads };
-  }, [dropAhead]);
+  }, [dropAhead, pickNext]);
   /** the pair to show next: the one prepared in advance while it still fits the pool, else a fresh one */
   const choose = useCallback((from: [string, string] | null): [string, string] | null => {
     const a = ahead.current;
     if (a && (!from || !a.pair.every((id) => from.includes(id))) && a.pair.every((id) => poolRef.current.some((t) => t.id === id))) { ahead.current = null; adopted.current = a.loads; return a.pair; }
     dropAhead();
-    const p = pickPair(poolRef.current, Math.random, from ?? undefined);
+    const p = pickNext(from ?? undefined);
     return p ? [p[0].id, p[1].id] : null;
-  }, [dropAhead]);
+  }, [dropAhead, pickNext]);
   const next = useCallback(() => { stop(); setPair(choose(pairRef.current)); }, [choose, stop]);
   useEffect(() => { if (!pair) next(); }, [pair, next]);
-  useEffect(() => { dropAhead(); }, [pool, dropAhead]); // a new band or "with audio" switch: what was prepared may not fit
+  useEffect(() => { dropAhead(); }, [pool, lineReady, dropAhead]); // a new band or "with audio" switch: what was prepared may not fit
   useEffect(() => () => { stop(); dropAhead(); flushRefresh(); }, [stop, dropAhead]); // leaving the page: let go of the loads and announce the votes that were saved quietly
   // a preview must not keep playing once the app is left (the phone's home button, another app, a locked screen)
   useEffect(() => { const f = () => { if (document.hidden) stop(); }; document.addEventListener('visibilitychange', f); window.addEventListener('pagehide', stop); return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('pagehide', stop); }; }, [stop]);
@@ -249,7 +253,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
     <div ref={fit.ref} className="mx-auto flex w-full max-w-6xl flex-col" style={{ height: fit.height ?? 'calc(100dvh - 16rem)' }}>
       {/* the controls sit in the page's top row, next to the mode button (see VotePage), so they cost no extra height */}
       {slot && createPortal(<>
-        <TierSlider className="order-4 basis-full sm:order-2 sm:basis-auto" choice={tier} onChange={setTier} info={tier.tier !== 'any' && !compact ? (tooFew ? 'too few, using all' : `${tiered.length} songs`) : undefined} />
+        <TierSlider className="order-4 basis-full sm:order-2 sm:basis-auto" choice={tier} onChange={setTier} info={tier.tier === 'line' ? (lineReady || compact ? undefined : `rank ${LINE_MIN_RANKED} songs first`) : tier.tier !== 'any' && !compact ? (tooFew ? 'too few, using all' : `${tiered.length} songs`) : undefined} />
         {noHistory && !compact && <span className="order-5 basis-full text-xs text-warn">Fewer than two tracks have been played yet, so every track is used.</span>}
       </>, slot)}
       {/* each card fills its share of the height that is left (on a phone they stack and share it), and lays itself out inside that space */}
@@ -283,7 +287,7 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
           {last && <button className="btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs" onClick={undo} title="Take back your last vote and see that pair again (Z)"><Undo2 size={14} />Undo<Key k="Z" /></button>}
         </div>
         {/* one fixed line, whatever it says: a long title must never change the height under the cards, or they move when the next pair loads */}
-        <div className={cn('h-4 w-full truncate text-center text-[11px] leading-4 text-good', compact && 'sr-only')} aria-live="polite">{flash ?? <span className="text-muted"><span className="hidden sm:inline">← or → once previews, twice picks that track. </span><span className="sm:hidden">Tap to preview, swipe to pick. </span></span>}</div>
+        <div className={cn('h-4 w-full truncate text-center text-[11px] leading-4 text-good', compact && 'sr-only')} aria-live="polite">{flash ?? null}</div>
       </div>
     </div>
   );
@@ -293,7 +297,14 @@ function DuelRank({ slot }: { slot: HTMLElement | null }) {
 function Key({ k }: { k: string }) { return <kbd className="ml-1 rounded bg-fg/10 px-1 font-sans text-[10px] leading-4 text-muted max-sm:hidden">{k}</kbd>; }
 
 const MODE_KEY = 'turbomusic.rankMode';
-const storedMode = (): Mode | null => { try { const m = localStorage.getItem(MODE_KEY); return MODES.some((x) => x.id === m) ? (m as Mode) : null; } catch { return null; } };
+const storedMode = (): Mode | null => {
+  try {
+    const m = localStorage.getItem(MODE_KEY);
+    // "Against your top 10%" used to be a mode of its own: it is now a setting of Head to head's Compare dial
+    if (m === 'benchmark') { localStorage.setItem(MODE_KEY, 'duel'); localStorage.setItem('turbomusic.rankTier', JSON.stringify({ tier: 'line', min: 7, max: 10 })); return 'duel'; }
+    return MODES.some((x) => x.id === m) ? (m as Mode) : null;
+  } catch { return null; }
+};
 
 /** The Rank page: choose how to rank on the mode screen (remembered, and the page opens straight into it next time), then answer. */
 export function VotePage() {
