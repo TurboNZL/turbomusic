@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Cover } from './Cover.tsx';
 import { Link } from 'react-router-dom';
 import { Disc3, ListMusic, Layers, Music2, Pencil, Plus, User } from 'lucide-react';
 import { notesFor, resolveEntity, type EntityType } from '../lib/entities.ts';
@@ -20,7 +21,7 @@ export function NoteCard({ lib, note, from }: { lib: Library; note: Library['gro
     <div className="card min-w-0 space-y-2 p-4">
       <div className="flex items-start justify-between gap-2"><h3 className="min-w-0 font-semibold"><Link to={`/notes/${note.id}`} className="break-words hover:underline" title="Open the note">{note.name}</Link></h3>
         <button className="text-muted hover:text-fg" aria-label={`Edit ${note.name}`} onClick={() => edit({ kind: 'note', id: note.id })}><Pencil size={14} /></button></div>
-      {category && <span className="chip">{category.name}</span>}
+      {category && (() => { const Ic = (ENTITY_ICON as Record<string, typeof User>)[category.name.toLowerCase()]; return <span className="chip gap-1">{Ic && <Ic size={11} className="shrink-0" />}{category.name}</span>; })()}
       {note.description && <>
         <p className="line-clamp-4 whitespace-pre-line break-words text-sm text-muted"><NoteText lib={lib} text={note.description} /></p>
         {note.description.length > CARD_CLAMP_CHARS || note.description.split('\n').length > 4 ? <Link to={`/notes/${note.id}`} className="text-xs text-accent hover:underline">Read the whole note</Link> : null}</>}
@@ -28,7 +29,7 @@ export function NoteCard({ lib, note, from }: { lib: Library; note: Library['gro
         const r = resolveEntity(lib, m.entityType, m.entityId);
         if (!r) return null;
         const Icon = ENTITY_ICON[r.type];
-        const body = <><Icon size={11} className="shrink-0" /><span className="min-w-0 truncate">{r.label}</span></>;
+        const body = <>{r.image !== undefined ? <Cover hash={r.image} seed={r.label} kind={r.type === 'artist' ? 'artist' : 'album'} className="h-4 w-4 shrink-0" radius="3px" /> : <Icon size={11} className="shrink-0" />}<span className="min-w-0 truncate">{r.label}</span></>;
         return r.to ? <Link key={i} to={r.to} className="chip max-w-full min-w-0 gap-1 hover:text-fg" title={r.label}>{body}</Link> : <span key={i} className="chip max-w-full min-w-0 gap-1" title={r.label}>{body}</span>;
       })}{!allChips && note.members.length > 6 && <button type="button" className="chip cursor-pointer" onClick={() => setAllChips(true)}>+{note.members.length - 6} more</button>}</div>
     </div>

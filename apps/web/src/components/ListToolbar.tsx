@@ -23,7 +23,7 @@ export function ListToolbar<K extends string>({ actions, scope, chips, onChips, 
     <div className="mb-5 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Search, sort and view">
       <FilterBar scope={scope} chips={chips} onChips={onChips} text={text} onText={onText} placeholder={placeholder} />
       <div className="flex items-center gap-2 max-sm:-mx-1 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-nowrap [&>*]:shrink-0">
-        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents [&_.bt-btngroup_.btn]:!h-8 [&_.bt-btngroup_.btn]:!min-h-0 [&_.bt-btngroup_.btn]:!py-0">{actions}</div>}
+        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents [&_.btn]:!h-8 [&_.btn]:!min-h-0 [&_.btn]:!py-0">{actions}</div>}
         <SortControl sorts={sorts} sort={sort} dir={dir} onSort={onSort} onFlip={onFlip} />
         {views.length > 1 && (
           <div className="bt-btngroup flex gap-px" role="group" aria-label="View">
@@ -42,9 +42,9 @@ export function PlainToolbar<K extends string>({ actions, text, onText, placehol
   return (
     <div className="mb-5 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Search and sort">
       <label className="relative min-w-0 flex-1 max-sm:basis-full sm:min-w-[12rem]"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input className="input !pl-9" type="search" aria-label={placeholder} placeholder={placeholder} value={text} onChange={(e) => onText(e.target.value)} /></label>
+        <input className="input !h-9 !min-h-0 !pl-9" type="search" aria-label={placeholder} placeholder={placeholder} value={text} onChange={(e) => onText(e.target.value)} /></label>
       <div className="flex items-center gap-2 max-sm:-mx-1 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-nowrap [&>*]:shrink-0">
-        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents [&_.bt-btngroup_.btn]:!h-8 [&_.bt-btngroup_.btn]:!min-h-0 [&_.bt-btngroup_.btn]:!py-0">{actions}</div>}
+        {actions && <div className="flex items-center gap-2 max-sm:order-last sm:contents [&_.btn]:!h-8 [&_.btn]:!min-h-0 [&_.btn]:!py-0">{actions}</div>}
         <SortControl sorts={sorts} sort={sort} dir={dir} onSort={onSort} onFlip={onFlip} />
       </div>
     </div>
