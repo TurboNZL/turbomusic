@@ -159,7 +159,7 @@ function Panel({ depth, items, api, anchor, content, back }: { depth: number; it
       onPointerEnter={api.clear}
       onContextMenu={(e) => e.preventDefault()}>
       {api.stacked && depth > 0 && <button type="button" role="menuitem" className="flex w-full items-center gap-2 border-b border-line/60 px-3 py-2 text-left text-sm font-medium" onClick={() => api.closeFrom(depth - 1)}><ChevronLeft size={16} className="shrink-0 text-muted" /><span className="min-w-0 flex-1 truncate">{back ?? 'Back'}</span></button>}
-      {content}
+      <div data-glass-list>{content}
       {items.map((it, i) => {
         if ('separator' in it) return <div key={i} role="separator" className="my-1 border-t border-line/60" />;
         const k = `${depth}:${i}`;
@@ -192,7 +192,7 @@ function Panel({ depth, items, api, anchor, content, back }: { depth: number; it
           onKeyDown={(e) => { if (kids && e.key === 'ArrowRight') { e.preventDefault(); api.openAt(depth, i, e.currentTarget); } else if (depth && e.key === 'ArrowLeft') { e.preventDefault(); api.closeFrom(depth); } }}
           onClick={click}>{it.icon}<span className="min-w-0 flex-1">{labelOf(it)}</span>
           {kids ? <ChevronRight size={14} className="shrink-0 text-muted" /> : on !== undefined && <span className="w-4 shrink-0 text-accent" aria-hidden>{on ? '✓' : ''}</span>}</button>;
-      })}
+      })}</div>
     </div>, document.body);
 }
 
@@ -214,8 +214,13 @@ export function useMenu() {
   }
   useEffect(() => {
     if (!ghost) return;
-    const t = window.setTimeout(() => setGhost(null), 300);
-    return () => window.clearTimeout(t);
+    // the kit's popup says when the glass is back in its button (`glassdone`); the plain fold-back is a fixed 300 ms
+    const kit = document.documentElement.dataset.popup === 'kit';
+    const m = document.querySelector('.bt-menu[data-leaving][data-menu-panel="0"]');
+    const end = () => setGhost(null);
+    m?.addEventListener('glassdone', end, { once: true });
+    const t = window.setTimeout(end, kit ? 3000 : 300);
+    return () => { window.clearTimeout(t); m?.removeEventListener('glassdone', end); };
   }, [ghost]);
   // the button that opened the menu keeps an "open" mark for as long as the menu is up (themes keep its pressed shape)
   const trigger = useRef<HTMLElement | null>(null);

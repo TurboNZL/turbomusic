@@ -81,6 +81,8 @@ export interface DeviceSettings {
   windowButtons: 'auto' | 'left' | 'right';
   /** test bench: draw the Add menu with the liquid-glass kit's own React component (turboengine-extras/liquid-kit-react) */
   kitMenus: boolean;
+  /** test bench: Liquid Glass popups drawn by the engine's TypeScript port of the kit's popup (menus opened from a button) instead of the CSS unfold */
+  kitPopups: boolean;
   /** clear the top-bar search when you leave the search page */
   searchAutoClear: boolean;
   /** the size of the interface: a multiplier of the text size everything is drawn from (1 = normal) */
@@ -145,7 +147,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, searchAutoClear: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   s.eqBands = cleanBands(s.eqBands);
   s.eqPreamp = Math.min(12, Math.max(-12, Number(s.eqPreamp) || 0));

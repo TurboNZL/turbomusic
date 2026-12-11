@@ -125,7 +125,16 @@ function PlainAddMenu() {
   const folds = () => { const d = document.documentElement.dataset; return d.ui === 'liquid' && !matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const shut = () => { if (!open) return; if (folds()) setLeaving(true); setOpen(false); };
   const shutRef = useRef(shut); shutRef.current = shut;
-  useEffect(() => { if (!leaving) return; const t = window.setTimeout(() => setLeaving(false), 300); return () => window.clearTimeout(t); }, [leaving]);
+  // the kit's popup says when the glass is back in the button (`glassdone`); the plain fold-back is a fixed 300 ms
+  useEffect(() => {
+    if (!leaving) return;
+    const kit = document.documentElement.dataset.popup === 'kit';
+    const m = box.current?.querySelector('.bt-menu');
+    const end = () => setLeaving(false);
+    m?.addEventListener('glassdone', end, { once: true });
+    const t = window.setTimeout(end, kit ? 3000 : 300);
+    return () => { window.clearTimeout(t); m?.removeEventListener('glassdone', end); };
+  }, [leaving]);
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === 'Escape' && shutRef.current();
@@ -142,8 +151,8 @@ function PlainAddMenu() {
       <button type="button" className="btn btn-accent bt-add" aria-label="Add" title="Add" aria-haspopup="menu" aria-expanded={open} onClick={() => { if (open) shut(); else { setLeaving(false); setOpen(true); } }}><Plus size={16} /><span className="hidden sm:inline">Add</span></button>
       {(open || leaving) && <>
         <div role="menu" data-leaving={open ? undefined : ''} className="bt-menu absolute right-0 z-30 mt-2 w-64 origin-top-right overflow-hidden py-1" style={{ transformOrigin: '100% 0' }}>
-          {ADD.map(({ label, icon: Icon, target }) => (
-            <button key={label} role="menuitem" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm" onClick={() => { shut(); edit(target); }}><Icon size={16} />{label}</button>))}
+          <div data-glass-list>{ADD.map(({ label, icon: Icon, target }) => (
+            <button key={label} role="menuitem" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm" onClick={() => { shut(); edit(target); }}><Icon size={16} />{label}</button>))}</div>
         </div></>}
     </div>
   );
