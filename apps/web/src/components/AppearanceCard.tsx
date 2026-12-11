@@ -10,7 +10,7 @@ import { clearCustomWallpaper, effectiveUi, getCustomImage, isUiStyle, listStyle
 import { useCatalog } from '../lib/useCatalog.ts';
 import { LAYOUTS, isLayout } from '../lib/layout.ts';
 import { isMobileClient } from '../lib/mobileClient.ts';
-import { ThemeUpdates } from './ThemeUpdates.tsx';
+import { ExtraLooks, ThemeUpdates } from './ThemeUpdates.tsx';
 
 type ThemeId = string;
 type UiStyleId = string;
@@ -239,7 +239,8 @@ export function AppearanceLayout() {
   return (
     <div className="space-y-5">
       <AppearancePanel />
-      <details className="rounded-theme border border-line px-4 py-3"><summary className="cursor-pointer text-sm font-semibold">Updates and extra looks</summary><div className="mt-3"><ThemeUpdates /></div></details>
+      <ExtraLooks />
+      <details className="rounded-theme border border-line px-4 py-3"><summary className="cursor-pointer text-sm font-semibold">Theme updates and test options</summary><div className="mt-3"><ThemeUpdates /></div></details>
     </div>
   );
 }
