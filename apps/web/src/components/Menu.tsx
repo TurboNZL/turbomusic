@@ -30,7 +30,7 @@ export function group(label: string, icon: ReactNode, items: MenuItem[], primary
 
 const labelOf = (it: { label: string | (() => string) }) => (typeof it.label === 'function' ? it.label() : it.label);
 
-export interface MenuAt { x: number; y: number; items: MenuItem[]; label: string; key?: string }
+export interface MenuAt { x: number; y: number; items: MenuItem[]; label: string; key?: string; /** opened from a button (not by a right-click) */ btn?: boolean }
 
 type Chain = { index: number; rect: DOMRect }[];
 type Leaf = Extract<MenuItem, { label: string | (() => string) }>;
@@ -226,12 +226,12 @@ export function useMenu() {
   }, [at]);
   return {
     at, close,
-    onContextMenu: (items: MenuItem[], label: string, key?: string) => (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); setAt({ x: e.clientX, y: e.clientY, items, label, key }); },
+    onContextMenu: (items: MenuItem[], label: string, key?: string) => (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); trigger.current = null; setAt({ x: e.clientX, y: e.clientY, items, label, key }); },
     toggle: (el: HTMLElement, key: string, items: MenuItem[], label: string, align: 'right' | 'left' = 'right') => {
       const r = el.getBoundingClientRect();
       trigger.current = el;
       // 'right' hangs the menu from a ⋯ button at the right edge of a row; 'left' opens it straight under the button's own left edge
-      setAt((cur) => (cur?.key === key ? null : { x: align === 'left' ? r.left : r.right - 224, y: r.bottom + 4, items, label, key }));
+      setAt((cur) => (cur?.key === key ? null : { x: align === 'left' ? r.left : r.right - 224, y: r.bottom + 4, items, label, key, btn: true }));
     },
     element: at ? <ContextMenu key="menu" at={at} onClose={close} /> : ghost ? <ContextMenu key="menu" at={ghost} onClose={close} leaving /> : null,
   };
