@@ -1,7 +1,7 @@
 import { WindowFrame } from './WindowFrame.tsx';
 import { NavLink, Outlet, useLocation, useMatch, useNavigate, useNavigationType } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BarChart3, Compass, Stethoscope, StickyNote, Disc, Disc3, Download, FileAudio, Home, Layers, ListMusic, MoreHorizontal, Network, ListOrdered, Music2, Plus, Search, Settings, Swords, User, Users } from 'lucide-react';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { orderNav, phoneTabs } from '../lib/navOrder.ts';
 import { effectiveUi } from 'turbothemes';
 import { usePlayer } from '../lib/player.ts';
@@ -108,7 +108,14 @@ const ADD: { label: string; icon: typeof Plus; target: EditTarget }[] = [
 ];
 
 /** One place to add anything, reachable on every page and on a phone. */
+const KitAddMenu = lazy(() => import('../kit/adapters/KitAddMenu.tsx'));
 function AddMenu() {
+  const kit = useStore((s) => s.settings.kitMenus) && document.documentElement.dataset.ui === 'liquid';
+  const editOpen = useEditor((s) => s.open);
+  if (kit) return <Suspense fallback={null}><KitAddMenu label={<><Plus size={16} />Add</>} entries={ADD.map(({ label, icon: Icon }) => ({ label, icon: <Icon size={16} /> }))} onPick={(i) => editOpen(ADD[i].target)} /></Suspense>;
+  return <PlainAddMenu />;
+}
+function PlainAddMenu() {
   const [open, setOpen] = useState(false);
   const edit = useEditor((s) => s.open);
   const box = useRef<HTMLDivElement>(null);

@@ -36,6 +36,7 @@ export function ThemeUpdates() {
         {v.checkedAt ? <>, last checked {new Date(v.checkedAt).toLocaleString()}</> : null}.
       </p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.themeUpdates} onChange={(e) => updateSettings({ themeUpdates: e.target.checked })} />Look for newer themes automatically</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.kitMenus} onChange={(e) => updateSettings({ kitMenus: e.target.checked })} />Try the liquid-glass kit's own menu on the Add button (Liquid Glass only, a test)</label>
       <label className="block text-sm"><span className="mb-1 block font-medium">GitHub access token <span className="font-normal text-muted">(only if the themes repository is private)</span></span>
         <input type="password" autoComplete="off" className="input" value={settings.themesToken} onChange={(e) => updateSettings({ themesToken: e.target.value.trim() })} placeholder="github_pat_…" />
         <span className="text-xs text-muted">Needs read access to the repository's contents. Kept on this device only. From {v.source}.</span></label>
