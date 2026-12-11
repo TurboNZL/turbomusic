@@ -67,6 +67,16 @@ export function makeQuestion(tracks: Q[], kind: Question['kind'], rnd: () => num
   return makeQuestion(tracks, 'duel', rnd);
 }
 
+/** The next few gut-check questions in advance (different songs), so the cards behind the one on screen are the real ones. */
+export function loveQueue(tracks: Q[], have: string[], count: number, rnd: () => number = Math.random): Question[] {
+  const out: Question[] = [], seen = new Set(have);
+  for (let tries = 0; out.length < count && tries < count * 8; tries++) {
+    const q = makeQuestion(tracks, 'love', rnd);
+    if (q && q.kind === 'love' && !seen.has(q.id)) { seen.add(q.id); out.push(q); }
+  }
+  return out;
+}
+
 /** A random format, skipping ones that do not apply to this library. */
 export function nextQuestion(tracks: Q[], prev?: Question['kind'], rnd: () => number = Math.random): Question | null {
   const order = FORMATS.filter((k) => k !== prev).sort(() => rnd() - 0.5);

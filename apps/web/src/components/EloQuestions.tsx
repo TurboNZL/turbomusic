@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Equal, RefreshCw, SkipForward, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useLibraryLive, type Track } from '../lib/derive.ts';
 import { buildListens } from '../lib/listens.ts';
 import { heardTrackIds, onlyHeard } from '../lib/heard.ts';
 import { useStore } from '../lib/store.ts';
-import { makeQuestion, nextQuestion, votesFor, type Q, type Question } from '../lib/questions.ts';
+import { loveQueue, makeQuestion, nextQuestion, votesFor, type Q, type Question } from '../lib/questions.ts';
 import { usePreviews } from '../lib/usePreviews.ts';
+import { SingleDeck } from './SingleDeck.tsx';
 import { RankCard, type SwipeSpec } from './RankCard.tsx';
 import { Rating } from './Rating.tsx';
 import { useEditor } from '../lib/editor.ts';
@@ -19,7 +20,8 @@ import { haptic } from '../lib/haptics.ts';
 const LABEL: Record<Question['kind'], string> = { duel: 'Head to head', triple: 'Best of three', quad: 'Best of four', odd: 'Odd one out', benchmark: 'Against your top 10%', love: 'Gut check' };
 const OPEN_KEY = 'turbomusic.eloQuestionOpen';
 /** the question on screen survives leaving the home page and coming back */
-let kept: Question | null = null;
+/** The question on screen per mode, so leaving the Rank page and coming back shows the same one (and, for a gut check, the same songs behind it). */
+const kept = new Map<string, { q: Question | null; behind: string[] }>();
 const wasOpen = () => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } };
 
 /**
@@ -34,11 +36,25 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
   const trackItems = useTrackMenuItems();
   const [open, setOpen] = useState(embedded ? true : wasOpen);
   // one kind only (the Rank page's modes) or a mix (home): the question to ask next
-  const ask = (pool: Q[], prev?: Question['kind']) => (fixedKind ? makeQuestion(pool, fixedKind) ?? nextQuestion(pool, prev) : nextQuestion(pool, prev));
+  // a gut check keeps its next songs lined up (shown behind the card), so a swipe brings up the song that was waiting
+  const lineup = useRef<Question[]>([]);
+  const [behindIds, setBehindIds] = useState<string[]>(() => kept.get(fixedKind ?? 'mix')?.behind ?? []);
+  const ask = (pool: Q[], prev?: Question['kind'], current?: string) => {
+    if (fixedKind === 'love') {
+      lineup.current = lineup.current.filter((x) => x.kind === 'love' && pool.some((p) => p.id === x.id));
+      const have = [current ?? '', ...lineup.current.map((x) => (x.kind === 'love' ? x.id : ''))];
+      lineup.current.push(...loveQueue(pool, have, 3 - lineup.current.length));
+      const q = lineup.current.shift() ?? null;
+      setBehindIds(lineup.current.slice(0, 2).map((x) => (x.kind === 'love' ? x.id : '')));
+      return q;
+    }
+    return fixedKind ? makeQuestion(pool, fixedKind) ?? nextQuestion(pool, prev) : nextQuestion(pool, prev);
+  };
   // only tracks that were played at least once get asked about (the rest are on the home page's "Try something new")
   const pool = useMemo(() => onlyHeard(lib.tracks.filter((t) => t.file && !t.versionOf), heardTrackIds(buildListens(lib))).pool.map((t) => ({ id: t.id, elo: t.elo, comparisons: t.comparisons, rating: t.rating })), [lib]);
-  const [q, setQ] = useState<Question | null>(() => (!fixedKind && kept) || ask(pool));
-  useEffect(() => { if (!fixedKind) kept = q; }, [q, fixedKind]);
+  const slot = fixedKind ?? 'mix';
+  const [q, setQ] = useState<Question | null>(() => kept.get(slot)?.q || ask(pool));
+  useEffect(() => { kept.set(slot, { q, behind: behindIds }); }, [q, behindIds, slot]);
   const [answered, setAnswered] = useState(0);
   const [settle, setSettle] = useState<string | null>(null);
   // the library may still be loading when this mounts: ask again once there is something to ask about
@@ -49,7 +65,7 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
   const toggle = () => { setOpen((o) => { try { localStorage.setItem(OPEN_KEY, o ? '0' : '1'); } catch { /* ignore */ } return !o; }); preview.stop(); };
   if (!q || tracks.length === 0) return null;
 
-  const next = (prev?: Question['kind']) => { preview.stop(); setSettle(null); setQ(ask(pool, prev)); };
+  const next = (prev?: Question['kind']) => { preview.stop(); setSettle(null); setQ(ask(pool, prev, q.kind === 'love' ? q.id : undefined)); };
   // the answer is saved at once; the cards play their "picked" motion (as on the Rank page) before the next question replaces them
   const answer = (a: string) => {
     if (settle) return;
@@ -103,14 +119,17 @@ export function EloQuestions({ kind: fixedKind, embedded = false }: { kind?: Que
             {card(ref, { wide: true, fx: fxOf(ref.id, 'ref'), badge: `The line · ${ref.rating.toFixed(1)}`, label: 'Better', on: () => answer('no'), swipe: pickSwipe(() => answer('no')) })}
             {card(t, { wide: true, fx: fxOf(t.id, 'challenger'), accent: true, badge: 'Challenger', label: 'Better', on: () => answer('yes'), swipe: pickSwipe(() => answer('yes')) })}
           </div>); })()}
-        {q.kind === 'love' && (() => { const [t] = tracks; return (
-          <div className="mx-auto max-w-[14rem] space-y-2">
-            {card(t, { swipe: embedded ? { dirs: 'both', right: 'LOVE', left: 'LOVE', onSwipe: () => answer('yes') } : null })}
-            <div className="grid grid-cols-2 gap-2"><button className="btn min-w-0 justify-center !py-1 text-xs" onClick={() => answer('no')}><ThumbsDown size={13} />Meh</button><button className="btn btn-accent min-w-0 justify-center !py-1 text-xs" onClick={() => answer('yes')}><ThumbsUp size={13} />Love it</button></div>
-          </div>); })()}
+        {q.kind === 'love' && (() => { const [t] = tracks; const behind = behindIds.map(T).filter((x): x is Track => !!x); return (
+          <SingleDeck behind={embedded ? behind : []} small={!embedded}>
+            {card(t, { swipe: embedded ? { dirs: 'both', right: 'LOVE', left: 'LOVE', onSwipe: () => answer('yes') } : null, wide: false,
+              action: <span className="flex shrink-0 items-center gap-1">
+                <button className="btn btn-ghost !p-1.5" aria-label="Skip" title="Skip" onClick={(e) => { e.stopPropagation(); answer('skip'); }}><SkipForward size={13} /></button>
+                <button className="btn !px-2 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); answer('no'); }}><ThumbsDown size={13} />Meh</button>
+                <button className="btn btn-accent !px-2 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); answer('yes'); }}><ThumbsUp size={13} />Love</button></span> })}
+          </SingleDeck>); })()}
         <div className="flex flex-wrap gap-2">
           {q.kind === 'duel' && <button className="btn btn-ghost" onClick={() => answer('equal')}><Equal size={14} />Equal</button>}
-          <button className="btn btn-ghost" onClick={() => answer('skip')}><SkipForward size={14} />Skip</button>
+          {q.kind !== 'love' && <button className="btn btn-ghost" onClick={() => answer('skip')}><SkipForward size={14} />Skip</button>}
           {!fixedKind && <button className="btn btn-ghost" onClick={() => next(q.kind)}><RefreshCw size={14} />Another kind</button>}
                   </div>
       </div></Collapse>

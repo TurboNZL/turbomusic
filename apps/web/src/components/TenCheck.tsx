@@ -6,6 +6,7 @@ import { usePreviews } from '../lib/usePreviews.ts';
 import { useEditor } from '../lib/editor.ts';
 import { cssMs } from '../lib/presence.ts';
 import { RankCard } from './RankCard.tsx';
+import { SingleDeck } from './SingleDeck.tsx';
 import { Rating } from './Rating.tsx';
 
 /**
@@ -24,6 +25,7 @@ export function TenCheck() {
     return ranked.slice(0, Math.max(20, Math.ceil(ranked.length * 0.2)));
   }, [lib]);
   const next = pool.find((t) => all[t.id] === undefined && !skipped.includes(t.id));
+  const behind = pool.filter((t) => all[t.id] === undefined && !skipped.includes(t.id) && t.id !== next?.id).slice(0, 2);
   const tens = Object.values(all).filter(Boolean).length, nots = Object.values(all).filter((v) => !v).length;
   const answer = (id: string, v: boolean) => { setLocal((l) => ({ ...l, [id]: v })); setLast(id); updateProfile(lib, (p) => ({ ...p, settings: { ...p.settings, tenCalls: { ...((p.settings?.tenCalls ?? {}) as Record<string, boolean>), [id]: v } } })); };
   const undo = () => { if (!last) return; const id = last; setLast(null); setLocal((l) => { const n = { ...l }; delete n[id]; return n; }); updateProfile(lib, (p) => { const c = { ...((p.settings?.tenCalls ?? {}) as Record<string, boolean>) }; delete c[id]; return { ...p, settings: { ...p.settings, tenCalls: c } }; }); };
@@ -37,15 +39,14 @@ export function TenCheck() {
   return (
     <div className="mx-auto w-full max-w-md space-y-4 text-center">
       {next
-        ? <div className="space-y-3">
-            <div className="rk-deck mx-auto w-full max-w-[18rem]"><RankCard key={next.id} t={next} className="aspect-[4/5] w-full" playing={preview.playing === next.id} onPreview={() => preview.toggle(next)}
+        ? <div>
+            <SingleDeck behind={behind}><RankCard key={next.id} t={next} className="h-full w-full" playing={preview.playing === next.id} onPreview={() => preview.toggle(next)}
               fx={settle === null ? null : settle ? 'win' : 'down'} badge={<Rating track={next} size="sm" />} onStats={() => useEditor.getState().open({ kind: 'track-details', id: next.id })}
               swipe={{ dirs: 'both', right: 'A 10', left: 'A 10', onSwipe: (d) => decide(next.id, d === 1) }}
-              action={<button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); decide(next.id, true); }}><Check size={13} /><span className="rk-lbl">A 10/10</span></button>} /></div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button className="btn flex-1" onClick={() => setSkipped((s) => [...s, next.id])}><SkipForward size={14} />Not sure yet</button>
-              {last && <button className="btn flex-1" onClick={undo}><Undo2 size={14} />Undo</button>}
-            </div>
+              action={<span className="flex shrink-0 items-center gap-1">
+                {last && <button className="btn btn-ghost !p-1.5" aria-label="Undo" title="Undo" onClick={(e) => { e.stopPropagation(); undo(); }}><Undo2 size={13} /></button>}
+                <button className="btn btn-ghost !p-1.5" aria-label="Not sure yet" title="Not sure yet" onClick={(e) => { e.stopPropagation(); setSkipped((s) => [...s, next.id]); }}><SkipForward size={13} /></button>
+                <button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); decide(next.id, true); }}><Check size={13} /><span className="rk-lbl">A 10/10</span></button></span>} /></SingleDeck>
           </div>
         : <div className="card p-6 text-sm text-muted">{pool.length ? 'You have been through your top songs. Compare more songs to bring new ones up here.' : 'Rank some songs first: this picks from the ones you rate highest.'}{last && <div className="mt-3"><button className="btn btn-ghost !py-1 text-xs" onClick={undo}><Undo2 size={13} />Undo</button></div>}</div>}
     </div>
