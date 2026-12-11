@@ -239,8 +239,7 @@ export function AppearanceLayout() {
   return (
     <div className="space-y-5">
       <AppearancePanel />
-      <ExtraLooks />
-      <details className="rounded-theme border border-line px-4 py-3"><summary className="cursor-pointer text-sm font-semibold">Theme updates and test options</summary><div className="mt-3"><ThemeUpdates /></div></details>
+      <details className="rounded-theme border border-line px-4 py-3"><summary className="cursor-pointer text-sm font-semibold">Theme updates and test options</summary><div className="mt-3 space-y-6"><ExtraLooks /><ThemeUpdates /></div></details>
     </div>
   );
 }
