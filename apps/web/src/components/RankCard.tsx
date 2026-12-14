@@ -1,4 +1,4 @@
-import { dbg } from '../lib/feedback/debugRec.ts';
+import { dbg } from '../plugins/debug.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BarChart3, Check, Play, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-react';
 import type { Track } from '../lib/derive.ts';
@@ -47,6 +47,7 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
         if (d && e.pointerType !== 'mouse' && performance.now() - d.t < 700 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && !(e.target as Element).closest('a, button, input')) { tapped.current = performance.now(); dbg('rank:pointerTap', { fx: !!fx }); tap(); }
       }}
       style={{ touchAction: swipe ? 'none' : undefined, transformOrigin: '50% 115%', willChange: swipe ? 'transform' : undefined, ['--band' as string]: compact ? '2.1rem' : '3rem' }}
+      data-debug-watch="rank-card"
       data-selected={playing || undefined}
       className={cn('card bt-sel vote-card relative min-h-0 min-w-0 cursor-pointer select-none overflow-hidden [container-type:size]', !t.file && 'cursor-default', accent && 'ring-1 ring-accent/40',
         fx === 'win' && !flung && 'bt-vote-win', (fx === 'lose' || fx === 'down') && 'bt-vote-lose', fx === 'equal' && 'bt-vote-equal', className)}>

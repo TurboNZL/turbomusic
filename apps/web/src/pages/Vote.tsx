@@ -1,4 +1,4 @@
-import { dbg } from '../lib/feedback/debugRec.ts';
+import { dbg } from '../plugins/debug.ts';
 import { haptic } from '../lib/haptics.ts';
 import { ThemedSelect } from '../components/ThemedSelect.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';

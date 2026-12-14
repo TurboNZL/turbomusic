@@ -24,10 +24,6 @@ export interface DeviceSettings {
   themeUpdates: boolean;
   /** a GitHub token with read access to the themes repository, if that is private; '' = none */
   themesToken: string;
-  /** feedback toolbar: draw and note on the app, send to a private repo */
-  feedbackOn: boolean;
-  feedbackRepo: string;
-  feedbackToken: string;
   /** Liquid Glass variant: Regular adapts to what is behind it, Clear is see-through with a dimming layer */
   glass: 'clear' | 'real';
   /** Liquid Glass: a strand of glass joins a button to the menu it opens (approximation; switch off if it lags) */
@@ -147,8 +143,9 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', feedbackOn: false, feedbackRepo: 'TurboNZL/turbofeedback', feedbackToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
+  moveFeedbackSettings(s as DeviceSettings & Record<string, unknown>);
   s.eqBands = cleanBands(s.eqBands);
   s.eqPreamp = Math.min(12, Math.max(-12, Number(s.eqPreamp) || 0));
   s.crossfade = Math.min(12, Math.max(0, Number(s.crossfade) || 0));
@@ -170,6 +167,20 @@ export function loadSettings(): DeviceSettings {
   else if (s.serverAuto && !local?.token) { s.serverUrl = ''; s.token = ''; s.serverAuto = false; }
   saveSettings(s);
   return s;
+}
+
+/**
+ * The feedback toolbar used to be built in and kept its switch, repository and token in these settings. It is a downloadable
+ * plugin now (turboengine-extras Plugins/feedback-toolbar) that keeps them in its own plugin storage, so they move there once.
+ */
+function moveFeedbackSettings(s: Record<string, unknown>) {
+  const moves: [string, string][] = [['feedbackOn', 'on'], ['feedbackRepo', 'repo'], ['feedbackToken', 'token']];
+  for (const [from, to] of moves) {
+    if (!(from in s)) continue;
+    const key = `turbo.plugin.feedback.${to}`;
+    try { if (localStorage.getItem(key) === null && s[from] !== '' && s[from] !== undefined) localStorage.setItem(key, JSON.stringify(s[from])); } catch { /* storage blocked */ }
+    delete s[from];
+  }
 }
 
 export function saveSettings(s: DeviceSettings) {

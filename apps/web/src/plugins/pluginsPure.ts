@@ -42,13 +42,13 @@ export function manifestProblems(m: unknown): string[] {
 export function incompatibility(api: number): string | null {
   if (api === PLUGIN_API) return null;
   return api < PLUGIN_API
-    ? `Written for an older TurboMusic (plugin API ${api}, this app has ${PLUGIN_API}). Its page may not match the current looks, so it stays off until it is updated.`
-    : `Needs a newer TurboMusic (plugin API ${api}, this app has ${PLUGIN_API}). Update the app to use it.`;
+    ? `Written for an older version of this app (plugin API ${api}, this app has ${PLUGIN_API}). Its page may not match the current looks, so it stays off until it is updated.`
+    : `Needs a newer version of this app (plugin API ${api}, this app has ${PLUGIN_API}). Update the app to use it.`;
 }
 
 export const asManifest = (m: unknown): PluginManifest => m as PluginManifest;
 
-/** One entry of the featured plugins list (`plugins/store.json` in the TurboMusic repository). */
+/** One entry of the featured plugins list (`STORE` in the app's plugins/host.ts). */
 export interface StoreEntry { id: string; name: string; description: string; source: string; author?: string }
 
 export function parseStore(json: unknown): StoreEntry[] {

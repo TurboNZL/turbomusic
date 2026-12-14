@@ -3,6 +3,7 @@ import type { DeviceSettings } from './settings.ts';
 import { isLayout } from './layout.ts';
 import { isMobileClient } from './mobileClient.ts';
 import layoutsCss from '../layouts.css?inline';
+import { embedLook } from '../plugins/embed.ts';
 
 /**
  * Colours, UI styles, wallpaper and the scripted extras live in the turbothemes package (and its themes repository); layouts are this app's own
@@ -32,7 +33,10 @@ function ensure(s: DeviceSettings): TurboThemes {
 }
 
 /** Applies the whole look from the device settings. */
-export function applyAppearance(s: DeviceSettings) {
+export function applyAppearance(saved: DeviceSettings) {
+  // a plugin's preview window (embed mode) draws the page with another look without saving it
+  const o = embedLook();
+  const s = o ? { ...saved, ...o } as DeviceSettings : saved;
   ensure(s).apply(s as Appearance);
   // the interface size: every rem-based size (text, spacing) follows the root text size
   document.documentElement.style.fontSize = s.uiScale && s.uiScale !== 1 ? `${Math.round(16 * Math.max(0.7, Math.min(1.6, s.uiScale)) * 100) / 100}px` : '';

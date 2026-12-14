@@ -3,16 +3,14 @@
  * `startPlugins()` is called once from main.tsx; after that, switching a plugin on or off starts or stops it at once.
  */
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { create } from 'zustand';
-import { Section } from '../components/Section.tsx';
-import { Select } from '../components/Select.tsx';
 import { PLUGIN_API, type PluginContext, type PluginHost, type PluginManifest, type TurboPlugin } from './api.ts';
 import { getText } from './github.ts';
 import { incompatibility, isOn, manifestProblems, parseSource, sourceLabel, type PluginSource } from './pluginsPure.ts';
-import { feedbackPlugin } from './feedback/index.tsx';
-
-/** Every plugin that ships inside the app. The Discord, Spotify, OBS widget, YouTube Music and Genius integrations move here (and then to turboengine-extras) later. */
-const BUILT_IN: TurboPlugin[] = [feedbackPlugin];
+import { listenDebug } from './debug.ts';
+// the app's own facts (built-in plugins, its name and look, the shared UI): plugins/host.ts is not part of the engine module
+import { APP, BUILT_IN, SOURCE_EXAMPLE, UI } from './host.ts';
 
 /** A downloaded plugin as kept on this device. Its code is stored separately (it can be large). */
 export interface InstalledPlugin { manifest: PluginManifest; source: PluginSource; installedAt: string }
@@ -88,7 +86,7 @@ export function contextFor(id: string): PluginContext {
   };
 }
 
-const host: PluginHost = { api: PLUGIN_API, React, ui: { Section, Select } };
+const host: PluginHost = { api: PLUGIN_API, React, ReactDOM, app: APP, debug: { listen: listenDebug }, ui: UI };
 
 /** Imports a downloaded plugin's stored code. The module's default export is `(host) => TurboPlugin`. */
 async function loadInstalled(i: InstalledPlugin): Promise<TurboPlugin | null> {
@@ -141,6 +139,7 @@ export async function setPluginOn(id: string, on: boolean) {
 
 /** Starts every plugin that is switched on. Call once at startup. */
 export function startPlugins() {
+  if (APP.embedded) return; // a preview window never runs plugins (the page around it already does)
   const st = usePlugins.getState();
   for (const p of BUILT_IN) if (isOn(st.saved, p.id, p.defaultOn)) start(p);
   for (const i of st.installed) if (isOn(st.saved, i.manifest.id, false)) void loadInstalled(i).then((p) => { if (p) start(p); });
@@ -154,7 +153,7 @@ export type InstallResult = { ok: true; message: string; id: string } | { ok: fa
  */
 export async function installPlugin(input: string, opts: { token?: string; trusted: boolean }): Promise<InstallResult> {
   const src = parseSource(input);
-  if (!src) return { ok: false, message: 'Write it as Author/Repo/Folder, for example TurboNZL/turboengine-extras/plugins/discord.' };
+  if (!src) return { ok: false, message: `Write it as ${SOURCE_EXAMPLE}.` };
   if (!opts.trusted) return { ok: false, needsTrust: true, message: `${sourceLabel(src)} is not from TurboNZL.` };
   const at = (f: string) => (src.dir ? `${src.dir}/${f}` : f);
   let manifest: PluginManifest;
@@ -164,7 +163,7 @@ export async function installPlugin(input: string, opts: { token?: string; trust
     if (problems.length) return { ok: false, message: `Its plugin.json is not usable: ${problems.join('; ')}.` };
     manifest = raw as PluginManifest;
   } catch (e) { return { ok: false, message: (e as Error).message.includes('was not found') ? `No plugin.json in ${sourceLabel(src)}. ${(e as Error).message}` : (e as Error).message }; }
-  if (BUILT_IN.some((b) => b.id === manifest.id)) return { ok: false, message: `"${manifest.id}" is built into TurboMusic already.` };
+  if (BUILT_IN.some((b) => b.id === manifest.id)) return { ok: false, message: `"${manifest.id}" is built into ${APP.name} already.` };
   let code: string;
   try { code = (await getText(src.owner, src.repo, at(manifest.entry ?? 'index.js'), opts.token || undefined, src.ref)).text; }
   catch (e) { return { ok: false, message: (e as Error).message }; }

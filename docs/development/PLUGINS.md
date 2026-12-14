@@ -1,11 +1,20 @@
 # Plugins
 
-TurboMusic has a plugin system (`apps/web/src/plugins/`). Settings has one **Plugins** tab:
+The plugin system is the turboengine module **`plugins`** (TurboMusic is where it was first written, see the engine's `modules/plugins/`). Settings has one **Plugins** tab:
 
 - **Top:** the downloader. Paste `Author/Repo/Folder` (optionally `@ref`, or a github.com `/tree/` link), the same way as a theme pack. Below it is the **Featured** list, read from `plugins/store.json` in this repository on `main`, so plugins can be listed without an app update. An optional GitHub token (kept on the device, `localStorage` `turbo.plugins.token`) reads private plugin repositories.
 - **Below:** every plugin with an On/Off switch and an **Open** button that goes to the plugin's own page, `/settings?tab=plugins&plugin=<id>`. A plugin never gets a Settings tab of its own, and pages are never stacked into one expanding list: each plugin page replaces the list, with a back button to Plugins.
 
-## Contract (`src/plugins/api.ts`)
+Nothing is pre-installed: every plugin is downloaded from the Plugins tab (the feedback toolbar too).
+
+## Files
+
+From the engine module (keep them identical to the engine; improve them there or port back):
+`apps/web/src/plugins/api.ts` (the contract), `pluginsPure.ts`, `github.ts`, `registry.ts`, `debug.ts`, `apps/web/src/components/PluginsTab.tsx`, `apps/web/test/plugins.test.ts`.
+
+This app's own (not in the module): `apps/web/src/plugins/host.ts` (built-in plugins, where the featured list lives, the app's name and look, the shared UI components) and `apps/web/src/plugins/embed.ts` (embed mode, below).
+
+## Contract (`src/plugins/api.ts`, `PLUGIN_API` 2)
 
 ```ts
 interface TurboPlugin {
@@ -19,26 +28,31 @@ interface TurboPlugin {
 
 `PluginContext` gives the plugin its id, a small per-plugin store on the device (`turbo.plugin.<id>.<key>`), `toast(text)` and `navigate(path)`.
 
-**Staying in step with the looks.** A plugin page is drawn inside Settings with the app's own components (`Section`, `Select`, the `.btn` / `.input` / `.card` classes), so every look themes it. `PLUGIN_API` (now **1**) is bumped whenever the contract or the shared UI changes in a way an older plugin would break on. A plugin whose `api` differs is listed with the reason and cannot be switched on, so an out-of-date page never shows under a look it doesn't fit.
+A downloaded plugin's module gets the **host**: `api`, the app's `React` and `ReactDOM`, `ui` (`Section`, `Select`), `app` (name, folder slug, `appearance()` = the current look as readable pairs, `preview(path, look)` = an address that draws a page with another look without saving it, `embedded`), and `debug.listen(fn)` (the app's breadcrumbs, below).
 
-## Built-in plugins
+**Staying in step with the looks.** A plugin page is drawn inside Settings with the app's own components and the look's shared classes (`.btn`, `.input`, `.card`), so every look themes it. A downloaded plugin cannot rely on the app's Tailwind utilities (only the ones the app itself uses exist), so it brings its own small CSS that reads the look's colour variables (`hsl(var(--muted))` and so on). `PLUGIN_API` is bumped whenever the contract or the shared UI changes in a way an older plugin would break on; a plugin whose `api` differs is listed with the reason and cannot be switched on.
 
-Plain modules in `src/plugins/<id>/`, listed in `BUILT_IN` in `src/plugins/registry.ts`. They can be switched off but not removed.
+## Debug breadcrumbs (`src/plugins/debug.ts`)
 
-- **Feedback** (`src/plugins/feedback/`, on by default): the feedback toolbar and debug recorder show only while it is on (plus its own "Show the feedback toolbar" switch). Its page holds the toolbar settings and the **notes board**: every `notes.md` under `<feedback repo>/turbomusic/` (open sessions and `done/`), parsed by `notesDoc.ts` with the ✅ / 🟡 / ⬜ / no-mark of each numbered note. You can filter (not done yet, every note, one mark), open the page a note was made on, load its screenshot, change a mark or the words of a note, and **Send marks**: each changed `notes.md` is read fresh from GitHub, only your edited notes are applied to it (by `page#number`), and it is saved back with the sha it was read at (retried on a 409), so marks the assistant set meanwhile are kept. Unsent edits stay on the device (`turbo.plugin.feedback.edits`). Uses the toolbar's repository and token (Contents: read and write).
+App code calls `dbg('swipe:end', {...})` (Rank: `RankCard`, `useSwipe`, `Vote`). It costs nothing until a plugin listens through `host.debug.listen`. Elements worth watching while a recorder runs carry `data-debug-watch` (the Rank cards).
 
-Still built into the app and planned to move into plugins (then into `TurboNZL/turboengine-extras`): Discord, Spotify, the OBS now-playing widget, YouTube Music, Genius.
+## Embed mode (`src/plugins/embed.ts`)
+
+`?turbo-embed=1&turbo-look=&turbo-theme=&turbo-glass=&turbo-layout=&turbo-scale=` draws the page with that look without saving it (`applyAppearance` merges it in). `main.tsx` then skips Connect, Spotify, the server app, presence and plugins, because it is a second copy of the app inside the first (the feedback plugin's mini view is an iframe of such an address).
+
+## Plugins
+
+- **Feedback toolbar** (`TurboNZL/turboengine-extras/Plugins/feedback-toolbar`, featured): the drawing toolbar, the debug recorder and the notes board. See its README. It used to be built in; on the first start of this version the old settings (`feedbackOn`, `feedbackRepo`, `feedbackToken`) move to the plugin's storage (`turbo.plugin.feedback.on|repo|token`), so after downloading it the toolbar comes back as it was.
+
+Still built into the app and planned to move into plugins (then into `TurboNZL/turboengine-extras/Plugins/turbomusic/<name>`): Discord, Spotify, the OBS now-playing widget, YouTube Music, Genius. App-agnostic plugins go in `Plugins/<name>`.
 
 ## Downloadable plugins
 
-A folder in a GitHub repository with:
+A folder in a GitHub repository with `plugin.json` and one self-contained ES module:
 
-`plugin.json`
 ```json
-{ "id": "my-plugin", "name": "My plugin", "description": "One line.", "version": "1.0.0", "api": 1, "author": "Me", "entry": "index.js" }
+{ "id": "my-plugin", "name": "My plugin", "description": "One line.", "version": "1.0.0", "api": 2, "author": "Me", "entry": "index.js" }
 ```
-
-`index.js`: one self-contained ES module (bundle it; it cannot import packages by name). Its default export receives the host and returns the plugin:
 
 ```js
 export default function (host) {
@@ -47,15 +61,15 @@ export default function (host) {
   return {
     id: 'my-plugin', name: 'My plugin', description: 'One line.', version: '1.0.0', api: host.api,
     activate(ctx) { const t = setInterval(() => {}, 1000); return () => clearInterval(t); },
-    Page({ ctx }) { return h(ui.Section, { title: 'My plugin' }, h('p', { className: 'text-sm text-muted' }, 'Hello')); },
+    Page({ ctx }) { return h(ui.Section, { title: 'My plugin' }, h('p', null, 'Hello')); },
   };
 }
 ```
 
-Downloads are kept in `localStorage` (`turbo.plugins.installed`, code under `turbo.plugins.code.<id>`), start switched off, and are loaded with a Blob URL `import()` when switched on or opened. Plugins from outside `TurboNZL` ask first, because a plugin runs code with the app's full access on that device.
+Bundle it (it cannot import packages by name) and use the host's React: the feedback toolbar's `build.mjs` points every `react` import at a shim filled from `host.React`. Downloads are kept in `localStorage` (`turbo.plugins.installed`, code under `turbo.plugins.code.<id>`), start switched off, and are loaded with a Blob URL `import()` when switched on or opened. Plugins from outside `TurboNZL` ask first, because a plugin runs code with the app's full access on that device.
 
 To feature one, add `{ "id", "name", "description", "source": "Author/Repo/Folder" }` to `plugins/store.json`.
 
 ## Tests
 
-`apps/web/test/plugins.test.ts`: sources, manifests, API version, store list, switch state, and the notes reader/writer (marks, multi-line notes, `(on …)` elements, untouched files written back byte for byte, edits by key). The notes reader was also run over every `notes.md` in the feedback repo (all written back unchanged).
+`apps/web/test/plugins.test.ts` (sources, manifests, API version, store list, switch state, debug breadcrumbs) and `apps/web/test/embed.test.ts`. The feedback toolbar has its own tests in its folder.

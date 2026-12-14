@@ -1,6 +1,6 @@
 /**
  * Settings > Plugins. The top is the downloader (paste Author/Repo/Folder, like a theme pack) and the featured plugins from the
- * TurboMusic repository; below is every plugin with its switch and a button that opens its own page. A plugin's page replaces
+ * app's repository (plugins/host.ts); below is every plugin with its switch and a button that opens its own page. A plugin's page replaces
  * this list (`?tab=plugins&plugin=<id>`): plugin settings are never stacked into one long expanding list.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -11,10 +11,9 @@ import { cn } from '../lib/cn.ts';
 import { contextFor, ensureLoaded, installPlugin, pluginById, pluginRows, removePlugin, setPluginOn, usePlugins } from '../plugins/registry.ts';
 import { parseSource, parseStore, trustedSource, type StoreEntry } from '../plugins/pluginsPure.ts';
 import { getText } from '../plugins/github.ts';
+import { APP, SOURCE_EXAMPLE, STORE } from '../plugins/host.ts';
 
 const TOKEN_KEY = 'turbo.plugins.token';
-/** The featured list lives in the TurboMusic repository, so new plugins can be listed without an app update. */
-const STORE = { owner: 'TurboNZL', repo: 'turbomusic', path: 'plugins/store.json' };
 
 export function PluginsTab() {
   const [params, setParams] = useSearchParams();
@@ -51,7 +50,7 @@ function PluginList({ openPage }: { openPage: (id: string) => void }) {
 
   async function install(src: string, trusted?: boolean) {
     const s = parseSource(src);
-    if (!s) { setMsg('Write it as Author/Repo/Folder, for example TurboNZL/turboengine-extras/plugins/discord.'); return; }
+    if (!s) { setMsg(`Write it as ${SOURCE_EXAMPLE}.`); return; }
     if (!trusted && !trustedSource(s)) { setAskTrust(src); setMsg(null); return; }
     setAskTrust(null); setBusy(true); setMsg(null);
     try {
@@ -69,7 +68,7 @@ function PluginList({ openPage }: { openPage: (id: string) => void }) {
         <button type="submit" className="btn btn-accent" disabled={busy || !input.trim()}><Download size={15} />{busy ? 'Downloading…' : 'Download'}</button>
       </form>
       {askTrust && <div className="space-y-2 rounded-theme border border-line p-3 text-sm" role="alert">
-        <p><span className="font-mono">{askTrust}</span> is not from TurboNZL. A plugin runs code inside TurboMusic with the same access as the app (your library, your settings and tokens on this device). Only download it if you trust whoever wrote it.</p>
+        <p><span className="font-mono">{askTrust}</span> is not from TurboNZL. A plugin runs code inside {APP.name} with the same access as the app (your library, your settings and tokens on this device). Only download it if you trust whoever wrote it.</p>
         <div className="flex flex-wrap gap-2"><button className="btn" onClick={() => void install(askTrust, true)}>Download anyway</button><button className="btn btn-ghost" onClick={() => setAskTrust(null)}>Cancel</button></div>
       </div>}
       {msg && <p className="text-sm text-muted" aria-live="polite">{msg}</p>}

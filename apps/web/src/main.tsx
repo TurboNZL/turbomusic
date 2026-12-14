@@ -20,16 +20,23 @@ import { startHaptics } from './lib/haptics.ts';
 import { startPlugins } from './plugins/registry.ts';
 import { pairFromSearch } from './lib/pairCode.ts';
 import { syncNativeServer } from './lib/native.ts';
+import { isEmbedded } from './plugins/embed.ts';
 
 // before the first paint, so a saved theme does not flash the default one
 applyAppearance(useStore.getState().settings);
-startConnect();
-startSpotifySdkIfWanted();
-startSpotifyMirror();
-startServerAppIfWanted();
+// a plugin's preview window (embed mode) is a second copy of the app inside the first: it must not register as a device,
+// take over Spotify, start plugins or report what plays
+const embedded = isEmbedded();
+if (embedded) document.documentElement.dataset.embed = '';
+if (!embedded) {
+  startConnect();
+  startSpotifySdkIfWanted();
+  startSpotifyMirror();
+  startServerAppIfWanted();
+  startPresence();
+}
 startHaptics();
 startPlugins();
-startPresence();
 // the Android app's car interface needs the server address too; the app's own page is served from a private address, so a blank URL means "this origin"
 {
   let last = '';

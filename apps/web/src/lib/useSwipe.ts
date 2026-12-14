@@ -1,4 +1,4 @@
-import { dbg } from './feedback/debugRec.ts';
+import { dbg } from '../plugins/debug.ts';
 import { useCallback, useRef } from 'react';
 import { haptic } from './haptics.ts';
 
