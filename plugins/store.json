@@ -1,0 +1,4 @@
+{
+  "about": "Featured plugins shown in TurboMusic under Settings > Plugins. Each entry: id, name, description, source (Author/Repo/Folder holding plugin.json), optional author. See docs/development/PLUGINS.md.",
+  "plugins": []
+}

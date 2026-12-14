@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useStore } from '../lib/store.ts';
 import * as rec from '../lib/feedback/debugRec.ts';
+import { usePlugins } from '../plugins/registry.ts';
+import { isOn } from '../plugins/pluginsPure.ts';
 
 /** Small chip (shown while the feedback toolbar is on): Record, reproduce the problem, Stop & send. */
 export function DebugRecorder() {
   const s = useStore((st) => st.settings);
   const [on, setOn] = useState(false);
   const [msg, setMsg] = useState('');
-  if (!s.feedbackOn) return null;
+  const pluginOn = usePlugins((p) => isOn(p.saved, 'feedback', true));
+  if (!s.feedbackOn || !pluginOn) return null;
   const toggle = async () => {
     if (!on) { rec.start(); setOn(true); setMsg(''); return; }
     rec.stop(); setOn(false); setMsg('Sending…');

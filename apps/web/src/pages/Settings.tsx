@@ -31,7 +31,7 @@ import { GuidesTab } from '../components/GuidesTab.tsx';
 import { ServerUpdateCard } from '../components/ServerUpdate.tsx';
 import { replayOnboarding } from '../components/Onboarding.tsx';
 import { RelayCard } from '../components/RelayCard.tsx';
-import { FeedbackCard } from '../components/FeedbackCard.tsx';
+import { PluginsTab } from '../components/PluginsTab.tsx';
 import { ConnectionTokens, PairDevice, ServerHealthCard } from '../components/ServerHealthCard.tsx';
 import { AppUpdatesCard, DiscordCard, GraphicsLine, MigrateCard } from '../components/AppSettings.tsx';
 
@@ -73,7 +73,7 @@ export function SettingsPage() {
   const audioCache = useStore((s) => s.audioCache);
   const audioBytes = cacheBytes(audioCache);
   const [params, setParams] = useSearchParams();
-  const tabs = [{ id: 'look', label: 'Appearance' }, { id: 'server', label: 'Server' }, { id: 'library', label: 'Library' }, { id: 'playback', label: 'Playback & storage' }, { id: 'spotify', label: 'Spotify' }, { id: 'guides', label: 'Guides' }, { id: 'app', label: 'This app' }];
+  const tabs = [{ id: 'look', label: 'Appearance' }, { id: 'server', label: 'Server' }, { id: 'library', label: 'Library' }, { id: 'playback', label: 'Playback & storage' }, { id: 'spotify', label: 'Spotify' }, { id: 'plugins', label: 'Plugins' }, { id: 'guides', label: 'Guides' }, { id: 'app', label: 'This app' }];
   const tab = tabs.some((t) => t.id === params.get('tab')) ? params.get('tab')! : 'look';
 
   return (
@@ -149,6 +149,8 @@ export function SettingsPage() {
 
       {tab === 'spotify' && <SpotifyCard />}
 
+      {tab === 'plugins' && <PluginsTab />}
+
       {tab === 'guides' && <GuidesTab />}
 
       {tab === 'app' && <>
@@ -177,7 +179,6 @@ export function SettingsPage() {
       <Section title="Welcome tour"><p className="mb-2 text-sm text-muted">Shows the first-run setup again (it does not change anything until you finish a step).</p><button className="btn" onClick={replayOnboarding}>Replay the welcome tour</button></Section>
       <ServerAppCard />
       <Section title="Relay: follow another server"><RelayCard /></Section>
-      <Section title="Feedback toolbar"><FeedbackCard /></Section>
       <DiscordCard />
       </>}
 
