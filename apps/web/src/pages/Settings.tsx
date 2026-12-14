@@ -25,7 +25,7 @@ import { RatingModelCard, StretchedRatingCard } from '../components/RatingModelC
 import { RecapDismissals } from '../components/RecapDismissals.tsx';
 import { LibraryFilesCard } from '../components/LibraryFilesCard.tsx';
 import { WidgetCard } from '../components/WidgetCard.tsx';
-import { UiScaleCard, NowPlayingSettings, RankSettings } from '../components/ViewSettings.tsx';
+import { UiScaleCard, WindowButtonsSetting, NowPlayingSettings, RankSettings } from '../components/ViewSettings.tsx';
 import { NavOrderCard } from '../components/NavOrderCard.tsx';
 import { GuidesTab } from '../components/GuidesTab.tsx';
 import { ServerUpdateCard } from '../components/ServerUpdate.tsx';
@@ -90,6 +90,7 @@ export function SettingsPage() {
       <Section title="Pages: order and phone tabs"><NavOrderCard /></Section>
 
       <Section title="Interface size"><UiScaleCard /></Section>
+      {desktop()?.customFrame && <Section title="Window"><WindowButtonsSetting /></Section>}
 
       <Section title="Wallpaper"><WallpaperCard /></Section>
       </>}

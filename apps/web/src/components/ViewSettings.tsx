@@ -39,18 +39,26 @@ export function NowPlayingSettings() {
   );
 }
 
+/** Settings > Appearance: which side the window buttons sit on (desktop app with the window frame drawn by the look). */
+export function WindowButtonsSetting() {
+  const { settings, updateSettings } = useStore();
+  if (!desktop()?.customFrame) return null;
+  return (
+    <div className="text-sm">
+      <div className="mb-1">Window buttons <span className="text-muted">(minimise, maximise and close: left like macOS, right like Windows and Linux, or wherever the look puts them)</span></div>
+      <div className="bt-btngroup inline-flex gap-0.5">
+        {(['auto', 'left', 'right'] as const).map((v) => <button key={v} type="button" className={`btn !py-1 text-xs ${settings.windowButtons === v ? 'btn-accent' : ''}`} aria-pressed={settings.windowButtons === v} onClick={() => updateSettings({ windowButtons: v })}>{v === 'auto' ? 'Like the look' : v === 'left' ? 'Left' : 'Right'}</button>)}
+      </div>
+    </div>
+  );
+}
+
 /** Settings > Playback: the Rank page. */
 export function RankSettings() {
   const { settings, updateSettings } = useStore();
   return (
     <div className="space-y-3">
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 shrink-0" checked={settings.rankWithAudio} onChange={(e) => updateSettings({ rankWithAudio: e.target.checked })} /><span>Only compare songs that have audio <span className="text-muted">(so every card can be previewed; with fewer than two such songs all of them are used)</span></span></label>
-      {desktop()?.customFrame && <div className="text-sm">
-        <div className="mb-1">Window buttons <span className="text-muted">(minimise, maximise and close)</span></div>
-        <div className="bt-btngroup inline-flex gap-0.5">
-          {(['auto', 'left', 'right'] as const).map((v) => <button key={v} type="button" className={`btn !py-1 text-xs ${settings.windowButtons === v ? 'btn-accent' : ''}`} aria-pressed={settings.windowButtons === v} onClick={() => updateSettings({ windowButtons: v })}>{v === 'auto' ? 'Like the look' : v === 'left' ? 'Left' : 'Right'}</button>)}
-        </div>
-      </div>}
       <div className="text-sm">
         <div className="mb-1">One-handed Rank on a phone <span className="text-muted">(the cards, the picture side and the answer buttons stay in the lower half, where your thumb reaches)</span></div>
         <div className="bt-btngroup inline-flex gap-0.5">

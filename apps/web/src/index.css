@@ -164,6 +164,9 @@ html.bt-now-fs .bt-wf { display: none; -webkit-app-region: no-drag; }
 /* Chromium (the desktop app, Android's WebView) ignores the ::-webkit-scrollbar rules below as soon as scrollbar-width or scrollbar-color is
    set, and then draws its native bar with arrow buttons; so the standard properties are only for Firefox, which has no ::-webkit-scrollbar. */
 @supports (-moz-appearance: none) { * { scrollbar-width: thin; scrollbar-color: hsl(var(--muted) / 0.45) transparent; } }
+/* turbothemes' base.css sets scrollbar-width/-color on every element, which makes Chromium drop the themed bars below for its
+   native ones (seen on Home's carousels); put them back to auto everywhere but Firefox (html * beats the engine's *). */
+@supports not (-moz-appearance: none) { html * { scrollbar-width: auto; scrollbar-color: auto; } }
 *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 *::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -205,3 +208,15 @@ html[data-pointer] :focus-visible { outline: none !important; }
 html[data-sync="syncing"] .bt-brand img { border-radius: 50%; outline: 2px solid hsl(var(--warn)); outline-offset: 2px; animation: pulse 1.4s ease-in-out infinite; }
 html[data-sync="offline"] .bt-brand img { border-radius: 50%; outline: 2px solid hsl(var(--muted)); outline-offset: 2px; }
 html[data-sync="error"] .bt-brand img { border-radius: 50%; outline: 2px solid hsl(var(--bad)); outline-offset: 2px; }
+
+/* Covers are almost square in every look (a slight rounding), and the rows and tiles that hold one round no more than the
+   cover plus the gap around it, so a cover never sits against a much rounder edge (owner, 14 Dec). */
+:root { --cover-r: clamp(2px, calc(var(--radius, 0.5rem) * 0.3), 6px); }
+.bt-row:has(.bt-cover:not([data-kind="artist"])) { border-radius: calc(var(--cover-r) + 6px); }
+.bt-tile:has(.bt-cover:not([data-kind="artist"])) { border-radius: calc(var(--cover-r) + 8px); }
+
+/* Text in rating chips is centred on the letters themselves, not on the font's line box, so it sits in the middle in every look
+   and font (each font puts its digits at a different height in its line box, which is why chips looked off from theme to theme).
+   text-box needs Chromium 133+; older engines fall back to a line box of exactly the text's height. */
+.bt-chip-text { display: inline-block; line-height: 1; }
+@supports (text-box: trim-both cap alphabetic) { .bt-chip-text { text-box: trim-both cap alphabetic; } }

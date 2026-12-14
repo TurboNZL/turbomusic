@@ -132,7 +132,9 @@ function buildSlide(id: SlideId, { w, lib, edition, onAnswered }: Ctx): ReactNod
       const seeds = [...w.topTracks, ...w.topAlbums].map((r) => r.label);
       return <Split ratio="1.1fr 1fr"
         left={<><Kicker>TurboMusic</Kicker><Big size={230}>{w.year}</Big><Title sub={w.partial ? 'January 1 to today. Spotify’s version lands in December; this one is ready now.' : undefined}>{edition.year < 2016 ? 'Your year in music' : `Your ${edition.name}`}</Title></>}
-        right={<div className="grid grid-cols-3 gap-3">{Array.from({ length: 9 }, (_, i) => <div key={i} className="rc-pop" style={rise(i)}><Cover hash={covers[i]} seed={seeds[i] ?? String(i)} className="!w-full" /></div>)}</div>} />;
+        // only real covers (songs that were never imported have none and showed as blank tiles): 3x3, else 2x2, else what there is
+        right={(() => { const n = covers.length >= 9 ? 9 : covers.length >= 4 ? 4 : covers.length; const cols = n === 9 ? 3 : n === 4 ? 2 : Math.max(1, n);
+          return n ? <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>{covers.slice(0, n).map((h, i) => <div key={h} className="rc-pop" style={rise(i)}><Cover hash={h} seed={seeds[i] ?? String(i)} className="!w-full" /></div>)}</div> : null; })()} />;
     }
     case 'minutes':
       return <Split
