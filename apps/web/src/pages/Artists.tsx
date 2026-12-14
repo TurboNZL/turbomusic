@@ -1,3 +1,5 @@
+import { canPlay } from '../lib/spotifyPlayer.ts';
+import { usePlayer } from '../lib/player.ts';
 import { useMemo, useState } from 'react';
 import { useChunks } from '../lib/useChunks.ts';
 import { Plus } from 'lucide-react';
@@ -43,7 +45,7 @@ export function ArtistsPage() {
       </div>
       <ListToolbar actions={<HiddenToggle count={hiddenCount} on={showHidden} onChange={setShowHidden} noun="artists" />} scope="artists" chips={chips} onChips={setChips} text={q} onText={setQ} placeholder="Search artists, or filter: era, genre, before…" sorts={ARTIST_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
       {page.view === 'list'
-        ? <EntityList allIds={rows.map((a) => a.id)} trackIdsOf={(id) => lib.tracks.filter((t) => t.credits.some((c) => c.artistId === id)).map((t) => t.id)} hide={{ hidden: (id) => !!(lib.artistById.get(id) as { hidden?: boolean } | undefined)?.hidden, set: (id, v) => useStore.getState().patch('artists', id, { hidden: v }) }} rows={shownRows.map((a) => ({ id: a.id, to: `/artists/${a.id}`, cover: a.image, seed: a.name, title: a.name, kind: 'artist' as const,
+        ? <EntityList play={(id) => { const ids = lib.tracks.filter((t) => canPlay(t) && t.credits.some((c) => c.artistId === id)).map((t) => t.id); if (ids.length) usePlayer.getState().play(ids[0], ids, { type: 'search', id: `Artist: ${lib.artistById.get(id)?.name ?? ''}` }); }} allIds={rows.map((a) => a.id)} trackIdsOf={(id) => lib.tracks.filter((t) => t.credits.some((c) => c.artistId === id)).map((t) => t.id)} hide={{ hidden: (id) => !!(lib.artistById.get(id) as { hidden?: boolean } | undefined)?.hidden, set: (id, v) => useStore.getState().patch('artists', id, { hidden: v }) }} rows={shownRows.map((a) => ({ id: a.id, to: `/artists/${a.id}`, cover: a.image, seed: a.name, title: a.name, kind: 'artist' as const,
             sub: `${plural(a.tracks, 'track')} · ${plural(a.albums, 'album')}`, meta: a.rating != null ? a.rating.toFixed(1) : undefined, menu: menu.onContextMenu(itemsFor(a.id), `Actions for ${a.name}`, a.id) }))} />
         : <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
             {shownRows.map((a) => (

@@ -49,7 +49,7 @@ export function ErasPage() {
       {!all.length && <p className="max-w-xl text-sm text-muted">An era groups albums and singles that belong to the same period (a phase of an artist, a scene). Make one here and fill it, or choose it in an album’s or single’s editor. Eras can overlap, and notes and playlists can belong to them.</p>}
       {all.length > 0 && !rows.length && <p className="text-sm text-muted">No eras match.</p>}
       {page.view === 'list'
-        ? <EntityList rows={rows.map(({ era, albums, singles, cover }) => ({ id: era.id, to: `/eras/${era.id}`, cover, seed: era.name, title: era.name, sub: `${plural(albums.length, 'album')} · ${plural(singles.length, 'single')}` }))} />
+        ? <EntityList play={(id) => { const r = rows.find((x) => x.era.id === id); if (!r) return; const ids = [...r.albums.flatMap((a) => a.trackIds), ...r.singles.map((t) => t.id)].filter((t) => canPlay(lib.trackById.get(t))); if (ids.length) usePlayer.getState().play(ids[0], ids, { type: 'search', id: `Era: ${r.era.name}` }); }} rows={rows.map(({ era, albums, singles, cover }) => ({ id: era.id, to: `/eras/${era.id}`, cover, seed: era.name, title: era.name, sub: `${plural(albums.length, 'album')} · ${plural(singles.length, 'single')}` }))} />
         : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
             {rows.map(({ era, albums, singles, cover }) => (
               <Link key={era.id} to={`/eras/${era.id}`} className="bt-tile group block">
