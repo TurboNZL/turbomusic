@@ -25,12 +25,12 @@ export function VolumeButton() {
     <div className="bt-vol relative flex items-center" data-open={open || undefined}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHover(true); }}
       onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(false); }}
-      onFocus={() => setHover(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHover(false); }}>
-      <div className={cn('bt-vol-track absolute right-full top-1/2 z-20 flex -translate-y-1/2 items-center overflow-hidden rounded-full bg-raised transition-[width,opacity] duration-200 ease-out', open ? 'w-32 opacity-100' : 'pointer-events-none w-0 opacity-0')}>
+      onFocus={(e) => { if ((e.target as Element).matches(':focus-visible')) setHover(true); }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHover(false); }}>
+      <div className={cn('bt-vol-track flex shrink-0 items-center overflow-hidden rounded-full bg-raised transition-[width,opacity,margin] duration-200 ease-out', open ? 'mr-1 w-32 opacity-100' : 'pointer-events-none w-0 opacity-0')}>
         <input type="range" aria-label="Volume" tabIndex={open ? 0 : -1} className="bt-range bt-hit mx-3 w-[6.5rem] shrink-0" style={{ '--p': `${volume * 100}%` } as React.CSSProperties} min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
       </div>
       <button type="button" className={cn('btn btn-ghost touch-none !p-2', volume === 0 && 'text-muted')} aria-label={volume === 0 ? 'Unmute' : 'Mute'} title={`Volume ${Math.round(volume * 100)}%`}
-        onPointerDown={(e) => { if (e.pointerType === 'mouse') return; touch.current = { x: e.clientX, v: volume, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerDown={(e) => { if (e.button !== 0) return; touch.current = { x: e.clientX, v: volume, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => {
           const t = touch.current; if (!t) return;
           const dx = e.clientX - t.x;
@@ -40,8 +40,8 @@ export function VolumeButton() {
         }}
         onPointerUp={() => { const t = touch.current; touch.current = null; setDrag(false); if (t && !t.moved) mute(); }}
         onPointerCancel={() => { touch.current = null; setDrag(false); }}
-        // a touch is handled on pointer up (a slide must not also mute); a mouse or the keyboard mutes here
-        onClick={(e) => { const type = (e.nativeEvent as PointerEvent).pointerType; if (type === 'touch' || type === 'pen') return; mute(); }}>
+        // a press is handled on pointer up (sliding the button sideways sets the volume, a plain tap or click mutes); the keyboard mutes here
+        onClick={(e) => { if (e.detail === 0) mute(); }}>
         <Icon size={18} /></button>
     </div>);
 }
