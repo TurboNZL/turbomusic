@@ -1,7 +1,7 @@
 {
   "engine": {
     "repo": "TurboNZL/turboengine",
-    "ref": "2b30b36"
+    "ref": "3d76eae"
   },
   "modules": [
     "release-pipeline",
@@ -21,7 +21,8 @@
     "self-hosted-server",
     "prebuilt-release",
     "logos",
-    "engine-sync"
+    "engine-sync",
+    "plugins"
   ],
   "moved": {},
   "notes": "TurboMusic is the app the engine's modules were first taken from; the engine is now the common source, so everything starts identical. TurboMusic also owns the library domain (packages/core, packages/server, the pages), which is not in the engine. Port improvements to a module back to the engine (see its CLAUDE.md). Themes: the turbothemes package is installed from the engine repo (pnpm git dependency on themes/); the separate turbothemes repository is retired. Builds: TurboMusic takes the engine's prebuilt-release module in its direct-push, main-only form (no auto-pr.yml, no build reuse; only a push to main builds), see docs/development/PACKAGING.md.",
