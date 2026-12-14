@@ -75,7 +75,7 @@ interface PlayerState {
  */
 export const remoteHooks: {
   play?: (trackId: string, list: string[], source: Source) => boolean;
-  enqueue?: (trackId: string, where: 'next' | 'last') => boolean;
+  enqueue?: (trackId: string, where: 'next' | 'last', label?: string) => boolean;
 } = {};
 
 /** lib/spotifyMirror.ts: was the silent Spotify mirror playing this track while it was heard for `seconds`? (Spotify counted that play as well) */
@@ -594,7 +594,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     setVolume(v) { setBeamVolume(v); if (!fade) el().volume = v; /* while fading, the fade sets both volumes from this one */ if (spotifyEngine.active() && !beamActive()) void spotifyEngine.volume(v); /* a beamed stream is turned down here at once; Soloist's own volume is set in Settings > Spotify */ nativeAudio.volume(v); try { localStorage.setItem('turbomusic.volume', String(v)); } catch { /* ignore */ } set({ volume: v }); },
     queueLabels: {},
     enqueue(trackId, where = 'last', label) {
-      if (remoteHooks.enqueue?.(trackId, where)) return;
+      if (remoteHooks.enqueue?.(trackId, where, label)) return;
       const q = get().queue;
       const labels = { ...get().queueLabels }; if (label) labels[trackId] = label; else delete labels[trackId];
       set({ queueLabels: labels, queue: { ...q, user: where === 'next' ? [trackId, ...q.user] : [...q.user, trackId] } });
@@ -630,12 +630,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
       return {
         trackId: s.queue.currentId, queue: s.queue, source: s.source, history: s.history.slice(-50),
         position: position(), duration: s.duration, playing: s.playing, volume: s.volume,
+        labels: Object.fromEntries(s.queue.user.filter((id) => s.queueLabels[id]).map((id) => [id, s.queueLabels[id]])),
       };
     },
 
     restore(snap, opts) {
       const want = opts?.play ?? snap.playing;
-      set({ source: snap.source as Source, history: snap.history, volume: snap.volume, queue: snap.queue });
+      set({ source: snap.source as Source, history: snap.history, volume: snap.volume, queue: snap.queue, ...(snap.labels ? { queueLabels: snap.labels } : {}) });
       if (audio) audio.volume = snap.volume;
       if (!snap.queue.currentId) { load(null); return; }
       pendingSeek = snap.position;

@@ -176,11 +176,11 @@ remoteHooks.play = (trackId, list, source) => {
   void send(r.id, { type: 'transfer', snapshot });
   return true;
 };
-remoteHooks.enqueue = (trackId, where) => {
+remoteHooks.enqueue = (trackId, where, label) => {
   const r = remoteDevice();
   if (!r) return false;
   predict(r.id, (s) => ({ ...s, queue: { ...s.queue, user: where === 'next' ? [trackId, ...s.queue.user] : [...s.queue.user, trackId] } }));
-  void send(r.id, { type: 'enqueue', trackId, where });
+  void send(r.id, { type: 'enqueue', trackId, where, ...(label ? { label } : {}) });
   return true;
 };
 
@@ -217,7 +217,7 @@ function onCommand(c: Command) {
     case 'prev': p.prev(); break;
     case 'seek': p.seek(c.time); break;
     case 'volume': p.setVolume(c.value); break;
-    case 'enqueue': p.enqueue(c.trackId, c.where); break;
+    case 'enqueue': p.enqueue(c.trackId, c.where, c.label); break;
     case 'transfer': useConnect.setState({ remoteId: null }); p.restore(c.snapshot, { play: true }); break;
     case 'report': break;
   }
