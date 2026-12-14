@@ -5,7 +5,7 @@ import { PlainToolbar } from '../components/ListToolbar.tsx';
 import { useLibrary } from '../lib/derive.ts';
 import { useEditor } from '../lib/editor.ts';
 import { cn } from '../lib/cn.ts';
-import { NoteCard } from '../components/Notes.tsx';
+import { ENTITY_ICON, NoteCard } from '../components/Notes.tsx';
 import { resolveEntity } from '../lib/entities.ts';
 
 /** Every note, with the user's own categories as filters. */
@@ -47,10 +47,10 @@ export function NotesPage() {
         sort={sort} dir={dirSign > 0 ? 'asc' : 'desc'} onSort={(k) => { setSort(k); setFlip(false); }} onFlip={() => setFlip(!flip)} />
       {used.length > 0 && <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
         <button className={chip(cat === null)} aria-pressed={cat === null} onClick={() => setCat(null)}>All</button>
-        {used.map((c) => <button key={c.id} className={chip(cat === c.id)} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>)}
+        {used.map((c) => { const Ic = (ENTITY_ICON as Record<string, typeof ENTITY_ICON.artist>)[c.name.toLowerCase()]; return <button key={c.id} className={cn(chip(cat === c.id), 'inline-flex items-center gap-1.5')} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{Ic && <Ic size={13} className="shrink-0" />}{c.name}</button>; })}
         {lib.groups.some((g) => !g.categoryId) && <button className={chip(cat === '')} aria-pressed={cat === ''} onClick={() => setCat('')}>No category</button>}
       </div>}
-      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{notes.map((g) => <NoteCard key={g.id} lib={lib} note={g} />)}</div>
+      <div className="gap-3 md:columns-2 xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">{notes.map((g) => <NoteCard key={g.id} lib={lib} note={g} />)}</div>
       {playlistNotes.length > 0 && <section className="space-y-2">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><ListMusic size={17} className="text-accent" />Playlist notes <span className="text-sm font-normal text-muted">{playlistNotes.length}</span></h2>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{playlistNotes.map((x) => (

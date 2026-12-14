@@ -17,9 +17,19 @@ export function NoteCard({ lib, note, from }: { lib: Library; note: Library['gro
   const edit = useEditor((s) => s.open);
   const [allChips, setAllChips] = useState(false);
   const category = note.categoryId ? lib.noteCategories.find((c) => c.id === note.categoryId) : undefined;
+  // a note about a thing shows that thing's picture in its corner (a song: its album's cover)
+  const lead = (() => {
+    for (const m of note.members) {
+      if (from && m.entityType === from.type && m.entityId === from.id) continue;
+      if (m.entityType === 'track') { const t = lib.trackById.get(m.entityId); if (t) return { hash: t.cover ?? undefined, seed: t.albumTitle ?? t.title, kind: 'album' as const }; continue; }
+      const r = resolveEntity(lib, m.entityType, m.entityId);
+      if (r && r.image !== undefined) return { hash: r.image ?? undefined, seed: r.label, kind: m.entityType === 'artist' ? 'artist' as const : 'album' as const };
+    }
+    return null;
+  })();
   return (
     <div className="card min-w-0 space-y-2 p-4">
-      <div className="flex items-start justify-between gap-2"><h3 className="min-w-0 font-semibold"><Link to={`/notes/${note.id}`} className="break-words hover:underline" title="Open the note">{note.name}</Link></h3>
+      <div className="flex items-start justify-between gap-2">{lead && <Cover hash={lead.hash} seed={lead.seed} kind={lead.kind} className="h-10 w-10 shrink-0" />}<h3 className="min-w-0 flex-1 font-semibold"><Link to={`/notes/${note.id}`} className="break-words hover:underline" title="Open the note">{note.name}</Link></h3>
         <button className="text-muted hover:text-fg" aria-label={`Edit ${note.name}`} onClick={() => edit({ kind: 'note', id: note.id })}><Pencil size={14} /></button></div>
       {category && (() => { const Ic = (ENTITY_ICON as Record<string, typeof User>)[category.name.toLowerCase()]; return <span className="chip gap-1">{Ic && <Ic size={11} className="shrink-0" />}{category.name}</span>; })()}
       {note.description && <>
