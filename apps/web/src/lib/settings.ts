@@ -159,6 +159,7 @@ export function loadSettings(): DeviceSettings {
   if (s.theme === 'auto') s.theme = 'purple';
   if (s.ui === 'auto') s.ui = 'liquid';
   if (s.glass !== 'real') s.glass = 'clear'; // regular and water no longer exist
+  s.kitPopups = false; // that test is retired: only the kit's own menu is left as a test (owner, 14 Dec)
   // a fresh desktop app is already connected to its own server: no address or token to type
   if (!s.token && desktop()?.token) s.token = desktop()!.token;
   // the app edition and a server edition on the same computer act as one program; removing either half undoes this on the next start
