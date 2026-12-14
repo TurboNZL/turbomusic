@@ -1,9 +1,10 @@
+import { SyncBar } from './SyncedPlaylist.tsx';
 import { useEditor } from '../lib/editor.ts';
 import { Select, albumOptions } from './Select.tsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { leaveRemoved } from '../lib/leave.ts';
-import { Check, FileAudio, Plus } from 'lucide-react';
+import { Check, FileAudio, Plus, RefreshCw } from 'lucide-react';
 import type { ArtistData, Credit, PlaylistData } from '@turbomusic/core';
 import { useLibrary } from '../lib/derive.ts';
 import { useStore } from '../lib/store.ts';
@@ -40,6 +41,7 @@ export function PlaylistDialog({ playlistId, onClose }: { playlistId?: string; o
   const lib = useLibrary();
   const { put, patch, remove } = useStore();
   const existing = playlistId ? lib.playlists.find((p) => p.id === playlistId) : undefined;
+  const syncOn = useStore((st) => st.settings.playlistSync); // Settings › Spotify › "Playlists can sync with Spotify"
   const [name, setName] = useState(existing?.name ?? '');
   const [description, setDescription] = useState(existing?.description ?? '');
   const [cover, setCover] = useState<string | null>(existing?.cover ?? null);
@@ -65,6 +67,10 @@ export function PlaylistDialog({ playlistId, onClose }: { playlistId?: string; o
         <button type="button" className={`btn ${kind === 'albums' ? 'btn-accent' : ''}`} aria-pressed={kind === 'albums'} onClick={() => setKind('albums')}>Albums</button></div></Field>}
       <Field label="Name"><input autoFocus className="input" placeholder="e.g. Late night jazz" value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Description"><textarea className="input" rows={3} placeholder="What's the vibe of this collection?" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+      {existing && existing.kind !== 'albums' && (existing.spotify || syncOn) && <Field label="Spotify">
+        {existing.spotify ? <SyncBar playlistId={existing.id} />
+          : <button type="button" className="btn" onClick={() => { onClose(); useEditor.getState().open({ kind: 'new-synced-playlist', id: existing.id }); }}><RefreshCw size={15} />Sync with a Spotify playlist…</button>}
+      </Field>}
     </Modal>
   );
 }

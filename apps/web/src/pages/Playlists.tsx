@@ -23,7 +23,6 @@ import { cn, plural } from '../lib/cn.ts';
 import { PlaylistNote, withoutKey } from '../components/PlaylistNote.tsx';
 import { TrackTable } from '../components/TrackTable.tsx';
 import { useChunks } from '../lib/useChunks.ts';
-import { SyncBar } from '../components/SyncedPlaylist.tsx';
 import { splitSynced } from '../lib/playlistSync.ts';
 
 /** Marks the playlists TurboMusic fills in by itself (thumbs up / down), so they are not mistaken for ones you made. */
@@ -108,7 +107,7 @@ export function PlaylistsPage() {
     <div className="space-y-5">
       {!open && <><h1 className="text-2xl font-bold">Playlists</h1>
       <PlainToolbar text={find} onText={setFind} placeholder="Search playlists, or a track or artist in them…" sorts={PLAYLIST_SORTS} sort={sort} dir={dir} onSort={(k) => { setSort(k); setDir(PLAYLIST_SORTS.find((o) => o.value === k)!.dir); }} onFlip={() => setDir(dir === 'asc' ? 'desc' : 'asc')}
-        actions={<button className="btn" title="Keep a playlist in step with one on your Spotify account" onClick={() => edit({ kind: 'new-synced-playlist', id: '' })}><RefreshCw size={16} />Synced playlist</button>} />
+ />
       {find.trim() && !listed.length && <p className="text-sm text-muted">No playlist matches.</p>}
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), 9rem), 1fr))' }}>{listed.slice(0, cards.shown).map((p) => { const c = playlistCount(lib, p); return (
         <Link key={p.id} to={`/playlists/${p.id}`} className="bt-tile group block text-left" onContextMenu={(e) => menu.onContextMenu(menuItems(p), `Actions for ${p.name}`, p.id)(e)}>
@@ -138,7 +137,8 @@ export function PlaylistsPage() {
               </div>
             </div>
           </div>
-          {open.spotify && <SyncBar playlistId={open.id} />}
+          {/* syncing is set up and run from the playlist's Edit dialog; here only a quiet note that it is linked */}
+          {open.spotify && <p className="flex items-center gap-1.5 text-xs text-muted"><RefreshCw size={12} />Synced with Spotify{open.spotify.syncedAt ? `, last ${new Date(open.spotify.syncedAt).toLocaleString()}` : ''}. Sync now or change it under Edit.</p>}
           <div className="flex flex-wrap items-start gap-3">
           <label className="relative block w-full max-w-xs"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input className="input !pl-9" type="search" aria-label="Search this playlist" placeholder={albumMode ? 'Search this playlist…' : 'Search this playlist: title, artist, album…'} value={within} onChange={(e) => setWithin(e.target.value)} /></label>
