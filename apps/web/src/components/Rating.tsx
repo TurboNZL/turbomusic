@@ -14,7 +14,7 @@ export function Rating({ track, size: _size }: { track: Track; size?: 'sm' | 'md
   const r = track.effectiveRating;
   const countText = comparisons > 999 ? '1k+' : String(comparisons); // the count shrinks as it grows so the chip never changes size
   const unrated = r < 0.001;
-  const label = unrated && comparisons < 3 ? '?' : track.tenStarRank ? `#${track.tenStarRank}` : r.toFixed(1);
+  const label = comparisons === 0 ? '?' : track.tenStarRank ? `#${track.tenStarRank}` : r.toFixed(1);
   const color = unrated ? 'text-muted' : track.tenStarRank ? 'text-top' : r >= 7 ? 'text-good' : r >= 4 ? 'text-warn' : 'text-bad';
   return (
     <span title={`${comparisons} comparisons · score ${Math.round(track.elo)}${track.thumbs ? ` · ${track.thumbs > 0 ? '+' : ''}${track.thumbs} thumbs` : ''}`}

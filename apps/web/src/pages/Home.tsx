@@ -11,7 +11,7 @@ import { buildListens } from '../lib/listens.ts';
 import { heardTrackIds, tasteScorer, tryNewPlaylist } from '../lib/heard.ts';
 import { computeListenStats, dayKey } from '../lib/listenStats.ts';
 import { Bars, fmtHours } from '../components/charts.tsx';
-import { healthScore } from '../components/HealthHero.tsx';
+import { healthScore, pct as healthPct } from '../components/HealthHero.tsx';
 import { Cover } from '../components/Cover.tsx';
 import type { Library, Track } from '../lib/derive.ts';
 import { useLibraryLive } from '../lib/derive.ts';
@@ -117,7 +117,8 @@ export function HomePage() {
   const newest = useMemo(() => { const at = addedTimes(lib.albums, lib.timeline); return [...lib.albums].sort((a, b) => (at.get(b.id) ?? 0) - (at.get(a.id) ?? 0)).slice(0, 12); }, [lib]);
   const month = useMemo(() => computeListenStats(listens, { from: Date.now() - 30 * 86_400_000 }), [listens]);
   const days = useMemo(() => Array.from({ length: 30 }, (_, i) => { const d = new Date(Date.now() - (29 - i) * 86_400_000); return { label: i % 5 === 0 || i === 29 ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '', full: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), value: month.byDay.get(dayKey(d.getTime())) ?? 0 }; }), [month]);
-  const score = healthScore(lib);
+  const allLib = useLibraryLive(true); // the same library the Health page scores (hidden and not imported things count there)
+  const score = healthScore(allLib);
 
   return (
     <div className="min-w-0 space-y-8">
@@ -154,7 +155,7 @@ export function HomePage() {
         <Tile label="Library" value={`${lib.tracks.length} tracks`} to="/tracks" />
         <Tile label="Avg. rating" value={avg.toFixed(2)} to="/stats?tab=library" />
         <Tile label="Ranked" value={`${pct}%`} to="/vote" />
-        <Link to="/health" className="card flex items-center gap-3 p-4 hover:bg-raised/50"><div><div className="text-xs uppercase tracking-wider text-muted">Library health</div><div className={cn('mt-1 text-2xl font-bold tabular-nums', score >= 0.9 ? 'text-good' : score >= 0.6 ? 'text-warn' : 'text-bad')}>{Math.round(score * 100)}</div></div><HeartPulse size={22} className="ml-auto text-muted" /></Link>
+        <Link to="/health" className="card flex items-center gap-3 p-4 hover:bg-raised/50"><div><div className="text-xs uppercase tracking-wider text-muted">Library health</div><div className={cn('mt-1 text-2xl font-bold tabular-nums', score >= 0.9 ? 'text-good' : score >= 0.6 ? 'text-warn' : 'text-bad')}>{healthPct(score)}</div></div><HeartPulse size={22} className="ml-auto text-muted" /></Link>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
         <section className="card min-w-0 space-y-2 overflow-hidden p-5 lg:col-span-2">

@@ -36,11 +36,11 @@ function RelaySwitch({ onFlip }: { onFlip?: () => void }) {
   return (
     <div className="card space-y-2 p-3">
       <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 shrink-0" checked={!!st?.enabled} disabled={busy || !local || (!st?.enabled && !main)} onChange={(e) => void flip(e.target.checked)} />
-        <span><b className="block">Relay mode for the server on this phone</b>
-          <span className="text-xs text-muted">{!local ? 'Start the server app first (above).' : !main ? 'Nothing to relay: this app is not connected to a main server. Connect to yours first (Settings > Server).' : st?.enabled ? `The phone's server is following ${st.upstream}.` : `Makes the phone's server follow ${s.serverUrl}: it copies the library and keeps your most played songs.`}</span></span></label>
+        <span><b className="block">Relay mode for this device's server</b>
+          <span className="text-xs text-muted">{!local ? 'Start the server app first (above).' : !main ? 'Nothing to relay: this app is not connected to a main server. Connect to yours first (Settings > Server).' : st?.enabled ? `This device's server is following ${st.upstream}.` : `Makes this device's server follow ${s.serverUrl}: it copies the library and keeps the songs you download and your most played ones.`}</span></span></label>
       {st?.enabled && <div>
-        <div className="flex items-center justify-between text-xs"><span className="text-muted">Music kept on the phone</span><span className="font-medium">{fmt(cap)}</span></div>
-        <input type="range" aria-label="Music kept on the phone" className="bt-range bt-hit w-full" style={{ '--p': `${(at / (STOPS.length - 1)) * 100}%` } as React.CSSProperties} min={1} max={STOPS.length - 1} step={1} value={at} onChange={(e) => { const i = Number(e.target.value); setCapDraft(i === STOPS.length - 1 ? 0 : STOPS[i]); }} onPointerUp={() => void saveCap()} onKeyUp={() => void saveCap()} onBlur={() => void saveCap()} />
+        <div className="flex items-center justify-between text-xs"><span className="text-muted">Music kept on this device</span><span className="font-medium">{fmt(cap)}</span></div>
+        <input type="range" aria-label="Music kept on this device" className="bt-range bt-hit w-full" style={{ '--p': `${(at / (STOPS.length - 1)) * 100}%` } as React.CSSProperties} min={1} max={STOPS.length - 1} step={1} value={at} onChange={(e) => { const i = Number(e.target.value); setCapDraft(i === STOPS.length - 1 ? 0 : STOPS[i]); }} onPointerUp={() => void saveCap()} onKeyUp={() => void saveCap()} onBlur={() => void saveCap()} />
         <div className="flex justify-between text-[11px] text-muted"><span>256 MB</span><span>no limit</span></div>
       </div>}
       {error && <div className="rounded-theme bg-bad/15 p-2 text-xs text-bad">{error}</div>}
