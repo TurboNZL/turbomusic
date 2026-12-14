@@ -1,3 +1,4 @@
+import { KitGlass } from './KitGlass.tsx';
 import { Disc3, FileAudio, Link2, Music2, ShieldCheck, Tags } from 'lucide-react';
 import type { Library } from '../lib/derive.ts';
 import { cn } from '../lib/cn.ts';
@@ -26,11 +27,11 @@ export function HealthHero({ lib, problems, total }: { lib: Library; problems: n
   const metrics = healthMetrics(lib), score = healthScore(lib);
   const R = 52, C = 2 * Math.PI * R;
   return (
-    <section className="card relative overflow-hidden p-5">
+    <section data-glass-host="" className="card relative overflow-hidden p-5"><KitGlass />
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" aria-hidden />
       <div className="relative flex flex-wrap items-center gap-6">
-        <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`Library health ${pct(score)} percent`}>
-          <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <div data-glass-host="" className="relative h-36 w-36 shrink-0 rounded-full" role="img" aria-label={`Library health ${pct(score)} percent`}>
+          <KitGlass /><svg viewBox="0 0 120 120" className="relative h-full w-full -rotate-90">
             <circle cx="60" cy="60" r={R} fill="none" strokeWidth="10" className="stroke-raised" />
             <circle cx="60" cy="60" r={R} fill="none" strokeWidth="10" strokeLinecap="round" className={cn('transition-[stroke-dashoffset] duration-700', tone(score), 'stroke-current')} strokeDasharray={C} strokeDashoffset={C * (1 - score)} />
           </svg>

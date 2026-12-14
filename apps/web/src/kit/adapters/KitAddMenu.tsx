@@ -8,7 +8,8 @@ export interface KitMenuEntry { label: string; icon?: ReactNode }
  * animation can be compared with the engine's CSS/canvas version on the same menu. It is a test bench: it replaces only this menu.
  */
 // The kit draws neutral glass; the app's own accent, type and sizes are laid over it so the menu belongs to the page (the kit's trigger was black, its list in its own font and size).
-const TRIGGER = '!h-9 !border-0 !bg-[hsl(var(--accent))] !px-4 !text-sm !font-semibold !text-[hsl(var(--accent-fg))] shadow-[0_4px_16px_hsl(var(--accent)/0.35)]';
+// the accent is a see-through tint (a solid fill hid the glass), and the kit's blue focus ring is off (it flashed when the menu closed and focus came back)
+const TRIGGER = '!h-9 !border-0 !bg-[hsl(var(--accent)/0.45)] backdrop-blur-md !px-4 !text-sm !font-semibold !text-[hsl(var(--accent-fg))] focus-visible:!ring-0 focus-visible:!ring-offset-0';
 const LIST = '!text-sm';
 const ITEM = '!h-9 !gap-3 !px-3 !text-sm !font-normal tracking-normal';
 const FONT = { fontFamily: 'var(--font, inherit)', letterSpacing: 'normal' } as const;
