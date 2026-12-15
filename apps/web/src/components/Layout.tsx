@@ -64,6 +64,60 @@ function useIndicator<T extends HTMLElement>(key: string) {
   return ref;
 }
 
+
+/**
+ * Liquid Glass tab bar and dock: press a tab and the lit pill lifts out of the bar (it grows past its edges); drag it and it follows the finger
+ * between tabs, let go and it snaps to the nearest one and opens it (after glass.f2b7i.my's tab bar, owner 15 Dec). Other looks are untouched.
+ */
+function useDockDrag(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const bar = ref.current; if (!bar) return;
+    let drag: { id: number; x0: number; moved: boolean } | null = null;
+    const tabs = () => [...bar.querySelectorAll<HTMLAnchorElement>('a.bt-tab')].filter((a) => a.offsetWidth > 0);
+    const setX = (clientX: number) => {
+      const r = bar.getBoundingClientRect(); const w = parseFloat(bar.style.getPropertyValue('--ind-w')) || 0;
+      const x = Math.max(-8, Math.min(r.width - w + 8, clientX - r.left - w / 2 + bar.scrollLeft));
+      bar.style.setProperty('--ind-x', `${x}px`); bar.style.setProperty('--ind-o', '1');
+    };
+    const nearest = (clientX: number) => {
+      let best: HTMLAnchorElement | null = null, d = Infinity;
+      for (const a of tabs()) { const b = a.getBoundingClientRect(); const c = Math.abs(clientX - (b.left + b.width / 2)); if (c < d) { d = c; best = a; } }
+      return best;
+    };
+    const down = (e: PointerEvent) => {
+      if (document.documentElement.dataset.ui !== 'liquid' || e.button !== 0 || !(e.target as Element).closest('a.bt-tab')) return;
+      drag = { id: e.pointerId, x0: e.clientX, moved: false };
+      bar.setAttribute('data-lift', '');
+    };
+    const move = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved && Math.abs(e.clientX - drag.x0) < 8) return;
+      if (!drag.moved) { drag.moved = true; bar.setAttribute('data-drag', ''); try { bar.setPointerCapture(e.pointerId); } catch { /* fine */ } }
+      setX(e.clientX);
+    };
+    const up = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const was = drag; drag = null;
+      bar.removeAttribute('data-lift'); bar.removeAttribute('data-drag');
+      if (!was.moved) return; // a plain tap: the link opens as usual
+      const a = nearest(e.clientX);
+      if (a && a.getAttribute('aria-current') !== 'page') a.click(); else snapBack();
+      // then swallow the click the release itself makes (the bar has the pointer captured, so it lands on the bar)
+      const stop = (ev: Event) => { ev.preventDefault(); ev.stopPropagation(); };
+      bar.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => bar.removeEventListener('click', stop, { capture: true }), 0);
+    };
+    // back onto the open page's tab (dropped on the tab that was already open, or the drag was cancelled)
+    const snapBack = () => {
+      const a = bar.querySelector<HTMLElement>('[aria-current="page"]'); if (!a) return;
+      bar.style.setProperty('--ind-x', `${a.offsetLeft}px`); bar.style.setProperty('--ind-w', `${a.offsetWidth}px`);
+    };
+    const cancel = () => { drag = null; bar.removeAttribute('data-lift'); bar.removeAttribute('data-drag'); snapBack(); };
+    bar.addEventListener('pointerdown', down); bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', cancel);
+    return () => { bar.removeEventListener('pointerdown', down); bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', cancel); };
+  }, [ref]);
+}
+
 /** The gradients the Marshmallow style strokes its navigation icons with (a glossy candy look): light lip, bright body, deeper base. Only drawn for that style. */
 const CANDY = ['#ff7aa8', '#ffa24d', '#ffd23f', '#5fd08b', '#4cc9e8', '#6f8cff', '#b67cff'];
 const shade = (hex: string, to: number) => { const n = parseInt(hex.slice(1), 16), m = (c: number) => Math.round(c + (to < 0 ? c * to : (255 - c) * to)); return `rgb(${m((n >> 16) & 255)} ${m((n >> 8) & 255)} ${m(n & 255)})`; };
@@ -214,6 +268,7 @@ export function Layout() {
   }, [location.key, navType]);
   const sideRef = useIndicator<HTMLElement>(pathname);
   const tabRef = useIndicator<HTMLElement>(pathname);
+  useDockDrag(tabRef);
   // album, artist and era pages put their side panels beside the content, so they get more width
   const rankRoute = !!useMatch('/vote');
   const matches = [useMatch('/albums/:id'), useMatch('/artists/:id'), useMatch('/eras/:id')];

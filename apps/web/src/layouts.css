@@ -112,3 +112,13 @@
 
 /* dragging on the mini player never scrolls the page behind it (the bar has its own swipe: up opens the full-screen player) */
 @media (pointer: coarse) { .bt-player { touch-action: none; overscroll-behavior: contain; } }
+
+/* Liquid Glass tab bar and dock: pressing a tab lifts the lit pill out of the bar (it grows past the bar's edges, a little zoomed);
+   dragging moves it with the finger (quick follow), and on release it springs back down onto the tab it snapped to. */
+html[data-ui="liquid"] .bt-tabbar[data-lift] { overflow: visible !important; }
+html[data-ui="liquid"] .bt-tabbar > .bt-ind { scale: 1; transition-property: transform, width, height, opacity, scale; }
+html[data-ui="liquid"] .bt-tabbar[data-lift] > .bt-ind { scale: 1.14 1.32; z-index: 2; box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.35), 0 8px 24px rgb(0 0 0 / 0.28); backdrop-filter: blur(2px) saturate(1.4); }
+html[data-ui="liquid"] [data-ind-ready].bt-tabbar > .bt-ind { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), width 460ms var(--spring, ease), height 460ms var(--spring, ease), opacity 160ms ease, scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+html[data-ui="liquid"] [data-ind-ready].bt-tabbar[data-drag] > .bt-ind { transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), width 460ms var(--spring, ease), height 460ms var(--spring, ease), opacity 160ms ease, scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+html[data-ui="liquid"] .bt-tabbar[data-drag] { touch-action: none; user-select: none; }
+html[data-ui="liquid"] .bt-tabbar .bt-tab { touch-action: pan-y; -webkit-user-drag: none; }
