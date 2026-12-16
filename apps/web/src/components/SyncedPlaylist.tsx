@@ -32,15 +32,15 @@ type MyList = { id: string; name: string; tracks: number | null; owner: string; 
  * "Create synced playlist": tie a playlist here to one on your Spotify account. Either pick a Spotify playlist (the one you made in
  * Spotify), or make a new Spotify playlist from one of yours here. Existing TurboMusic playlists can be merged in at the same time.
  */
-export function SyncedPlaylistDialog({ onClose }: { onClose: () => void }) {
+export function SyncedPlaylistDialog({ onClose, playlistId = '' }: { onClose: () => void; /** a TurboMusic playlist to sync (from its Edit dialog): opens on the "send it to Spotify" side with it chosen */ playlistId?: string }) {
   const lib = useLibraryLive();
   const nav = useNavigate();
   const { put, remove } = useStore();
-  const [tab, setTab] = useState<'from' | 'to'>('from');
+  const [tab, setTab] = useState<'from' | 'to'>(playlistId ? 'to' : 'from');
   const [mine, setMine] = useState<MyList[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [chosen, setChosen] = useState<MyList | null>(null);
-  const [localId, setLocalId] = useState('');
+  const [localId, setLocalId] = useState(playlistId);
   const [mode, setMode] = useState<SyncMode>('both');
   const [merge, setMerge] = useState<string[]>([]);
   const [deleteMerged, setDeleteMerged] = useState(false);

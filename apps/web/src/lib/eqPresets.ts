@@ -13,6 +13,8 @@ export const EQ_PRESETS: readonly EqPreset[] = [
   { id: 'bass', label: 'Bass boost', bands: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0] },
   { id: 'bass-cut', label: 'Bass reducer', bands: [-6, -5, -4, -2, 0, 0, 0, 0, 0, 0] },
   { id: 'treble', label: 'Treble boost', bands: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] },
+  // sharp hi-hats and sibilance (4-16 kHz) taken down a little, the rest left alone (owner: trap hi-hats hurt his ears)
+  { id: 'soft-highs', label: 'Softer highs', bands: [0, 0, 0, 0, 0, 0, -1, -3, -4, -4] },
   { id: 'hiphop', label: 'Hip-hop', bands: [5, 4, 2, 3, -1, -1, 1, -1, 2, 3] },
   { id: 'rock', label: 'Rock', bands: [4, 3, 2, -1, -2, -1, 1, 3, 4, 4] },
   { id: 'pop', label: 'Pop', bands: [-1, 1, 3, 4, 3, 0, -1, -1, 1, 2] },

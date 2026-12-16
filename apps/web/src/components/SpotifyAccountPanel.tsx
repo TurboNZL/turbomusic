@@ -38,6 +38,7 @@ function CheckConnection() {
  */
 export function SpotifyAccountPanel({ children, onStatus }: { children?: (s: Status) => ReactNode; onStatus?: (s: Status) => void }) {
   const configured = useStore((s) => !!s.settings.token);
+  const playlistSync = useStore((s) => s.settings.playlistSync);
   const [acct, setAcct] = useState<Status | null>(null);
   const [clientId, setClientId] = useState('');
   const [redirect, setRedirect] = useState('');
@@ -64,6 +65,7 @@ export function SpotifyAccountPanel({ children, onStatus }: { children?: (s: Sta
       {acct.signedIn ? (<>
         <SettingsGroup icon={<UserRound size={18} />} title="Account" badge={<span className="chip !text-good">Signed in</span>} hint="The Spotify account this server uses for imports, playlists and playing.">
           <div className="flex flex-wrap items-center gap-2"><button className="btn !py-1 text-xs" onClick={() => void guard('Signing out…', async () => { await api().spotifySignOut(); await load(); })}>Sign out</button><CheckConnection /></div>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 shrink-0" checked={playlistSync} onChange={(e) => useStore.getState().updateSettings({ playlistSync: e.target.checked })} /><span>Playlists can sync with Spotify <span className="text-muted">(any playlist: Edit › Sync with a Spotify playlist)</span></span></label>
           {!acct.canWrite && <div className="space-y-2 rounded-theme bg-raised p-3 text-xs text-muted">
             <div>TurboMusic can read your playlists but not change them. Allow it once to send changes back from a synced playlist.</div>
             <button className="btn !py-1 text-xs" disabled={!!busy} onClick={() => void guard('Opening Spotify…', async () => { window.open((await api().spotifyAuthUrl(acct.streaming ?? false, true, acct.canHistory ?? false)).url, '_blank', 'noopener'); setReauth(true); })}>Allow changing my playlists</button>

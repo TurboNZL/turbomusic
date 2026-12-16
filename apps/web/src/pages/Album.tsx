@@ -147,7 +147,7 @@ export function AlbumPage() {
 
       {ordering ? <OrderEditor album={album} lib={lib} onDone={() => setParams((p) => { p.delete('order'); return p; }, { replace: true })} />
         : arranging ? <TracklistEditor key={release?.id ?? 'all'} album={album} lib={lib} release={release ? { id: release.id, trackIds: ids } : undefined} onDone={() => setArranging(false)} />
-        : <div className="card overflow-hidden"><TrackTable tracks={tracks} source="album" sourceId={album.id} numbered showAlbum={false} above={discHeader} />{!tracks.length && <div className="px-4 pb-4 text-center text-xs text-muted">Use “Edit tracks” to add some.</div>}</div>}
+        : <div className="card overflow-hidden"><TrackTable tracks={tracks} source="album" sourceId={album.id} numbered covers showAlbum={false} above={discHeader} />{!tracks.length && <div className="px-4 pb-4 text-center text-xs text-muted">Use “Edit tracks” to add some.</div>}</div>}
       {menu.element}
     </DetailLayout>
   );

@@ -64,7 +64,7 @@ export function TracksPage() {
         sorts={TRACK_SORTS} sort={page.sort} dir={page.dir} onSort={page.setSort} onFlip={page.flip} view={page.view} onView={page.setView} />
       {page.view === 'grid'
         ? <SingleGrid tracks={tracks.slice(0, shown)} queue={tracks} label={listLabel} />
-        : <div className="card overflow-hidden"><TrackTable allowDelete tracks={tracks.slice(0, shown)} queue={tracks} source="search" sourceId={listLabel} numbered covers /></div>}
+        : <div className="card overflow-hidden"><TrackTable allowDelete tracks={tracks.slice(0, shown)} queue={tracks} source="search" sourceId={listLabel} covers /></div>}
       {CH.left > 0 && <div ref={CH.sentinel} className="mt-4 text-center"><button className="btn" onClick={CH.more}>Show more ({CH.left} left)</button></div>}
     </div>
   );

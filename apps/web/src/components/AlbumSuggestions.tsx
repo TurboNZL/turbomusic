@@ -1,3 +1,4 @@
+import { useEntityContext } from './EntityContext.tsx';
 import { useEffect, useState } from 'react';
 import { Link2, Loader2, RefreshCw } from 'lucide-react';
 import { CandidateArt } from './CandidateArt.tsx';
@@ -9,6 +10,7 @@ import { useStore } from '../lib/store.ts';
 
 /** Health: the five albums whose best songs have no YouTube Music link yet, each with its best search result already looked up and kept, so importing is one click. */
 export function AlbumSuggestions() {
+  const { ctx, element: ctxMenu } = useEntityContext(); // right-click a row: the album's own menu (Go to, Play...)
   const lib = useLibraryLive(true);
   const edit = useEditor((s) => s.open);
   const configured = useStore((s) => !!s.settings.token);
@@ -27,6 +29,7 @@ export function AlbumSuggestions() {
   if (!top.length) return null;
   return (
     <section className="card space-y-2 p-4">
+      {ctxMenu}
       <div className="flex items-center gap-2">
         <h2 className="flex-1 text-sm font-semibold">Albums to link: your top {top.length} without a YouTube Music link</h2>
         {busy && <Loader2 size={15} className="animate-spin text-muted" />}
@@ -38,7 +41,7 @@ export function AlbumSuggestions() {
         {top.map((a) => {
           const c = cachedMatches(a.id)?.[0];
           return (
-            <div key={a.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            <div key={a.id} className="flex flex-wrap items-center gap-3 py-2 text-sm" onContextMenu={ctx({ kind: 'album', id: a.id })}>
               <Cover hash={a.cover} seed={a.title} className="h-12 w-12 shrink-0" />
               <div className="min-w-0 flex-1 basis-40"><div className="truncate font-medium">{a.title}</div><div className="truncate text-xs text-muted">{a.artistName} · {a.trackIds.length} track{a.trackIds.length === 1 ? '' : 's'}</div></div>
               {c ? <>

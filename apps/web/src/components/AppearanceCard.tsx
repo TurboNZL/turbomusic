@@ -228,6 +228,11 @@ export function AppearancePanel() {
               {LAYOUTS.map((l) => <Tile key={l.id} selected={layout === l.id} onClick={() => updateSettings({ layout: l.id })} onEnter={() => hover.set({ layout: l.id })} onLeave={() => hover.set({ layout: null })}><LayoutIcon id={l.id} />{l.label}</Tile>)}
             </div>
           </Row>}
+          {/* part of the picker itself (owner): theme updates and the one test that exists */}
+          <div className="space-y-1.5 pt-1">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.themeUpdates} onChange={(e) => updateSettings({ themeUpdates: e.target.checked })} />Look for newer themes automatically</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.kitMenus} onChange={(e) => updateSettings({ kitMenus: e.target.checked, kitPopups: false })} />Try the liquid-glass kit's own menu on the Add button (Liquid Glass only, a test)</label>
+          </div>
         </div>
       </div>
     </Section>
