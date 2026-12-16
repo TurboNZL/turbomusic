@@ -321,8 +321,8 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
 /** 10-star tracks are shown by rank (#1 = highest Elo), as in the original app. */
 function tenStarRanks(tracks: Track[]) {
   // the ranked list is keyed on the vote rating...
-  const top = tracks.filter((t) => !t.versionOf && t.rating >= 9.9999 && t.comparisons > 0).sort((a, b) => b.elo - a.elo);
+  const top = tracks.filter((t) => !t.versionOf && t.rating >= 9.95 && t.comparisons > 0).sort((a, b) => b.elo - a.elo);
   // ...but the badge only shows a rank when the displayed rating is 10 as well
-  top.forEach((t, i) => { if (t.effectiveRating >= 9.9999) t.tenStarRank = i + 1; });
+  top.forEach((t, i) => { if (t.effectiveRating >= 9.95) t.tenStarRank = i + 1; });
 }
 

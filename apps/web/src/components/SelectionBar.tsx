@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckSquare, EyeOff, Eye, ListEnd, ListMusic, ListStart, Play, Shuffle, Trash2, X } from 'lucide-react';
+import { CheckSquare, EyeOff, Eye, GitMerge, ListEnd, ListMusic, ListStart, Play, Shuffle, Trash2, X } from 'lucide-react';
 import { shuffleWithRules } from '@turbomusic/core';
 import { useLibrary } from '../lib/derive.ts';
 import { usePlayer } from '../lib/player.ts';
@@ -46,6 +46,7 @@ export function TrackSelectionBar({ sel, total, allowDelete = false }: { sel: Se
         <button type="button" data-menu-trigger className={`btn !px-2.5 !py-1 text-xs ${pl ? 'btn-accent' : ''}`} aria-expanded={pl} onClick={() => setPl(!pl)}><ListMusic size={14} />Playlist</button>
         {pl && <div className="bt-menu absolute bottom-full left-1/2 z-10 mb-2 w-64 -translate-x-1/2 rounded-theme shadow-lg" role="menu"><PlaylistFlyout trackIds={ids} /></div>}
       </span>
+      {ids.length >= 2 && <button type="button" className="btn !px-2.5 !py-1 text-xs" title="Merge these songs with their other copies" onClick={() => { useEditor.getState().open({ kind: 'merge-tracks', id: ids.join(',') }); }}><GitMerge size={14} />Merge</button>}
       {allowDelete && <button type="button" className="btn !px-2.5 !py-1 text-xs text-bad" onClick={() => useEditor.getState().open({ kind: 'delete-tracks', id: ids.join(',') })}><Trash2 size={14} />Delete</button>}
     </SelectionBar>
   );

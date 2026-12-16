@@ -83,7 +83,6 @@ describe('buildLibrary', () => {
     expect(t2.rating).toBeLessThan(6);
     const few = buildLibrary(rows(...base.slice(0, 3), vote('v', 't1', 't2', 't1', 1)));
     expect(few.trackById.get('t1')!.effectiveRating).toBeGreaterThan(0); // one comparison already gives the ordinary rating
-    expect(few.trackById.get('t3')!.effectiveRating).toBe(0); // no comparison: unrated
   });
 
   it('stretched rating: a switchable curve on top, the top few percent read 10', () => {

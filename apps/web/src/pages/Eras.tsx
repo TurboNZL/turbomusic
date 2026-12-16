@@ -23,7 +23,7 @@ import { vaultOf, sortVault, yearsLabel } from '../lib/vault.ts';
 import { SingleTile, fmtDate } from '../components/SingleCard.tsx';
 import { useTrackMenuItems } from '../components/TrackMenu.tsx';
 import { ArtistLinks } from '../components/ArtistLinks.tsx';
-import { useMenu } from '../components/Menu.tsx';
+import { useMenu, type MenuItem } from '../components/Menu.tsx';
 import { plural } from '../lib/cn.ts';
 import { useAlbumMenuItems } from '../components/entityMenus.tsx';
 
@@ -35,6 +35,16 @@ export function ErasPage() {
   const [chips, setChips] = useState<Chip[]>([]);
   const page = usePageState('eras', ERA_SORTS, { sort: 'name' });
   const all = useMemo(() => eraRows(lib), [lib]);
+  const menu = useMenu();
+  const eraItems = (r: { era: { id: string; name: string }; albums: { trackIds: string[] }[]; singles: { id: string }[] }): MenuItem[] => {
+    const ids = [...r.albums.flatMap((a) => a.trackIds), ...r.singles.map((t) => t.id)].filter((t) => canPlay(lib.trackById.get(t)));
+    return [
+      { label: 'Play', icon: <Play size={15} />, run: () => { if (ids.length) usePlayer.getState().play(ids[0], ids, { type: 'search', id: `Era: ${r.era.name}` }); }, disabled: !ids.length } as MenuItem,
+      { label: 'Tracks in this era', icon: <Layers size={15} />, to: `/tracks?era=${r.era.id}` } as MenuItem,
+      { label: 'Stats page', icon: <BarChart3 size={15} />, to: statsPath('era', r.era.id) } as MenuItem,
+      { label: 'Edit era…', icon: <Pencil size={15} />, run: () => edit({ kind: 'era', id: r.era.id }) } as MenuItem,
+    ];
+  };
   const rows = useMemo(() => {
     const needle = splitTyped(q, 'eras') ? '' : q.toLowerCase();
     const f = all.filter((r) => r.era.name.toLowerCase().includes(needle) && (!chips.length || matchesAll(chips, eraSubject(lib, r.era))));
@@ -49,15 +59,16 @@ export function ErasPage() {
       {!all.length && <p className="max-w-xl text-sm text-muted">An era groups albums and singles that belong to the same period (a phase of an artist, a scene). Make one here and fill it, or choose it in an album’s or single’s editor. Eras can overlap, and notes and playlists can belong to them.</p>}
       {all.length > 0 && !rows.length && <p className="text-sm text-muted">No eras match.</p>}
       {page.view === 'list'
-        ? <EntityList play={(id) => { const r = rows.find((x) => x.era.id === id); if (!r) return; const ids = [...r.albums.flatMap((a) => a.trackIds), ...r.singles.map((t) => t.id)].filter((t) => canPlay(lib.trackById.get(t))); if (ids.length) usePlayer.getState().play(ids[0], ids, { type: 'search', id: `Era: ${r.era.name}` }); }} rows={rows.map(({ era, albums, singles, cover }) => ({ id: era.id, to: `/eras/${era.id}`, cover, seed: era.name, title: era.name, sub: `${plural(albums.length, 'album')} · ${plural(singles.length, 'single')}` }))} />
+        ? <EntityList play={(id) => { const r = rows.find((x) => x.era.id === id); if (!r) return; const ids = [...r.albums.flatMap((a) => a.trackIds), ...r.singles.map((t) => t.id)].filter((t) => canPlay(lib.trackById.get(t))); if (ids.length) usePlayer.getState().play(ids[0], ids, { type: 'search', id: `Era: ${r.era.name}` }); }} rows={rows.map(({ era, albums, singles, cover }) => ({ id: era.id, to: `/eras/${era.id}`, cover, seed: era.name, title: era.name, sub: `${plural(albums.length, 'album')} · ${plural(singles.length, 'single')}`, menu: menu.onContextMenu(eraItems({ era, albums, singles }), `Actions for ${era.name}`, era.id) }))} />
         : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
             {rows.map(({ era, albums, singles, cover }) => (
-              <Link key={era.id} to={`/eras/${era.id}`} className="bt-tile group block">
+              <Link key={era.id} to={`/eras/${era.id}`} className="bt-tile group block" onContextMenu={(e) => menu.onContextMenu(eraItems({ era, albums, singles }), `Actions for ${era.name}`, era.id)(e)}>
                 <Cover hash={cover} seed={era.name} className="transition-transform group-hover:scale-[1.02]" />
                 <div className="bt-cap-t mt-2 truncate text-sm font-medium">{era.name}</div>
                 <div className="bt-cap text-xs text-muted">{plural(albums.length, 'album')} · {plural(singles.length, 'single')}</div>
               </Link>))}
           </div>}
+      {menu.element}
     </div>
   );
 }

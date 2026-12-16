@@ -24,11 +24,13 @@ export interface MergePlan {
 /** Several tracks that stay separate (own title, own album) but are the same song: the others share the keeper's audio, votes and rating. */
 export interface SharePlan { keepId: string; patches: { id: string; patch: Partial<TrackData> }[]; summary: string[] }
 
-export function planShareVersions(lib: Library, keepId: string, otherIds: string[]): SharePlan | null {
+/** `shareAudio: false` is for a different recording of the song (a remix, a remaster, a live version): it keeps its own audio file. */
+export function planShareVersions(lib: Library, keepId: string, otherIds: string[], opts: { shareAudio?: boolean } = {}): SharePlan | null {
+  const shareAudio = opts.shareAudio !== false;
   const keep = lib.trackById.get(keepId);
   const others = uniq(otherIds).filter((id) => id !== keepId).flatMap((id) => lib.trackById.get(id) ?? []);
   if (!keep || !others.length) return null;
-  const source = keep.file ? keep : others.find((t) => t.file);
+  const source = !shareAudio ? undefined : keep.file ? keep : others.find((t) => t.file);
   const summary: string[] = [];
   const patches = others.map((t) => {
     const patch: Partial<TrackData> = { versionOf: keepId };
@@ -38,7 +40,8 @@ export function planShareVersions(lib: Library, keepId: string, otherIds: string
   summary.push(`${others.map((t) => `“${t.title}”`).join(', ')} stay${others.length === 1 ? 's' : ''} as ${others.length === 1 ? 'a track' : 'tracks'} of their own, with their own title and album`);
   summary.push(`they count as other recordings of “${keep.title}”: votes, thumbs and rating are shared, and they are not asked about twice in Rank`);
   if (source) summary.push(`they all play the audio file of “${source.title}”`);
-  else summary.push('none of them has audio yet, so nothing is shared yet (they will share it once one gets a file)');
+  else if (shareAudio) summary.push('none of them has audio yet, so nothing is shared yet (they will share it once one gets a file)');
+  else summary.push('each keeps its own audio file');
   return { keepId, patches, summary };
 }
 
@@ -51,7 +54,7 @@ export function suggestKeeper(tracks: Track[]): Track {
 }
 
 /** `raw` returns a track as stored (a derived track's `cover` may be its album's, which must not become the track's own). */
-export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: (id: string) => Partial<TrackData> | undefined = () => undefined, opts: { keepSingle?: boolean } = {}): MergePlan | null {
+export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: (id: string) => Partial<TrackData> | undefined = () => undefined, opts: { keepSingle?: boolean; /** the albums the surviving track stays on (default: every album any of the copies was on) */ albumIds?: string[] } = {}): MergePlan | null {
   const keep = lib.trackById.get(keepId);
   const drops = uniq(dropIds).filter((id) => id !== keepId).flatMap((id) => lib.trackById.get(id) ?? []);
   if (!keep || !drops.length) return null;
@@ -75,7 +78,11 @@ export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: 
   if (!keep.file && withFile) Object.assign(fields, { file: withFile.file, bitrate: withFile.bitrate, audioCheck: withFile.audioCheck ?? null });
   const albums = [...(keep.albums ?? [])];
   for (const d of drops) for (const l of d.albums ?? []) if (!albums.some((a) => a.albumId === l.albumId)) albums.push({ ...l });
-  fields.albums = albums;
+  // the albums the track is NOT kept on: it leaves their tracklists too, instead of being pointed at
+  const leave = new Set<string>();
+  if (opts.albumIds) { const keepAlbums = new Set(opts.albumIds); for (const a of albums) if (!keepAlbums.has(a.albumId)) leave.add(a.albumId); }
+  fields.albums = albums.filter((a) => !leave.has(a.albumId));
+  if (leave.size) summary.push(`leaves ${leave.size} album${leave.size === 1 ? '' : 's'} you did not tick`);
   if (links.spotifyUrls.length) summary.push(`${links.spotifyUrls.length + 1} Spotify links kept (the first one plays)`);
   if (!keep.file && withFile) summary.push('takes the audio of the other track');
   if (albums.length > (keep.albums ?? []).length) summary.push('joins the albums of the other track');
@@ -90,10 +97,11 @@ export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: 
   const mapList = (ids: string[]) => uniq(ids.map(remap));
   const changed = (a: string[], b: string[]) => a.length !== b.length || a.some((x, i) => x !== b[i]);
 
-  for (const r of [...lib.releases, ...(lib.singleReleases ?? [])]) { const next = mapList(r.trackIds ?? []); if (changed(r.trackIds ?? [], next)) patches.push({ table: 'releases', id: r.id, patch: { trackIds: next } }); }
+  const without = (ids: string[]) => ids.filter((id) => id !== keepId && !dropSet.has(id));
+  for (const r of [...lib.releases, ...(lib.singleReleases ?? [])]) { const next = leave.has(r.albumId) ? without(r.trackIds ?? []) : mapList(r.trackIds ?? []); if (changed(r.trackIds ?? [], next)) patches.push({ table: 'releases', id: r.id, patch: { trackIds: next } }); }
   for (const a of lib.albums) {
     const order = (a as { trackOrder?: string[] }).trackOrder;
-    if (order) { const next = mapList(order); if (changed(order, next)) patches.push({ table: 'albums', id: a.id, patch: { trackOrder: next } }); }
+    if (order) { const next = leave.has(a.id) ? without(order) : mapList(order); if (changed(order, next)) patches.push({ table: 'albums', id: a.id, patch: { trackOrder: next } }); }
   }
   for (const p of lib.playlists) {
     const next = mapList(p.trackIds ?? []);
@@ -136,7 +144,7 @@ export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: 
   // a dropped single (a track on no album) that merges into a song on an album stays a single: a release marked single on that album
   const newReleases: ReleaseData[] = [];
   if (opts.keepSingle) {
-    const albumId = albums[0]?.albumId;
+    const albumId = fields.albums?.[0]?.albumId;
     const singles = drops.filter((d) => !d.albumId);
     const have = new Set((lib.singleReleases ?? []).filter((r) => r.albumId === albumId && r.trackIds.includes(keepId)).map((r) => r.id));
     if (albumId && singles.length && !have.size) {

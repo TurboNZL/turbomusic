@@ -10,8 +10,8 @@ const SWIPE = 112;
 
 /**
  * A volume control for when the player bar is hidden: it sets the same volume as the bar's slider (previews, Rank, other sounds).
- * A mouse resting on it opens a slider to its left, and a press mutes and unmutes. On a touch screen a tap mutes too, and a finger
- * that slides sideways from the button turns it into that slider for as long as it is held.
+ * A press mutes and unmutes (with a mouse or a finger); sliding sideways from the button turns it into a slider for as long as it is held.
+ * The slider never opens on hover alone (owner, 16 Dec); the keyboard focus still opens it.
  */
 export function VolumeButton() {
   const volume = usePlayer((s) => s.volume), setVolume = usePlayer((s) => s.setVolume);
@@ -23,8 +23,6 @@ export function VolumeButton() {
   const open = hover || drag;
   return (
     <div className="bt-vol relative flex items-center" data-open={open || undefined}
-      onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHover(true); }}
-      onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(false); }}
       onFocus={(e) => { if ((e.target as Element).matches(':focus-visible')) setHover(true); }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHover(false); }}>
       <div className={cn('bt-vol-track flex shrink-0 items-center overflow-hidden rounded-full bg-raised transition-[width,opacity,margin] duration-200 ease-out', open ? 'mr-1 w-32 opacity-100' : 'pointer-events-none w-0 opacity-0')}>
         <input type="range" aria-label="Volume" tabIndex={open ? 0 : -1} className="bt-range bt-hit mx-3 w-[6.5rem] shrink-0" style={{ '--p': `${volume * 100}%` } as React.CSSProperties} min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />

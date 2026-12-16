@@ -61,7 +61,7 @@ export function EntityHealthDialog({ target, onClose }: { target: string; onClos
         <div className="min-w-0 flex-1">
           <div className="text-base font-semibold">{bad.length ? `${bad.length} thing${bad.length === 1 ? '' : 's'} to look at` : 'Everything looks complete'}</div>
           <div className="text-xs text-muted">{passing} of {total} checks pass</div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-all', bad.length ? 'bg-warn' : 'bg-good')} style={{ width: `${pct}%` }} /></div>
+          <div className="bt-glassbar mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-all', bad.length ? 'bg-warn' : 'bg-good')} style={{ width: `${pct}%` }} /></div>
         </div>
       </div>
       {(kind === 'album' || kind === 'track') && (() => {

@@ -1,4 +1,4 @@
-import { KitGlass, useKitGlass } from './KitGlass.tsx';
+import { KitGlass } from './KitGlass.tsx';
 import { Disc3, FileAudio, Link2, Music2, ShieldCheck, Tags } from 'lucide-react';
 import type { Library } from '../lib/derive.ts';
 import { cn } from '../lib/cn.ts';
@@ -25,10 +25,9 @@ const toneBg = (v: number) => (v >= 0.9 ? 'bg-good' : v >= 0.6 ? 'bg-warn' : 'bg
 
 export function HealthHero({ lib, problems, total }: { lib: Library; problems: number; total: number }) {
   const metrics = healthMetrics(lib), score = healthScore(lib);
-  const glass = useKitGlass(); // Liquid Glass: the card is the dock's glass, the bars the kit's slider glass, the ring the kit's glass
   const R = 52, C = 2 * Math.PI * R;
   return (
-    <section className={cn('card relative overflow-hidden p-5', glass && 'bt-glasspanel')}>
+    <section className="card relative overflow-hidden p-5">
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" aria-hidden />
       <div className="relative flex flex-wrap items-center gap-6">
         <div data-glass-host="" className="relative h-36 w-36 shrink-0 rounded-full" role="img" aria-label={`Library health ${pct(score)} percent`}>
@@ -45,10 +44,7 @@ export function HealthHero({ lib, problems, total }: { lib: Library; problems: n
             {metrics.map((m) => (
               <div key={m.id} className="min-w-0">
                 <div className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-medium"><m.icon size={13} className="text-muted" />{m.label}</span><span className="tabular-nums text-muted">{m.of} · {pct(m.value)}%</span></div>
-                {glass
-                  // Liquid Glass: the bar is drawn by the kit's slider glass (the engine runs it on every .bt-range), read-only
-                  ? <div className="pointer-events-none mt-1" aria-hidden><input type="range" className="bt-range w-full" min={0} max={1} step={0.001} value={m.value} readOnly tabIndex={-1} onChange={() => undefined} style={{ '--p': `${m.value * 100}%` } as React.CSSProperties} /></div>
-                  : <div className="bt-glassbar mt-1 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-[width] duration-700', toneBg(m.value))} style={{ width: `${m.value * 100}%` }} /></div>}
+                <div className="bt-glassbar mt-1 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-[width] duration-700', toneBg(m.value))} style={{ width: `${m.value * 100}%` }} /></div>
               </div>))}
           </div>
         </div>

@@ -225,3 +225,6 @@ html[data-sync="error"] .bt-brand img { border-radius: 50%; outline: 2px solid h
 
 /* menus never scroll sideways (a long row made a horizontal bar on the Stats menu) */
 .bt-menu { overflow-x: hidden; }
+
+/* Health: the catalogue chips wear the dock's glass colour (not the darker kit tile), keeping their hover (owner, 16 Dec) */
+:is(html, div)[data-ui="liquid"] .bt-glasstile { background: var(--lg-sheen), var(--lg-fill); }
