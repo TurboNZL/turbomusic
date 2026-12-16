@@ -82,21 +82,21 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
   }, [focus, present]);
 
   return (
-    <div className="divide-y divide-line/60 [container-type:inline-size]">
+    <div className="divide-y divide-line/50 [container-type:inline-size]">
       {tracks.map((t, i) => (
         <div key={t.id}>
         {above?.(t, i)}
-        <div data-track-id={t.id} data-selected={sel.has(t.id) || undefined} className={cn('bt-row group flex items-center gap-2 px-2 sm:gap-3 sm:px-3', current === t.id && 'bt-row-current')} style={{ paddingBlock: 'var(--row-y)' }}
+        <div data-track-id={t.id} data-selected={sel.has(t.id) || undefined} className={cn('bt-row group flex items-center gap-2 px-2 sm:gap-3 sm:px-3', covers && 'hover:bg-raised/60', current === t.id && 'bt-row-current')} style={{ paddingBlock: covers ? '0.5rem' : 'var(--row-y)' }}
           onContextMenu={(e) => menu.onContextMenu(itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`, t.id)(e)}
           // double-click anywhere on the row that is not a button, link or field plays it
           onDoubleClick={(e) => { if ((e.target as Element).closest('a, button, input, select, textarea, [role="menu"]') || !canPlay(t)) return; window.getSelection()?.removeAllRanges(); playRow(t.id); }}>
           {covers ? <>
             {numbered && <span className={cn('w-4 shrink-0 text-center text-xs text-muted sm:w-6 sm:text-sm', current === t.id && 'text-accent')}>{i + 1}</span>}
             {/* the cover is the play button: the Play glyph appears over it on hover or focus (and a tap on a phone plays) */}
-            <button className="relative block w-10 shrink-0 overflow-hidden leading-none disabled:cursor-not-allowed" style={{ borderRadius: 'min(var(--radius, 0.5rem), 22%)' }} disabled={!canPlay(t)} aria-label={canPlay(t) ? `Play ${t.title}` : 'No audio file yet'}
+            <button className="relative block w-11 shrink-0 overflow-hidden leading-none disabled:cursor-not-allowed" style={{ borderRadius: 'var(--cover-r)' }} disabled={!canPlay(t)} aria-label={canPlay(t) ? `Play ${t.title}` : 'No audio file yet'}
               onClick={() => playRow(t.id)} title={canPlay(t) ? 'Play' : 'No audio file yet'}>
               <Cover hash={singleCovers ? t.singleCover ?? t.cover : t.cover} seed={t.albumTitle ?? t.title} className="w-full" framed>
-                {canPlay(t) && <span className="absolute inset-0 grid place-items-center bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"><Play size={16} fill="currentColor" /></span>}
+                {canPlay(t) && <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"><Play size={16} fill="currentColor" /></span>}
               </Cover>
             </button>
           </> : (

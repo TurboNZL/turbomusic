@@ -213,6 +213,8 @@ html[data-sync="error"] .bt-brand img { border-radius: 50%; outline: 2px solid h
    cover plus the gap around it, so a cover never sits against a much rounder edge (owner, 14 Dec). */
 :root { --cover-r: clamp(2px, calc(var(--radius, 0.5rem) * 0.3), 6px); }
 .bt-row:has(.bt-cover:not([data-kind="artist"])) { border-radius: calc(var(--cover-r) + 6px); }
+/* rows inside a divided list are flat: a rounded row bends its own separator line away at the corners (owner, 16 Dec) */
+.divide-y > .bt-row:has(.bt-cover) { border-radius: 0; }
 .bt-tile:has(.bt-cover:not([data-kind="artist"])) { border-radius: calc(var(--cover-r) + 8px); }
 
 /* Text in rating chips is centred on the letters themselves, not on the font's line box, so it sits in the middle in every look
