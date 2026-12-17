@@ -45,10 +45,12 @@ class PlaybackService : MediaLibraryService() {
     private var cache: SimpleCache? = null
     private var fx: AudioFx? = null
     private var focus: FocusKeeper? = null
+    private lateinit var resume: ResumeStore
 
     override fun onCreate() {
         super.onCreate()
         library = ServerLibrary(ServerPrefs(this))
+        resume = ResumeStore(this)
         // Everything played is kept on the phone (512 MB, oldest dropped first): replaying a track, or seeking back in it, does not download it again
         val simpleCache = SimpleCache(File(cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024), StandaloneDatabaseProvider(this))
         cache = simpleCache
@@ -71,14 +73,18 @@ class PlaybackService : MediaLibraryService() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
             .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(), false) // audio focus is FocusKeeper's: Play must also work during a call
             .setHandleAudioBecomingNoisy(true)
+            // keep the CPU and Wi-Fi awake while a song streams with the screen off (without it playback stopped now and then in the pocket or in the car)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         focus = FocusKeeper(this, player)
         // Next and Previous are always offered (notification, lock screen, headset, car). When the app's player has nothing after the current
         // track (its window is only a dozen tracks, and a track only the page can play ends it) the page, which owns the queue, decides what is next.
         val offered = object : ForwardingPlayer(player) {
             private val always = setOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-            override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands().buildUpon().apply { always.forEach { add(it) } }.build()
-            override fun isCommandAvailable(command: Int): Boolean = command in always || super.isCommandAvailable(command)
+            // Android Auto draws "back 10 s / forward 10 s" instead of Previous / Next when it is allowed to seek by a step, so those two are never offered
+            private val never = setOf(Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD)
+            override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands().buildUpon().apply { always.forEach { add(it) }; never.forEach { remove(it) } }.build()
+            override fun isCommandAvailable(command: Int): Boolean = if (command in never) false else command in always || super.isCommandAvailable(command)
             override fun seekToNext() { if (hasNextMediaItem()) super.seekToNext() else NativeAudio.requestNext() }
             override fun seekToNextMediaItem() = seekToNext()
             override fun seekToPrevious() { if (currentPosition > 3000 || hasPreviousMediaItem()) super.seekToPrevious() else NativeAudio.requestPrevious() }
@@ -91,6 +97,11 @@ class PlaybackService : MediaLibraryService() {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { effects.attach(audioSessionId) }
         })
         effects.attach(player.audioSessionId)
+        // remember the queue so Android Auto / a headset can start it again when the app's page is not open
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { resume.save(player) }
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) resume.save(player) }
+        })
         // tapping the notification opens the app
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // the notification's small icon: the default is Media3's generic play-in-a-circle, which One UI shows as is
@@ -104,6 +115,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
+        session?.player?.let { resume.save(it) }
         session?.run { player.release(); release() }
         session = null
         AudioFx.current = null
@@ -171,6 +183,12 @@ class PlaybackService : MediaLibraryService() {
                 val item = if (mediaId.startsWith("t/")) lib.track(mediaId.split('/')[1])?.let { trackItem(it, mediaId.split('/', limit = 3).getOrElse(2) { "" }) } else folder(mediaId, mediaId)
                 if (item == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) else LibraryResult.ofItem(item, null)
             }
+
+        // Auto (or a headset) pressed Play with nothing loaded: carry on with what was playing last
+        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val saved = resume.load()
+            return if (saved != null) Futures.immediateFuture(saved) else Futures.immediateFailedFuture(UnsupportedOperationException("nothing played yet"))
+        }
 
         // Android Auto asks to play one track: queue the whole album / playlist from it, like the app does
         override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {

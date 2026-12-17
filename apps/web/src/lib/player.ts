@@ -98,7 +98,7 @@ let artUrl: string | null = null;
 let native = false;
 /** files the app's player could not play: those go through the page's own <audio> instead */
 const nativeBad = new Set<string>();
-const NATIVE_AHEAD = 12;
+const NATIVE_AHEAD = 40; // a long window: with the page asleep (car, pocket) the app's player carries on by itself for this many songs
 let refreshNative: () => void = () => {};
 let preloadSoon: () => void = () => {};
 /** true when the playing file is (nearly) fully in the browser's buffer, or at least 90 s ahead of the playhead is */
