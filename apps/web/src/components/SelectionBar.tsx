@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckSquare, EyeOff, Eye, GitMerge, ListEnd, ListMusic, ListStart, Play, Shuffle, Trash2, X } from 'lucide-react';
 import { shuffleWithRules } from '@turbomusic/core';
@@ -33,6 +33,7 @@ export function TrackSelectionBar({ sel, total, allowDelete = false }: { sel: Se
   const { play, enqueue } = usePlayer.getState();
   const label = useStore((s) => s.settings.deviceName); void label;
   const [pl, setPl] = useState(false);
+  const plBtn = useRef<HTMLButtonElement>(null);
   const ids = sel.ordered;
   const playable = ids.filter((id) => canPlay(lib.trackById.get(id)));
   const run = (fn: () => void) => () => { fn(); };
@@ -43,8 +44,9 @@ export function TrackSelectionBar({ sel, total, allowDelete = false }: { sel: Se
       <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!playable.length} onClick={run(() => [...playable].reverse().forEach((id) => enqueue(id, 'next', 'Selection')))}><ListStart size={14} />Next</button>
       <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={!playable.length} onClick={run(() => playable.forEach((id) => enqueue(id, 'last', 'Selection')))}><ListEnd size={14} />Queue</button>
       <span className="relative">
-        <button type="button" data-menu-trigger className={`btn !px-2.5 !py-1 text-xs ${pl ? 'btn-accent' : ''}`} aria-expanded={pl} onClick={() => setPl(!pl)}><ListMusic size={14} />Playlist</button>
-        {pl && <div className="bt-menu absolute bottom-full left-1/2 z-10 mb-2 w-64 -translate-x-1/2 rounded-theme shadow-lg" role="menu"><PlaylistFlyout trackIds={ids} /></div>}
+        <button type="button" ref={plBtn} data-menu-trigger className={`btn !px-2.5 !py-1 text-xs ${pl ? 'btn-accent' : ''}`} aria-expanded={pl} onClick={() => setPl(!pl)}><ListMusic size={14} />Playlist</button>
+        {/* a portal of its own: inside the bar (also a glass panel) the page could not show through it */}
+        {pl && plBtn.current && createPortal((() => { const r = plBtn.current!.getBoundingClientRect(); return <div data-keepsel className="bt-menu fixed z-[60] w-64 rounded-theme shadow-lg" role="menu" style={{ left: Math.max(8, Math.min(window.innerWidth - 264, r.left + r.width / 2 - 128)), bottom: window.innerHeight - r.top + 8 }}><PlaylistFlyout trackIds={ids} /></div>; })(), document.body)}
       </span>
       {ids.length >= 2 && <button type="button" className="btn !px-2.5 !py-1 text-xs" title="Merge these songs with their other copies" onClick={() => { useEditor.getState().open({ kind: 'merge-tracks', id: ids.join(',') }); }}><GitMerge size={14} />Merge</button>}
       {allowDelete && <button type="button" className="btn !px-2.5 !py-1 text-xs text-bad" onClick={() => useEditor.getState().open({ kind: 'delete-tracks', id: ids.join(',') })}><Trash2 size={14} />Delete</button>}

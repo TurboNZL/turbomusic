@@ -45,7 +45,8 @@ export function useSelection(order: string[]): Selection {
   // a click on empty space (anything that is not a rating badge, the selection bar or a menu) lets go of the selection
   useEffect(() => {
     if (!ids.size) return;
-    const away = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.('[data-keepsel], [role="menu"], [role="dialog"]')) clear(); };
+    // the path is read from the event itself: a button that removed itself on this click ("All N" after select-all) is already detached, so `target.closest` would find nothing
+    const away = (e: MouseEvent) => { const keep = e.composedPath().some((n) => n instanceof Element && n.matches('[data-keepsel], [role="menu"], [role="dialog"]')); if (!keep) clear(); };
     window.addEventListener('click', away); return () => window.removeEventListener('click', away);
   }, [ids.size, clear]);
   const ordered = useMemo(() => order.filter((x) => ids.has(x)), [order, ids]);

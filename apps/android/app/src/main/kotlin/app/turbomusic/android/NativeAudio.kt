@@ -60,7 +60,7 @@ object NativeAudio {
         .setCustomCacheKey(i.key) // files are addressed by content hash, so a replay comes from the on-phone cache
         .setMediaMetadata(MediaMetadata.Builder().setTitle(i.title).setArtist(i.artist).setAlbumTitle(i.album)
             .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-            .apply { if (withArt) i.art?.let { setArtworkUri(android.net.Uri.parse(it)) } }.build())
+            .apply { if (withArt) ArtProvider.uri(i.art)?.let { setArtworkUri(it) } }.build())
         .build()
 
     /** Runs `block` once the player is connected (connecting also starts the service). */

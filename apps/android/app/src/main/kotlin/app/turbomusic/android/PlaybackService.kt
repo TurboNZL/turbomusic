@@ -109,7 +109,12 @@ class PlaybackService : MediaLibraryService() {
         // The notification and lock-screen cover is fetched by the session's bitmap loader, whose default has no way to send the Access service token,
         // so behind Cloudflare Access it got the login page and no picture. It uses the player's own upstream (same headers) on its own thread.
         val artLoader = DataSourceBitmapLoader(MoreExecutors.listeningDecorator(Executors.newFixedThreadPool(2)), upstream)
-        session = MediaLibrarySession.Builder(this, offered, Callback()).setSessionActivity(open).setBitmapLoader(ArtLoader(artLoader)).build()
+        // Android Auto keeps the Previous / Next slots empty rather than filling them with other buttons (docs: "Reserve unused space")
+        val reserved = Bundle().apply {
+            putBoolean(androidx.media3.session.MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_PREV, true)
+            putBoolean(androidx.media3.session.MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true)
+        }
+        session = MediaLibrarySession.Builder(this, offered, Callback()).setSessionExtras(reserved).setSessionActivity(open).setBitmapLoader(ArtLoader(artLoader)).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -133,14 +138,14 @@ class PlaybackService : MediaLibraryService() {
 
     private fun folderWithArt(id: String, title: String, subtitle: String?, cover: String?, type: Int) = MediaItem.Builder().setMediaId(id).setMediaMetadata(
         MediaMetadata.Builder().setTitle(title).setArtist(subtitle).setIsBrowsable(true).setIsPlayable(false).setMediaType(type)
-            .apply { cover?.let { setArtworkUri(android.net.Uri.parse(library.fileUrl(it))) } }.build()).build()
+            .apply { cover?.let { setArtworkUri(ArtProvider.uri(library.fileUrl(it))) } }.build()).build()
 
     private fun trackItem(t: Track, context: String) = MediaItem.Builder()
         .setMediaId("t/${t.id}/$context")
         .setUri(library.fileUrl(t.file))
         .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artistName).setAlbumTitle(t.albumTitle)
             .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-            .apply { t.cover?.let { setArtworkUri(android.net.Uri.parse(library.fileUrl(it))) } }.build())
+            .apply { t.cover?.let { setArtworkUri(ArtProvider.uri(library.fileUrl(it))) } }.build())
         .build()
 
     private fun tracksOf(context: String, lib: LibraryIndex): List<Track> = when {

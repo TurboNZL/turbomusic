@@ -53,6 +53,12 @@
             </intent-filter>
         </service>
 
+        <!-- covers for Android Auto: it only reads artwork from content:// URIs (see ArtProvider) -->
+        <provider android:name=".ArtProvider" android:authorities="app.turbomusic.android.art" android:exported="true" />
+
+        <!-- the small monochrome icon Android Auto shows on media cards -->
+        <meta-data android:name="androidx.car.app.TintableAttributionIcon" android:resource="@drawable/ic_stat_turbomusic" />
+
         <!-- Termux's answer to a command the app asked it to run -->
         <receiver android:name=".TermuxResultReceiver" android:exported="false" />
 
