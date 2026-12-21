@@ -15,7 +15,7 @@ import { api, useStore } from '../lib/store.ts';
 import { cn, fmtBytes } from '../lib/cn.ts';
 import { cacheBytes, removeAudio } from '../lib/files.ts';
 import { AliasesManager, DefaultImages, PlaybackRules, ReleaseNamesManager, Vocabulary } from '../components/SettingsExtras.tsx';
-import { AppearanceLayout, WallpaperCard } from '../components/AppearanceCard.tsx';
+import { AppearanceLayout } from '../components/AppearanceCard.tsx';
 import { Section } from '../components/Section.tsx';
 import { ServerAppCard } from '../components/ServerAppCard.tsx';
 import { SpotifyCard } from '../components/SpotifyCard.tsx';
@@ -92,7 +92,6 @@ export function SettingsPage() {
       <Section title="Interface size"><UiScaleCard /></Section>
       {desktop()?.customFrame && <Section title="Window"><WindowButtonsSetting /></Section>}
 
-      <Section title="Wallpaper"><WallpaperCard /></Section>
       </>}
 
       {tab === 'server' && <>
