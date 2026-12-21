@@ -23,7 +23,7 @@ export function Rating({ track, size: _size }: { track: Track; size?: 'sm' | 'md
       <Star size={10} fill="currentColor" className="opacity-60" />
       {/* the label is always centred; the count only takes room once there is one */}
       <span className="bt-chip-text inline-block text-center" style={{ minWidth: '3ch' }}>{label}</span>
-      {comparisons > 0 && <span className={cn('bt-chip-text inline-block text-center font-mono font-normal text-muted', 'w-3.5', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')} style={{ translate: '0 0.9px' }}>{countText}</span>}
+      {comparisons > 0 && <span className={cn('bt-chip-text inline-block text-center font-mono font-normal text-muted', 'w-3.5', countText.length >= 3 ? 'text-[7px]' : countText.length === 2 ? 'text-[8.5px]' : 'text-[10px]')}>{countText}</span>}
     </span>
   );
 }

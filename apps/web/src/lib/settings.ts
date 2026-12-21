@@ -33,6 +33,8 @@ export interface DeviceSettings {
   /** picture behind the page; the picture itself is kept apart (turbothemes keeps it in localStorage) */
   wallpaper: boolean;
   wallpaperDarkness: number;
+  /** Appearance: every choice applies at once instead of waiting for a click on the preview */
+  appearanceAuto: boolean;
   wallpaperCustom: boolean;
   /** the Storage limiter: off by default. When on, locally cached audio stops at `storageLimitMb` */
   storageLimitOn: boolean;
@@ -149,7 +151,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', packsToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqSoft: 0, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, playlistSync: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', packsToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, appearanceAuto: false, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqSoft: 0, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, playlistSync: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   moveFeedbackSettings(s as DeviceSettings & Record<string, unknown>);
   s.eqBands = cleanBands(s.eqBands);

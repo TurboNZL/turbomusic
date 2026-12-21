@@ -191,7 +191,9 @@ export function AppearancePanel() {
   // what is in use changed from elsewhere (an update, another tab): start the draft again from it
   useEffect(() => { setDraft(draftOf(useStore.getState().settings)); }, [settings.theme, settings.ui, settings.layout, settings.wallpaper, settings.wallpaperDarkness, settings.wallpaperCustom]);
   const changed = !sameDraft(draft, live);
-  const stage = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+  const auto = !!settings.appearanceAuto;
+  // with "apply as I choose" on, a choice goes straight to the app as well as to the preview
+  const stage = (p: Partial<Draft>) => { const next = { ...draft, ...p }; setDraft(next); if (auto && !sameDraft(next, live)) updateSettings({ ...next }); };
   const apply = () => { if (changed) updateSettings({ ...draft }); };
   const [tone, setTone] = useState<Tone>(() => (resolveTheme(settings.theme).dark === false ? 'light' : 'dark'));
   const flip = (next: Tone) => {
@@ -222,7 +224,8 @@ export function AppearancePanel() {
             <PreviewApp theme={hover.theme ?? draft.theme} ui={effectiveUi(shownUi) as UiStyleId} layout={hover.layout ?? draft.layout} wall={{ on: draft.wallpaper, darkness: draft.wallpaperDarkness, custom: draft.wallpaperCustom }} />
             {changed && <span className="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-fg shadow">Different from what you use: click to apply</span>}
           </div>
-          {changed && <div className="mt-1.5 flex justify-end"><button type="button" className="btn btn-ghost !py-1 text-xs" onClick={() => setDraft(live)}>Discard these changes</button></div>}
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-muted"><input type="checkbox" checked={auto} onChange={(e) => { updateSettings({ appearanceAuto: e.target.checked }); if (e.target.checked && changed) updateSettings({ ...draft }); }} />Apply each choice as I make it</label>
+          {changed && !auto && <div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className="btn btn-accent justify-center" onClick={apply}>Apply</button><button type="button" className="btn justify-center" onClick={() => setDraft(live)}>Discard</button></div>}
           <p className="mt-1.5 hidden h-[4.25rem] overflow-hidden text-xs leading-snug text-muted lg:block" aria-live="polite"><span className="font-medium text-fg">{lookDef?.label}.</span> {lookDef?.description} {layoutDef ? <span>Layout: {layoutDef.label}.</span> : null}</p>
         </div>
         {/* The choices are drawn in a fixed face and fixed sizes, whatever look is active, so picking one never moves them or the page. */}

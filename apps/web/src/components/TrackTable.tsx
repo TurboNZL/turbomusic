@@ -1,6 +1,6 @@
 import { useLibrary } from '../lib/derive.ts';
 import { sourceLabel } from '../lib/sourceLabel.ts';
-import { useEffect } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownToLine, Info, ListEnd, ListStart, MoreHorizontal, Pencil, Play } from 'lucide-react';
@@ -83,9 +83,12 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
 
   return (
     <div className="divide-y divide-line/50 [container-type:inline-size]">
-      {tracks.map((t, i) => (
-        <div key={t.id}>
-        {above?.(t, i)}
+      {tracks.map((t, i) => {
+        // A row with nothing above or below it is a direct child of the list, exactly as in EntityList (Albums), so every look's first/last-row
+        // rules treat the lists alike; only a row that carries extra content gets a wrapper to hold it.
+        const top = above?.(t, i), bottom = below?.(t, i);
+        const wrap = (row: ReactNode) => (top || bottom ? <div key={t.id}>{top}{row}{bottom}</div> : <Fragment key={t.id}>{row}</Fragment>);
+        return wrap(
         <ListRow data-track-id={t.id} covers={covers} selected={sel.has(t.id)} current={current === t.id}
           onContextMenu={(e) => menu.onContextMenu(itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`, t.id)(e)}
           // double-click anywhere on the row that is not a button, link or field plays it
@@ -128,10 +131,8 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
             {!t.albumId && t.releaseDate && <> · {fmtDate(t.releaseDate)}</>}
             {t.alsoOn.length > 0 && <span className="ml-1.5 rounded-full border border-line px-1.5 text-[10px] text-muted" title={`Also on: ${t.alsoOn.map((a) => a.title).join(', ')}`}>also on {t.alsoOn.length === 1 ? t.alsoOn[0].title : `${t.alsoOn.length} albums`}</span>}
           </div>
-        </ListRow>
-        {below?.(t, i)}
-        </div>
-      ))}
+        </ListRow>);
+      })}
       {menu.element}
       {selectable && <TrackSelectionBar sel={sel} total={ids.length} allowDelete={allowDelete} />}
       {!tracks.length && <div className="p-6 text-center text-sm text-muted">No tracks.</div>}

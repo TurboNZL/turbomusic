@@ -55,7 +55,7 @@ export function BackupCard() {
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <h3 className="flex items-center gap-2 font-medium"><Database size={16} />Database</h3>
+        <h3 className="flex items-center gap-2 font-medium"><Database size={16} />TurboMusic database</h3>
         <p className="text-sm text-muted">Your library without the audio: tracks, albums, artists, votes, bios, playlists. Small, so back it up often.</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn" disabled={!configured} onClick={() => download('database')} title={configured ? 'A SQLite file straight from the server' : 'Needs a server'}><Download size={15} />Download from server (.db)</button>
@@ -73,7 +73,7 @@ export function BackupCard() {
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
-        <h3 className="flex items-center gap-2 font-medium"><FolderArchive size={16} />Data folder</h3>
+        <h3 className="flex items-center gap-2 font-medium"><FolderArchive size={16} />TurboMusic data files</h3>
         <p className="text-sm text-muted">The audio and image files the server stores, as one .tar archive that any archive tool opens. Large: it can be many gigabytes. Importing checks every file again and adds only what is missing.</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn" disabled={!configured} onClick={() => download('files')}><Download size={15} />Download files (.tar)</button>
