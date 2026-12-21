@@ -13,7 +13,7 @@ import { Rating } from './Rating.tsx';
 import { useMenu } from './Menu.tsx';
 import { useTrackMenuItems } from './TrackMenu.tsx';
 import { ArtistLinks } from './ArtistLinks.tsx';
-import { Cover } from './Cover.tsx';
+import { ListRow, CoverPlay } from './ListRow.tsx';
 import { fmtDate } from './SingleCard.tsx';
 import { statsPath } from '../lib/entityStats.ts';
 import { isInteractive, useSelection } from '../lib/useSelection.ts';
@@ -86,51 +86,49 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
       {tracks.map((t, i) => (
         <div key={t.id}>
         {above?.(t, i)}
-        <div data-track-id={t.id} data-selected={sel.has(t.id) || undefined} className={cn('bt-row group flex items-center gap-2 px-2 sm:gap-3 sm:px-3', covers && 'hover:bg-raised/60', current === t.id && 'bt-row-current')} style={{ paddingBlock: covers ? '0.5rem' : 'var(--row-y)' }}
+        <ListRow data-track-id={t.id} covers={covers} selected={sel.has(t.id)} current={current === t.id}
           onContextMenu={(e) => menu.onContextMenu(itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`, t.id)(e)}
           // double-click anywhere on the row that is not a button, link or field plays it
-          onDoubleClick={(e) => { if ((e.target as Element).closest('a, button, input, select, textarea, [role="menu"]') || !canPlay(t)) return; window.getSelection()?.removeAllRanges(); playRow(t.id); }}>
-          {covers ? <>
+          onDoubleClick={(e) => { if ((e.target as Element).closest('a, button, input, select, textarea, [role="menu"]') || !canPlay(t)) return; window.getSelection()?.removeAllRanges(); playRow(t.id); }}
+          lead={covers ? <>
             {numbered && <span className={cn('w-4 shrink-0 text-center text-xs text-muted sm:w-6 sm:text-sm', current === t.id && 'text-accent')}>{i + 1}</span>}
-            {/* the cover is the play button: the Play glyph appears over it on hover or focus (and a tap on a phone plays) */}
-            <button className="relative block w-11 shrink-0 overflow-hidden leading-none disabled:cursor-not-allowed" style={{ borderRadius: 'var(--cover-r)' }} disabled={!canPlay(t)} aria-label={canPlay(t) ? `Play ${t.title}` : 'No audio file yet'}
-              onClick={() => playRow(t.id)} title={canPlay(t) ? 'Play' : 'No audio file yet'}>
-              <Cover hash={singleCovers ? t.singleCover ?? t.cover : t.cover} seed={t.albumTitle ?? t.title} className="w-full" framed>
-                {canPlay(t) && <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"><Play size={16} fill="currentColor" /></span>}
-              </Cover>
-            </button>
+            <CoverPlay hash={singleCovers ? t.singleCover ?? t.cover : t.cover} seed={t.albumTitle ?? t.title} label={t.title} onPlay={() => playRow(t.id)} disabled={!canPlay(t)} />
           </> : (
           <button className="relative w-4 shrink-0 text-center text-xs text-muted disabled:cursor-not-allowed sm:w-6 sm:text-sm" disabled={!canPlay(t)}
             onClick={() => playRow(t.id)} title={canPlay(t) ? 'Play' : 'No audio file yet'}>
             <span className={cn(canPlay(t) && 'group-hover:hidden', current === t.id && canPlay(t) && 'text-accent')}>{numbered ? i + 1 : ''}</span>
             {canPlay(t) && <Play size={14} fill="currentColor" className="mx-auto hidden group-hover:block" />}
           </button>)}
-          <div className="min-w-0 flex-1">
-            <div className={cn('truncate text-sm font-medium', !t.file && 'text-fg/70')}>{t.albumId && !linkTitles ? t.title : <Link to={statsPath('track', t.id)} className="hover:underline" title="Open this single (its stats: it has no album page)">{t.title}</Link>}</div>
-            <div className="truncate text-xs text-muted">
-              <ArtistLinks leads={t.leads} featured={t.featured} />
-              {showAlbum && t.albumTitle && <> · <Link to={`/albums/${t.albumId}`} className="hover:text-fg hover:underline">{t.albumTitle}</Link></>}
-              {!t.albumId && t.releaseDate && <> · {fmtDate(t.releaseDate)}</>}
-              {t.alsoOn.length > 0 && <span className="ml-1.5 rounded-full border border-line px-1.5 text-[10px] text-muted" title={`Also on: ${t.alsoOn.map((a) => a.title).join(', ')}`}>also on {t.alsoOn.length === 1 ? t.alsoOn[0].title : `${t.alsoOn.length} albums`}</span>}
+          cols={<>
+            <div className="hidden w-40 justify-end gap-1 overflow-hidden [@container(min-width:36rem)]:flex">{t.allGenres.slice(0, 2).map((g) => <span key={g} className="chip">{g}</span>)}</div>
+            <span className="hidden w-4 text-muted sm:block" title={t.file && cache[t.file] ? 'Saved on this device' : ''}>{t.file && cache[t.file] && <ArrowDownToLine size={13} />}</span>
+            <div className="hidden w-24 text-right text-xs tabular-nums text-muted [@container(min-width:56rem)]:block" title="Release date">{t.releaseDate ? fmtDate(t.releaseDate) : ''}</div>
+            <div className="hidden w-14 text-right text-xs tabular-nums text-muted [@container(min-width:46rem)]:block">{qualityTier(t.bitrate)}</div>
+          </>}
+          actions={<>
+            <div className="hidden w-28 justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@container(min-width:42rem)]:flex">
+              <button className="p-1 text-muted hover:text-fg" title="Details" onClick={() => edit({ kind: 'track-details', id: t.id })}><Info size={15} /></button>
+              <button className="p-1 text-muted hover:text-fg" title="Edit" onClick={() => edit({ kind: 'track', id: t.id })}><Pencil size={15} /></button>
+              <button className="p-1 text-muted hover:text-fg" title="Play next" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'next', fromLabel)}><ListStart size={15} /></button>
+              <button className="p-1 text-muted hover:text-fg" title="Play last" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last', fromLabel)}><ListEnd size={15} /></button>
             </div>
+            <button data-menu-trigger className="p-1 text-muted hover:text-fg" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id && !!menu.at.btn} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
+          </>}
+          trailing={<>
+            <div className="flex w-[3.8rem] shrink-0 justify-end sm:w-20">{selectable
+              ? <button type="button" data-keepsel aria-pressed={sel.has(t.id)} title="Click to select this song (Shift for a range, Ctrl for several)" onClick={(e) => sel.click(t.id, e)} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
+                  className={cn('inline-flex rounded-full p-0 leading-none', sel.has(t.id) && 'outline outline-2 -outline-offset-1 outline-accent')}><Rating track={t} size="sm" /></button>
+              : <Rating track={t} size="sm" />}</div>
+            {extra?.(t, i)}
+          </>}>
+          <div className={cn('truncate text-sm font-medium', !t.file && 'text-fg/70')}>{t.albumId && !linkTitles ? t.title : <Link to={statsPath('track', t.id)} className="hover:underline" title="Open this single (its stats: it has no album page)">{t.title}</Link>}</div>
+          <div className="truncate text-xs text-muted">
+            <ArtistLinks leads={t.leads} featured={t.featured} />
+            {showAlbum && t.albumTitle && <> · <Link to={`/albums/${t.albumId}`} className="hover:text-fg hover:underline">{t.albumTitle}</Link></>}
+            {!t.albumId && t.releaseDate && <> · {fmtDate(t.releaseDate)}</>}
+            {t.alsoOn.length > 0 && <span className="ml-1.5 rounded-full border border-line px-1.5 text-[10px] text-muted" title={`Also on: ${t.alsoOn.map((a) => a.title).join(', ')}`}>also on {t.alsoOn.length === 1 ? t.alsoOn[0].title : `${t.alsoOn.length} albums`}</span>}
           </div>
-          <div className="hidden w-40 justify-end gap-1 overflow-hidden [@container(min-width:36rem)]:flex">{t.allGenres.slice(0, 2).map((g) => <span key={g} className="chip">{g}</span>)}</div>
-          <span className="hidden w-4 text-muted sm:block" title={t.file && cache[t.file] ? 'Saved on this device' : ''}>{t.file && cache[t.file] && <ArrowDownToLine size={13} />}</span>
-          <div className="hidden w-24 text-right text-xs tabular-nums text-muted [@container(min-width:56rem)]:block" title="Release date">{t.releaseDate ? fmtDate(t.releaseDate) : ''}</div>
-          <div className="hidden w-14 text-right text-xs tabular-nums text-muted [@container(min-width:46rem)]:block">{qualityTier(t.bitrate)}</div>
-          <div className="hidden w-28 justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@container(min-width:42rem)]:flex">
-            <button className="p-1 text-muted hover:text-fg" title="Details" onClick={() => edit({ kind: 'track-details', id: t.id })}><Info size={15} /></button>
-            <button className="p-1 text-muted hover:text-fg" title="Edit" onClick={() => edit({ kind: 'track', id: t.id })}><Pencil size={15} /></button>
-            <button className="p-1 text-muted hover:text-fg" title="Play next" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'next', fromLabel)}><ListStart size={15} /></button>
-            <button className="p-1 text-muted hover:text-fg" title="Play last" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last', fromLabel)}><ListEnd size={15} /></button>
-          </div>
-          <button data-menu-trigger className="p-1 text-muted hover:text-fg" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id && !!menu.at.btn} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
-          <div className="flex w-[3.8rem] shrink-0 justify-end sm:w-20">{selectable
-            ? <button type="button" data-keepsel aria-pressed={sel.has(t.id)} title="Click to select this song (Shift for a range, Ctrl for several)" onClick={(e) => sel.click(t.id, e)} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
-                className={cn('inline-flex rounded-full p-0 leading-none', sel.has(t.id) && 'outline outline-2 -outline-offset-1 outline-accent')}><Rating track={t} size="sm" /></button>
-            : <Rating track={t} size="sm" />}</div>
-          {extra?.(t, i)}
-        </div>
+        </ListRow>
         {below?.(t, i)}
         </div>
       ))}
