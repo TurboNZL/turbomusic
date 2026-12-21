@@ -19,6 +19,23 @@ export interface MergePlan {
   newReleases: ReleaseData[];
   /** what happens, in plain words */
   summary: string[];
+  /** the numbers behind the "After merging" sentence */
+  facts: { lists: number; spotifyLinks: number; keptRating: number; keptComparisons: number; addedComparisons: number; playsMoved: number; playsTotal: number };
+}
+
+/** Pre-release versions (a leak, a demo): the others are tied to the released track, keep their own info and stats and drop out of every list until untied. */
+export interface PreReleasePlan { keepId: string; patches: { id: string; patch: Partial<TrackData> }[]; summary: string[]; warning: string | null }
+export function planPreRelease(lib: Library, keepId: string, otherIds: string[]): PreReleasePlan | null {
+  const keep = lib.trackById.get(keepId);
+  const others = uniq(otherIds).filter((id) => id !== keepId).flatMap((id) => lib.trackById.get(id) ?? []);
+  if (!keep || !others.length) return null;
+  const warning = keep.preReleaseOf ? `“${keep.title}” is itself a pre-release, so this does nothing until you pick the released track.` : null;
+  return {
+    keepId, warning,
+    patches: others.map((t) => ({ id: t.id, patch: { preReleaseOf: keepId } as Partial<TrackData> })),
+    summary: [`${others.map((t) => `“${t.title}”`).join(', ')} ${others.length === 1 ? 'is' : 'are'} tied to “${keep.title}” as ${others.length === 1 ? 'its pre-release version' : 'pre-release versions'}`,
+      'they keep their own info, audio and stats, but are left out of lists, shuffle and ranking until you untie them (in the released track\u2019s editor)'],
+  };
 }
 
 /** Several tracks that stay separate (own title, own album) but are the same song: the others share the keeper's audio, votes and rating. */
@@ -156,5 +173,12 @@ export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: 
   }
   const lists = patches.filter((p) => ['releases', 'albums', 'playlists', 'eras'].includes(p.table)).length;
   if (lists) summary.push(`${lists} tracklist${lists === 1 ? '' : 's'} (albums, releases, playlists, eras) now point here`);
-  return { keepId, removeIds: drops.map((d) => d.id), keep: fields, patches, deletes, newReleases, summary };
+  const keepLogs = lib.logs.filter((l) => l.trackId === keepId).length;
+  // every tracklist the merged track will be on: releases (and singles) of the albums it stays on, playlists and eras
+  const every = new Set([keepId, ...dropSet]);
+  const holds = (ids: string[]) => ids.some((i) => every.has(i));
+  const tracklists = [...lib.releases, ...(lib.singleReleases ?? [])].filter((r) => !leave.has(r.albumId) && holds(r.trackIds ?? [])).length
+    + lib.playlists.filter((p) => holds(p.trackIds ?? [])).length + lib.eras.filter((e) => holds(e.trackIds)).length;
+  const facts = { lists: tracklists, spotifyLinks: links.spotifyUrls.length + (links.spotifyUrl ? 1 : 0), keptRating: keep.effectiveRating, keptComparisons: keep.comparisons, addedComparisons: comps, playsMoved: logs.length, playsTotal: keepLogs + logs.length };
+  return { keepId, removeIds: drops.map((d) => d.id), keep: fields, patches, deletes, newReleases, summary, facts };
 }

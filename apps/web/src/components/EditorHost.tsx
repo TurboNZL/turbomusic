@@ -174,27 +174,21 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
       <Field half label="YouTube Music URL" hint="Used to download the audio"><input className="input" value={t.youtubeMusicUrl ?? ''} onChange={(e) => set('youtubeMusicUrl', e.target.value || null)} /></Field>
       <Field half label="Spotify URLs" hint="The first one is the one played through Spotify. Add more when the same song is also another Spotify track (a single that later came out on an album has its own link).">
         <SpotifyLinks primary={t.spotifyUrl ?? null} others={t.spotifyUrls ?? []} onChange={(f) => setT((p) => ({ ...p!, ...f }))} /></Field>
-      <div className="space-y-2 rounded-theme border border-line p-3">
-        <div className="text-sm font-medium">Same song, different recording</div>
-        {!track.versions.length && <>
-          <div className="text-xs text-muted">Is this a remaster, a live take, a radio edit or the music-video audio of a song you already have? Link it to the main version: it keeps its own audio and its own place on its album, but shares the main version’s votes, rating and thumbs, and is not asked about twice in Rank. If it is the very same audio under another title or on another album, use “Merge with another track…” in its menu: it can merge them into one track, or keep both and share the audio.</div>
-          <TrackPicker value={t.versionOf ?? null} onChange={(v) => set('versionOf', v)} exclude={id} />
-          {t.versionOf && lib.trackById.get(t.versionOf)?.versionOf && <div className="text-xs text-warn">“{lib.trackById.get(t.versionOf)?.title}” is itself another version, so this link does nothing until you pick the main one.</div>}</>}
+      {(!!t.versionOf || !!t.preReleaseOf || track.versions.length > 0 || track.preReleaseIds.length > 0) && <div className="space-y-2 rounded-theme border border-line p-3">
+        <div className="text-sm font-medium">Linked tracks</div>
+        <div className="text-xs text-muted">Linking tracks (same song under another title or recording, pre-releases) is done in the merge dialog: select the tracks, then Merge. What is linked to this one can be undone here.</div>
+        {t.versionOf && <div className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">Another recording of “{lib.trackById.get(t.versionOf)?.title ?? 'a track'}”</span>
+          <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => set('versionOf', null)}>Unlink</button></div>}
+        {t.preReleaseOf && <div className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">Pre-release version of “{lib.trackById.get(t.preReleaseOf)?.title ?? 'a track'}”</span>
+          <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => set('preReleaseOf', null)}>Untie</button></div>}
         {track.versions.length > 0 && <>
           <div className="text-xs text-muted">These recordings share this track’s votes and rating:</div>
           {track.versions.map((vid) => { const p = lib.trackById.get(vid); return p && (
             <div key={vid} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{p.title}{p.albumTitle ? ` · ${p.albumTitle}` : ''}</span>
               <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => useEditor.getState().open({ kind: 'track', id: vid })}>Edit</button>
               <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => patch('tracks', vid, { versionOf: null } as Partial<TrackData>)}>Unlink</button></div>); })}</>}
-      </div>
-      <div className="space-y-2 rounded-theme border border-line p-3">
-        <div className="text-sm font-medium">Pre-release version</div>
-        {!track.preReleaseIds.length && <>
-          <div className="text-xs text-muted">Is this a leak, demo or other unreleased version of a song that has come out? Tie it to the released track: it keeps its own info and stats, but stops showing up as an entry of its own (lists, shuffle, ranking) until you untie it.</div>
-          <TrackPicker value={t.preReleaseOf ?? null} onChange={(v) => set('preReleaseOf', v)} exclude={id} />
-          {t.preReleaseOf && <div className="text-xs text-muted">Tied to “{lib.trackById.get(t.preReleaseOf)?.title ?? 'a track'}”. {lib.trackById.get(t.preReleaseOf)?.preReleaseOf ? 'That track is itself a pre-release, so this link does nothing until you pick a released track.' : 'Its title shows “[U]” in stats and history. Clear the choice above to make it an ordinary track again.'}</div>}</>}
         {track.preReleaseIds.length > 0 && <>
-          <div className="text-xs text-muted">These pre-release versions are tied to this track and hidden from the lists. Choose one as the primary audio to play its file for this track (never done automatically). Unties here, or in each one’s own editor.</div>
+          <div className="text-xs text-muted">These pre-release versions are tied to this track and hidden from the lists. Choose one as the primary audio to play its file for this track (never done automatically).</div>
           <label className="flex items-center gap-2 text-sm"><input type="radio" name="primary-audio" checked={!t.primaryAudioFrom} onChange={() => set('primaryAudioFrom', null)} />This track’s own audio</label>
           {track.preReleaseIds.map((pid) => { const p = lib.trackById.get(pid); return p && (
             <div key={pid} className="flex items-center gap-2 text-sm">
@@ -202,7 +196,7 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
               <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => useEditor.getState().open({ kind: 'track', id: pid })}>Edit</button>
               <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => patch('tracks', pid, { preReleaseOf: null } as Partial<TrackData>)}>Untie</button>
             </div>); })}</>}
-      </div>
+      </div>}
       <div className="space-y-2 rounded-theme border border-line p-3">
         <div className="text-sm font-medium">Playback rule: play another track right after this one</div>
         <TrackPicker value={after} onChange={setAfter} exclude={id} />

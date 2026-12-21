@@ -1009,7 +1009,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       if (fill[3] > 0.02) {
         tint = [fill[0], fill[1], fill[2]]
         cover = 1
-        cardCover = FILLED
+        // `data-glass-cover` on the control says how much of the colour covers the surface (0-1); unset it is nearly solid
+        const want = parseFloat(host.dataset.glassCover ?? '')
+        cardCover = Number.isFinite(want) ? clamp(want, 0.05, 1) : FILLED
         cardTint = tint
         light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.5
       }

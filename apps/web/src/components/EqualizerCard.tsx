@@ -23,7 +23,7 @@ export function EqualizerCard() {
         <Select
           className="w-52" disabled={off}
           value={preset?.id ?? 'custom'}
-          onChange={(id) => { const p = EQ_PRESETS.find((x) => x.id === id); if (p) update({ eqBands: [...p.bands] }); }}
+          onChange={(id) => { const p = EQ_PRESETS.find((x) => x.id === id); if (p) update({ eqBands: [...p.bands], ...(p.bass !== undefined ? { eqBass: p.bass } : {}), ...(p.soft !== undefined ? { eqSoft: p.soft } : {}), ...(p.preamp !== undefined ? { eqPreamp: p.preamp } : {}) }); }}
           options={[...(preset ? [] : [{ value: 'custom', label: 'Custom' }]), ...EQ_PRESETS.map((p) => ({ value: p.id, label: p.label }))]}
           aria-label="Preset"
         />

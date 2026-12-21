@@ -9,7 +9,8 @@ export interface KitMenuEntry { label: string; icon?: ReactNode }
  */
 // The kit draws neutral glass; the app's own accent, type and sizes are laid over it so the menu belongs to the page (the kit's trigger was black, its list in its own font and size).
 // the accent is a see-through tint (a solid fill hid the glass), and the kit's blue focus ring is off (it flashed when the menu closed and focus came back)
-const TRIGGER = '!h-9 !border-0 !bg-[hsl(var(--accent)/0.45)] backdrop-blur-md !px-4 !text-sm !font-semibold !text-[hsl(var(--accent-fg))] focus-visible:!ring-0 focus-visible:!ring-offset-0';
+// the colour is red, as the owner wants it (22 Dec): the same coloured glass the Health bars use, translucent so the page shows through (data-glass-cover below)
+const TRIGGER = '!h-9 !border-0 !bg-[hsl(356_80%_52%/0.55)] backdrop-blur-md !px-4 !text-sm !font-semibold !text-white focus-visible:!ring-0 focus-visible:!ring-offset-0';
 const LIST = '!text-sm';
 const ITEM = '!h-9 !gap-3 !px-3 !text-sm !font-normal tracking-normal';
 const FONT = { fontFamily: 'var(--font, inherit)', letterSpacing: 'normal' } as const;
@@ -17,7 +18,7 @@ const FONT = { fontFamily: 'var(--font, inherit)', letterSpacing: 'normal' } as 
 export default function KitAddMenu({ label, entries, onPick }: { label: ReactNode; entries: KitMenuEntry[]; onPick: (i: number) => void }) {
   return (
     <GlassDropdownMenu>
-      <GlassDropdownMenuTrigger className={TRIGGER} data-glass-fill="">{label}</GlassDropdownMenuTrigger>
+      <GlassDropdownMenuTrigger className={TRIGGER} data-glass-fill="" data-glass-cover="0.5">{label}</GlassDropdownMenuTrigger>
       <GlassDropdownMenuContent align="end" className={LIST} style={FONT}>
         {entries.map((e, i) => <GlassDropdownMenuItem key={e.label} className={ITEM} onSelect={() => onPick(i)}>{e.icon}{e.label}</GlassDropdownMenuItem>)}
       </GlassDropdownMenuContent>

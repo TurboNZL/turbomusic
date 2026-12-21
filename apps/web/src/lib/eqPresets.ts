@@ -6,11 +6,19 @@ export const EQ_BANDS = EQ_FREQS.length;
 export const EQ_RANGE_DB = 12;
 export const EQ_FLAT: readonly number[] = Array(EQ_BANDS).fill(0);
 
-export interface EqPreset { id: string; label: string; bands: readonly number[] }
+/** `bass` (shelf, dB), `soft` (softer highs, dB) and `preamp` (level, dB) are set along with the bands when the preset carries them; presets without them leave those three as they are. */
+export interface EqPreset { id: string; label: string; bands: readonly number[]; bass?: number; soft?: number; preamp?: number }
 
 export const EQ_PRESETS: readonly EqPreset[] = [
   { id: 'flat', label: 'Flat', bands: EQ_FLAT },
   { id: 'bass', label: 'Bass boost', bands: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0] },
+  // Bass presets. Sources agree on a staggered lift (small at 31 Hz, most at 60-125 Hz) and a cut of 2-3 dB around 250-500 Hz so the lift does not turn muddy;
+  // Harman's headphone target is a ~6 dB shelf under ~105 Hz with a slight cut above 2.5 kHz. The shelf (bass) is on top of the bands, so peaks are kept modest;
+  // the pre-gain drops by itself to make room, and "Bass lover" adds back +2 dB of level (owner's numbers: 6, -2, +2).
+  { id: 'bass-lover', label: 'Bass lover (deep, soft highs)', bands: [1, 2, 2, 0, -2, -1, 0, -1, -2, -2], bass: 6, soft: 2, preamp: 2 },
+  { id: 'bass-clean', label: 'Bass, clean mids', bands: [2, 3, 2, -1, -2, 0, 0, 0, 0, 0], bass: 2, soft: 0, preamp: 0 },
+  { id: 'bass-harman', label: 'Bass shelf (Harman-style)', bands: [0, 0, 0, 0, 0, 0, 0, -1, -1, -1], bass: 5, soft: 0, preamp: 0 },
+  { id: 'bass-club', label: 'Bass, heavy (club)', bands: [3, 3, 1, -2, -2, 0, 0, 0, 1, 1], bass: 6, soft: 1, preamp: 0 },
   { id: 'bass-cut', label: 'Bass reducer', bands: [-6, -5, -4, -2, 0, 0, 0, 0, 0, 0] },
   { id: 'treble', label: 'Treble boost', bands: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] },
   // sharp hi-hats and sibilance (4-16 kHz) taken down a little, the rest left alone (owner: trap hi-hats hurt his ears)
