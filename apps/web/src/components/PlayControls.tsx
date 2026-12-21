@@ -42,8 +42,8 @@ export function PlayControls({ ids, source }: { ids: string[]; source: { type: '
   return (
     <div className="bt-btngroup bt-triplay inline-flex items-stretch gap-px" role="group" aria-label="Play" data-mid={midHover || shuffleOn ? '' : undefined}>
       <button className={cn(seg, 'btn-accent', corner('l'))} disabled={!ids.length} onClick={() => { const o = ordered(); play(o[0], o, source); }}><Play size={16} fill="currentColor" />Play</button>
-      <button className={cn(seg, '!px-2', shuffleOn && 'is-on text-accent', corner('m'))} aria-pressed={shuffleOn} onPointerEnter={() => setMidHover(true)} onPointerLeave={() => setMidHover(false)} onFocus={() => setMidHover(true)} onBlur={() => setMidHover(false)} onClick={toggleShuffle} aria-label="Shuffle" title={shuffleOn ? 'Shuffle is on: Play, Play next and Play last mix the list' : 'Shuffle is off: they keep the list order'}><Shuffle size={16} /></button>
-      <button data-menu-trigger className={cn(seg, '!px-2', corner('r'))} aria-haspopup="menu" aria-label="More ways to play" title="Play next, Play last" disabled={!ids.length} onClick={(e) => menu.toggle(e.currentTarget, 'play-options', items(), `Play ${label}`, 'left')}><ChevronDown size={16} /></button>
+      <button className={cn(seg, '!px-1.5', shuffleOn && 'is-on text-accent', corner('m'))} aria-pressed={shuffleOn} onPointerEnter={() => setMidHover(true)} onPointerLeave={() => setMidHover(false)} onFocus={() => setMidHover(true)} onBlur={() => setMidHover(false)} onClick={toggleShuffle} aria-label="Shuffle" title={shuffleOn ? 'Shuffle is on: Play, Play next and Play last mix the list' : 'Shuffle is off: they keep the list order'}><Shuffle size={16} /></button>
+      <button data-menu-trigger className={cn(seg, '!px-1.5', corner('r'))} aria-haspopup="menu" aria-label="More ways to play" title="Play next, Play last" disabled={!ids.length} onClick={(e) => menu.toggle(e.currentTarget, 'play-options', items(), `Play ${label}`, 'left')}><ChevronDown size={16} /></button>
       {menu.element}
     </div>
   );

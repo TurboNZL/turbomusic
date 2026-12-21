@@ -83,7 +83,7 @@ export function RelayCard() {
       <RelaySwitch onFlip={() => setAdv(false)} />
       {phone && <button className="btn btn-ghost !py-1 text-xs" onClick={() => setAdv(!adv)} aria-expanded={adv}>{adv ? 'Hide' : 'Advanced: set up by hand…'}</button>}
       {(!phone || adv) && <>
-      <p className="text-muted">Advanced: set up by hand which server the connected one follows. A relay is a small server that follows your main one: it keeps the library in step both ways, holds only as much music as you allow (the songs you play most first) and fetches anything else from the main server when you play it. It is made for a phone running the server app.</p>
+      <p className="text-muted">Advanced: set up by hand which server the connected one follows. A relay is a server that follows your main one. It runs on any device (a phone, a PC, a spare Raspberry Pi) and keeps the library in step both ways. It holds as much music as you allow: the songs you play most, plus every song you download or add on it. Anything else is fetched from the main server when you play it.</p>
       <label className="block"><span className="text-xs text-muted">Paste a pairing code from the main server (fills in everything below)</span><input className="input mt-1" placeholder="CUR1-…" value={code} onChange={(e) => fromCode(e.target.value)} />{codeNote && <span className="mt-1 block text-xs text-muted">{codeNote}</span>}</label>
       <label className="block"><span className="text-xs text-muted">Main server address</span><input className="input mt-1" placeholder="https://music.example.com" value={upstream} onChange={(e) => setUpstream(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-2">

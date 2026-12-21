@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useStore } from '../lib/store.ts';
 import { cn } from '../lib/cn.ts';
-import { EQ_BANDS, EQ_FLAT, EQ_FREQS, EQ_PRESETS, EQ_RANGE_DB, presetFor } from '../lib/eqPresets.ts';
+import { EQ_BANDS, EQ_FLAT, EQ_FREQS, EQ_PRESETS, EQ_RANGE_DB, SOFT_MAX_DB, presetFor } from '../lib/eqPresets.ts';
 import { Select } from './Select.tsx';
 
 const hzLabel = (hz: number) => (hz >= 1000 ? `${hz / 1000}k` : String(hz));
@@ -27,8 +27,18 @@ export function EqualizerCard() {
           options={[...(preset ? [] : [{ value: 'custom', label: 'Custom' }]), ...EQ_PRESETS.map((p) => ({ value: p.id, label: p.label }))]}
           aria-label="Preset"
         />
-        <button className="btn btn-ghost" disabled={!s.eqBands.some((g) => g) && !s.eqPreamp && !s.eqBass} onClick={() => update({ eqBands: [...EQ_FLAT], eqPreamp: 0, eqBass: 0 })}><RotateCcw size={14} />Reset</button>
+        <button className="btn btn-ghost" disabled={!s.eqBands.some((g) => g) && !s.eqPreamp && !s.eqBass && !s.eqSoft} onClick={() => update({ eqBands: [...EQ_FLAT], eqPreamp: 0, eqBass: 0, eqSoft: 0 })}><RotateCcw size={14} />Reset</button>
       </div>
+      <div className={cn('grid gap-3 sm:grid-cols-2', off && 'opacity-50')}>
+        <label className="block text-sm"><span className="mb-1 flex justify-between"><span className="font-medium">Bass boost</span><span className="tabular-nums text-muted">+{s.eqBass} dB</span></span>
+          <input type="range" min={0} max={12} step={1} className="bt-range bt-hit w-full" style={{ '--p': `${(s.eqBass / 12) * 100}%` } as CSSProperties} disabled={off} value={s.eqBass} onChange={(e) => update({ eqBass: Number(e.target.value) })} aria-label="Bass boost in decibels" /></label>
+        <label className="block text-sm"><span className="mb-1 flex justify-between"><span className="font-medium">Softer highs</span><span className="tabular-nums text-muted">{s.eqSoft ? `-${s.eqSoft} dB` : 'off'}</span></span>
+          <input type="range" min={0} max={SOFT_MAX_DB} step={1} className="bt-range bt-hit w-full" style={{ '--p': `${(s.eqSoft / SOFT_MAX_DB) * 100}%` } as CSSProperties} disabled={off} value={s.eqSoft} onChange={(e) => update({ eqSoft: Number(e.target.value) })} aria-label="Softer highs" />
+          <span className="mt-1 block text-xs text-muted">Turns down sharp, high sounds (hi-hats, "s" sounds) on top of the preset you picked, which keeps working as it is.</span></label>
+        <label className="block text-sm"><span className="mb-1 flex justify-between"><span className="font-medium">Overall level</span><span className="tabular-nums text-muted">{sign(s.eqPreamp)} dB</span></span>
+          <input type="range" min={-12} max={12} step={1} className="bt-range bt-hit w-full" style={{ '--p': `${((s.eqPreamp + 12) / 24) * 100}%`, '--p0': '50%' } as CSSProperties} disabled={off} value={s.eqPreamp} onChange={(e) => update({ eqPreamp: Number(e.target.value) })} aria-label="Overall level in decibels" /></label>
+      </div>
+      <details className={cn("rounded-theme border border-line px-3 py-2", off && "opacity-50")}><summary className="cursor-pointer text-sm font-medium">Advanced: the ten-band equalizer</summary><div className="mt-3">
       <div className={cn('grid gap-1', off && 'opacity-50')} style={{ gridTemplateColumns: `repeat(${EQ_BANDS}, minmax(0, 1fr))` }}>
         {EQ_FREQS.map((hz, i) => (
           <label key={hz} className="flex min-w-0 flex-col items-center gap-1.5 text-xs">
@@ -46,12 +56,7 @@ export function EqualizerCard() {
           </label>
         ))}
       </div>
-      <div className={cn('grid gap-3 sm:grid-cols-2', off && 'opacity-50')}>
-        <label className="block text-sm"><span className="mb-1 flex justify-between"><span className="font-medium">Bass boost</span><span className="tabular-nums text-muted">+{s.eqBass} dB</span></span>
-          <input type="range" min={0} max={12} step={1} className="bt-range bt-hit w-full" style={{ '--p': `${(s.eqBass / 12) * 100}%` } as CSSProperties} disabled={off} value={s.eqBass} onChange={(e) => update({ eqBass: Number(e.target.value) })} aria-label="Bass boost in decibels" /></label>
-        <label className="block text-sm"><span className="mb-1 flex justify-between"><span className="font-medium">Overall level</span><span className="tabular-nums text-muted">{sign(s.eqPreamp)} dB</span></span>
-          <input type="range" min={-12} max={12} step={1} className="bt-range bt-hit w-full" style={{ '--p': `${((s.eqPreamp + 12) / 24) * 100}%`, '--p0': '50%' } as CSSProperties} disabled={off} value={s.eqPreamp} onChange={(e) => update({ eqPreamp: Number(e.target.value) })} aria-label="Overall level in decibels" /></label>
-      </div>
+      </div></details>
     </div>
   );
 }

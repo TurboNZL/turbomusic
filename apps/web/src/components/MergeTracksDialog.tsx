@@ -116,9 +116,9 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
       <div className="space-y-1" role="radiogroup" aria-label="How the tracks are related">
         <div className="text-xs font-semibold uppercase tracking-wider text-muted">How are these tracks related?</div>
         {([
-          ['one', 'The same song, entered twice', 'Merge into one track: one survives and takes everything the others had; the others are deleted.'],
-          ['both', 'The same recording on different albums or under another title', 'Each stays with its own title, album and page and they share the audio file, votes and rating.'],
-          ['versions', 'A different recording of the song (remix, remaster, live, edit)', 'Each stays with its own audio. Votes, thumbs and rating are pooled on the main one, and Rank asks about it once.'],
+          ['one', 'The same song, entered twice', 'You have this one song in your library more than once (for example from its single and from its album). After merging there is ONE song, and it shows on every album you tick below. Votes, plays, notes and links are all kept.'],
+          ['both', 'The same recording on different albums or under another title', 'Nothing is deleted. Each copy keeps its own title, album and page; they use one audio file and share votes and rating.'],
+          ['versions', 'A different recording of the song (remix, remaster, live, edit)', 'Nothing is deleted. Each keeps its own audio. Votes, thumbs and rating are pooled on the main one, and Rank asks about it once.'],
         ] as const).map(([m, title, hint]) => (
           <label key={m} className={cn('flex cursor-pointer items-start gap-2 rounded-theme border px-3 py-2 text-sm', mode === m ? 'border-accent bg-raised/60' : 'border-line')}><input type="radio" name="mode" className="mt-1" checked={mode === m} onChange={() => setMode(m)} /><span><span className="font-medium">{title}</span><span className="block text-xs text-muted">{hint}</span></span></label>))}
       </div>
@@ -134,11 +134,26 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
           <label key={t.id} className={cn('flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm hover:bg-raised/60', keepId === t.id && 'bg-raised/60')}>
             <input type="radio" name="keep" className="mt-1" checked={keepId === t.id} onChange={() => setKeepId(t.id)} />
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{t.title}</span>
-              <span className="block truncate text-xs text-muted">{t.artistName} · {t.albumTitle ?? 'single'} · {t.comparisons} comparisons{t.file ? ' · has audio' : ''} · {allSpotifyUrls(t).length} Spotify link{allSpotifyUrls(t).length === 1 ? '' : 's'}{(t.memories ?? 0) ? ` · ${t.memories} memories` : ''}</span></span>
+              <EnteredOn track={t} />
+              <span className="block truncate text-xs text-muted">{t.artistName} · {t.comparisons} comparisons{t.file ? ' · has audio' : ''} · {allSpotifyUrls(t).length} Spotify link{allSpotifyUrls(t).length === 1 ? '' : 's'}{(t.memories ?? 0) ? ` · ${t.memories} memories` : ''}</span></span>
             {keepId === t.id && <span className="chip shrink-0">keep</span>}
           </label>))}
       </div>
+      {mode === 'one' && plan && <div className="rounded-theme border border-accent/50 bg-raised/40 p-2.5 text-sm"><div className="text-xs font-semibold uppercase tracking-wider text-muted">After merging</div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{lib.trackById.get(keepId)?.title}</span><span className="text-muted">will be one song, entered on</span>
+          {(albumIds.length ? albumIds : []).map((id) => { const al = lib.albumById.get(id); return al ? <span key={id} className="inline-flex items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2 text-xs"><Cover hash={al.cover} seed={al.title} className="w-5 shrink-0" />{al.title}</span> : null; })}
+          {(!albumIds.length || (keepSingle && single > 0)) && <span className="rounded-full border border-line px-2 py-0.5 text-xs">{albumIds.length ? 'and as a single' : 'no album (a single)'}</span>}</div></div>}
       {(mode === 'one' ? plan : share) && <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted">{(mode === 'one' ? plan!.summary : share!.summary).map((s) => <li key={s}>{s}</li>)}</ul>}
     </Modal>
   );
+}
+
+/** Where one copy of a song is entered: a small cover and the name of every album it is on, or "single" when it is on none. */
+function EnteredOn({ track }: { track: { albums?: { albumId: string }[]; title: string } }) {
+  const lib = useLibraryLive();
+  const als = (track.albums ?? []).flatMap((l) => lib.albumById.get(l.albumId) ?? []);
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><span className="text-muted">Entered on</span>
+      {als.length ? als.map((al) => <span key={al.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2"><Cover hash={al.cover} seed={al.title} className="w-5 shrink-0" /><span className="truncate">{al.title}</span></span>)
+        : <span className="rounded-full border border-line px-2 py-0.5">no album: a single</span>}</span>);
 }

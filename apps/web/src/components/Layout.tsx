@@ -362,7 +362,7 @@ export function Layout() {
               <div className="bt-search relative flex min-w-0 flex-1">
                 <FilterBar scope="tracks" chips={chips} onChips={changeChips} text={q} onText={setQ} placeholder="Search, or filter: artist, era, before…" />
               </div>
-              {!hasPlayer && <VolumeButton />}
+              <div className={cn('shrink-0', hasPlayer && 'max-md:hidden')}><VolumeButton /></div>
               <DevicesMenu />
               <AddMenu />
               {toolbar && <NavLink to="/settings" className="btn btn-ghost bt-add hidden !p-2 md:inline-flex" aria-label="Settings" title="Settings"><Settings size={18} /></NavLink>}

@@ -44,3 +44,16 @@ describe('equaliser maths', () => {
     expect(bassAt(6, 120)).toBeLessThan(6);
   });
 });
+
+describe('softer highs', () => {
+  it('takes the most off 8 kHz, nothing below 1 kHz, and sits on top of any preset', async () => {
+    const { softBands, SOFT_WEIGHTS, EQ_FLAT } = await import('../src/lib/eqPresets.ts');
+    const out = softBands(EQ_FLAT, 6);
+    expect(out[0]).toBe(0); expect(out[5]).toBe(0);
+    expect(out[8]).toBe(-6); expect(out[9]).toBeCloseTo(-6 * SOFT_WEIGHTS[9], 5);
+    const mine = [6, 5, 4, 2, 0, 0, -2, -4, -4, 0];
+    expect(softBands(mine, 0)).toEqual(mine);
+    expect(softBands(mine, 3)[8]).toBeCloseTo(-7, 5);
+    expect(softBands([0, 0, 0, 0, 0, 0, 0, 0, -12, 0], 9)[8]).toBe(-12); // never past the range
+  });
+});

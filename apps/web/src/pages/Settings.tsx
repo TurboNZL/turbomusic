@@ -73,7 +73,7 @@ export function SettingsPage() {
   const audioCache = useStore((s) => s.audioCache);
   const audioBytes = cacheBytes(audioCache);
   const [params, setParams] = useSearchParams();
-  const tabs = [{ id: 'look', label: 'Appearance' }, { id: 'server', label: 'Server' }, { id: 'library', label: 'Library' }, { id: 'playback', label: 'Playback & storage' }, { id: 'spotify', label: 'Spotify' }, { id: 'plugins', label: 'Plugins' }, { id: 'guides', label: 'Guides' }, { id: 'app', label: 'This app' }];
+  const tabs = [{ id: 'look', label: 'Appearance' }, { id: 'server', label: 'Server' }, { id: 'library', label: 'Library' }, { id: 'data', label: 'Data' }, { id: 'playback', label: 'Playback & storage' }, { id: 'spotify', label: 'Spotify' }, { id: 'plugins', label: 'Plugins' }, { id: 'guides', label: 'Guides' }, { id: 'app', label: 'This app' }];
   const tab = tabs.some((t) => t.id === params.get('tab')) ? params.get('tab')! : 'look';
 
   return (
@@ -128,8 +128,6 @@ export function SettingsPage() {
 
       <Section title="Now playing widget (OBS, second screen)"><WidgetCard /></Section>
 
-      <Section title="Backup: export and import"><BackupCard /></Section>
-      <Section title="Library as files: browse it, take it with you"><LibraryFilesCard /></Section>
       </>}
 
       {tab === 'library' && <>
@@ -143,9 +141,14 @@ export function SettingsPage() {
 
       <Section title="Artist aliases"><AliasesManager /></Section>
 
-      <Section title="Clean up loose singles"><p className="mb-2 text-sm text-muted">Songs that are on no album pile up when an album is removed. Pick a group (for example the ones that were never imported), check the list, and delete them together.</p><button className="btn" onClick={() => useEditor.getState().open({ kind: 'clean-singles', id: '' })}>Clean up singles…</button></Section>
 
       <Section title="Default images"><p className="text-sm text-muted">Shown for albums and artists that have no image of their own. Synced with your library.</p><DefaultImages /></Section>
+      </>}
+
+      {tab === 'data' && <>
+      <Section title="Backup: export and import"><BackupCard /></Section>
+      <Section title="Library as files: browse it, take it with you"><LibraryFilesCard /></Section>
+      <Section title="Clean up loose singles"><p className="mb-2 text-sm text-muted">Songs that are on no album pile up when an album is removed. Pick a group (for example the ones that were never imported), check the list, and delete them together.</p><button className="btn" onClick={() => useEditor.getState().open({ kind: 'clean-singles', id: '' })}>Clean up singles…</button></Section>
       </>}
 
       {tab === 'spotify' && <SpotifyCard />}

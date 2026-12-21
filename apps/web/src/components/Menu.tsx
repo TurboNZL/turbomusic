@@ -166,8 +166,8 @@ function Panel({ depth, items, api, anchor, content, back }: { depth: number; it
         if ('counter' in it) {
           const c = it.counter; const d = deltas[k] ?? 0; const value = Math.max(0, c.value + d);
           return <div key={k} role="group" aria-label={c.label} className="flex min-w-[12rem] flex-col gap-1.5 px-3 py-1.5 text-sm" onPointerEnter={(e) => api.hover(depth, i, e.currentTarget, false, e)} onPointerLeave={(e) => { api.leavePt.current = { x: e.clientX, y: e.clientY }; }}>
-            <div className="flex items-center gap-2">{c.icon}<span className="min-w-0 flex-1 whitespace-nowrap">{c.label}</span></div>
-            <div className="flex items-center gap-2 pl-[23px]">
+            <div className="flex items-center gap-3">{c.icon}<span className="min-w-0 flex-1 whitespace-nowrap">{c.label}</span></div>
+            <div className="flex items-center gap-2 pl-7">
             <button type="button" className="btn !min-w-0 !shrink-0 !p-1" aria-label={`Remove one: ${c.label}`} disabled={c.minusDisabled ? value < 1 && d <= 0 : value < 1} onClick={() => { c.onMinus(); setDeltas((x) => ({ ...x, [k]: (x[k] ?? 0) - 1 })); }}><Minus size={13} /></button>
             <span className="min-w-[1.5rem] text-center font-semibold tabular-nums">{value}</span>
             <button type="button" className="btn !min-w-0 !shrink-0 !p-1" aria-label={`Add one: ${c.label}`} onClick={() => { c.onPlus(); setDeltas((x) => ({ ...x, [k]: (x[k] ?? 0) + 1 })); }}><Plus size={13} /></button>

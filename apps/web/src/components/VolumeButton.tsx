@@ -22,7 +22,7 @@ export function VolumeButton() {
   const mute = () => { if (volume > 0) { before = volume; setVolume(0); } else setVolume(before || 0.7); };
   const open = hover || drag;
   return (
-    <div className="bt-vol relative flex items-center" data-open={open || undefined}
+    <div className="bt-vol relative flex shrink-0 items-center" data-open={open || undefined}
       onFocus={(e) => { if ((e.target as Element).matches(':focus-visible')) setHover(true); }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHover(false); }}>
       <div className={cn('bt-vol-track flex shrink-0 items-center overflow-hidden rounded-full bg-raised transition-[width,opacity,margin] duration-200 ease-out', open ? 'mr-1 w-32 opacity-100' : 'pointer-events-none w-0 opacity-0')}>
         <input type="range" aria-label="Volume" tabIndex={open ? 0 : -1} className="bt-range bt-hit mx-3 w-[6.5rem] shrink-0" style={{ '--p': `${volume * 100}%` } as React.CSSProperties} min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />

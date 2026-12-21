@@ -228,3 +228,6 @@ html[data-sync="error"] .bt-brand img { border-radius: 50%; outline: 2px solid h
 
 /* Health: the catalogue chips wear the dock's glass colour (not the darker kit tile), keeping their hover (owner, 16 Dec) */
 :is(html, div)[data-ui="liquid"] .bt-glasstile { background: var(--lg-sheen), var(--lg-fill); }
+
+/* a selection bar is floating over the bottom of the page: leave room under the last row to scroll it clear */
+html[data-selecting] .bt-content { padding-bottom: 9rem !important; }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react';
+import { cn } from '../lib/cn.ts';
 import { Section } from './Section.tsx';
 import { useStore } from '../lib/store.ts';
 import { themeEngine } from '../lib/appearance.ts';
@@ -30,6 +31,7 @@ export function ThemeUpdates() {
         <input type="password" autoComplete="off" className="input" value={settings.themesToken} onChange={(e) => updateSettings({ themesToken: e.target.value.trim() })} placeholder="github_pat_…" />
         <span className="text-xs text-muted">Needs read access to the repository's contents. Kept on this device only. From {v.source}.</span></label>
       <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={cn('btn', settings.themeUpdates && 'is-on')} aria-pressed={settings.themeUpdates} onClick={() => updateSettings({ themeUpdates: !settings.themeUpdates })}><RefreshCw size={15} />Look for newer themes automatically: {settings.themeUpdates ? 'on' : 'off'}</button>
         <button className="btn" disabled={busy} onClick={() => void check()}><RefreshCw size={15} className={busy ? 'animate-spin' : ''} />Check for newer themes</button>
         {v.origin === 'downloaded' && <button className="btn" onClick={() => { engine.resetToBuiltin(); setMsg('Back to the themes built into this app.'); }}><Undo2 size={15} />Use the built-in themes</button>}
         {msg && <span className="text-sm text-muted" aria-live="polite">{msg}</span>}
@@ -44,7 +46,7 @@ export function ThemeUpdates() {
  */
 export function ExtraLooks() {
   useCatalog();
-  const { settings } = useStore();
+  const { settings, updateSettings } = useStore();
   const engine = themeEngine(settings);
   const [repo, setRepo] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -53,14 +55,14 @@ export function ExtraLooks() {
   async function add() {
     if (!repo.trim()) return;
     setBusy(true); setMsg(null);
-    try { const r = await engine.packs.add(repo.trim()); setMsg(r.message + (r.problems?.length ? ` (${r.problems.slice(0, 3).join('; ')})` : '')); if (r.ok) setRepo(''); } finally { setBusy(false); }
+    try { const r = await engine.packs.add(repo.trim(), settings.packsToken || undefined); setMsg(r.message + (r.problems?.length ? ` (${r.problems.slice(0, 3).join('; ')})` : '')); if (r.ok) setRepo(''); } finally { setBusy(false); }
   }
   return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold">Extra looks</h3>
-        <p className="text-xs text-muted">Paste a theme pack as <span className="font-mono">Author/Repo/Folder</span>. Its looks and colours then show up in the lists above. Packs only add looks; they cannot change your defaults.</p>
-      </div>
+    <Section title="Extra looks">
+      <p className="text-sm text-muted">Paste a theme pack as <span className="font-mono">Author/Repo/Folder</span>. Its looks and colours then show up in the lists above. Packs only add looks; they cannot change your defaults.</p>
+      <label className="block text-sm"><span className="mb-1 block font-medium">GitHub access token <span className="font-normal text-muted">(only if the pack's repository is private)</span></span>
+        <input type="password" autoComplete="off" className="input" value={settings.packsToken} onChange={(e) => updateSettings({ packsToken: e.target.value.trim() })} placeholder="github_pat_…" />
+        <span className="text-xs text-muted">Needs read access to the repository's contents. Kept on this device only.</span></label>
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <input className="input min-w-0 flex-1 font-mono text-sm" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="Author/Repo/Folder" aria-label="Theme pack, as Author/Repo/Folder" spellCheck={false} autoCapitalize="off" />
         <button type="submit" className="btn btn-accent" disabled={busy || !repo.trim()}><Plus size={15} />{busy ? 'Installing…' : 'Install'}</button>
@@ -74,6 +76,6 @@ export function ExtraLooks() {
             <button type="button" className="btn btn-ghost !p-1.5" aria-label={`Remove ${p.repo}`} onClick={() => { engine.packs.remove(p.repo); setMsg(`Removed ${p.repo}.`); }}><Trash2 size={15} /></button>
           </li>))}
       </ul>}
-    </div>
+    </Section>
   );
 }

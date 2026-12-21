@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckSquare, EyeOff, Eye, GitMerge, ListEnd, ListMusic, ListStart, Play, Shuffle, Trash2, X } from 'lucide-react';
 import { shuffleWithRules } from '@turbomusic/core';
@@ -15,6 +15,8 @@ import { PlaylistFlyout } from './PlaylistFlyout.tsx';
 /** The bar that appears while rows are selected: how many, the actions, select all, clear. Sits just above the player bar. */
 export function SelectionBar({ count, total, onAll, onClear, children, noun = 'selected' }: { count: number; total: number; onAll: () => void; onClear: () => void; children: ReactNode; noun?: string }) {
   const bottom = useBottomOffset(count > 0, 10);
+  // while the bar is up the page gets room under its last row, so every row can be scrolled clear of the bar (Shift-click a whole album at once)
+  useEffect(() => { if (!count) return; document.documentElement.setAttribute('data-selecting', ''); return () => document.documentElement.removeAttribute('data-selecting'); }, [count > 0]);
   if (!count) return null;
   return createPortal(
     <div className="pointer-events-none fixed inset-x-0 z-[54] flex justify-center px-3" style={{ bottom }} role="region" aria-label="Selection" data-keepsel>

@@ -24,6 +24,8 @@ export interface DeviceSettings {
   themeUpdates: boolean;
   /** a GitHub token with read access to the themes repository, if that is private; '' = none */
   themesToken: string;
+  /** a GitHub token for theme packs kept in a private repository (Settings > Appearance > Extra looks) */
+  packsToken: string;
   /** Liquid Glass variant: Regular adapts to what is behind it, Clear is see-through with a dimming layer */
   glass: 'clear' | 'real';
   /** Liquid Glass: a strand of glass joins a button to the menu it opens (approximation; switch off if it lags) */
@@ -43,6 +45,8 @@ export interface DeviceSettings {
   /** equaliser in the player (lib/eq.ts): on/off, bass shelf in dB, ten band gains in dB (lib/eqPresets.ts), overall level in dB */
   eqOn: boolean;
   eqBass: number;
+  /** "Softer highs": dB taken off the top end (hi-hats, sibilance) on top of whatever preset or curve is chosen, 0..9 */
+  eqSoft: number;
   eqBands: number[];
   eqPreamp: number;
   /** crossfade between tracks, in seconds (0 = off); a playback rule can set its own for one pair of tracks */
@@ -145,7 +149,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, playlistSync: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', packsToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqSoft: 0, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, playlistSync: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   moveFeedbackSettings(s as DeviceSettings & Record<string, unknown>);
   s.eqBands = cleanBands(s.eqBands);

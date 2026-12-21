@@ -19,7 +19,8 @@ export function EntityList({ rows, allIds, trackIdsOf, hide, play }: { play?: (i
   const selectable = !!trackIdsOf;
   return (
     // the same rows as the Singles tab's list (TrackTable with covers): row padding, gaps, a 40 px cover that is the play button, the dividers (owner: entity tab parity)
-    <div className="card divide-y divide-line/60 overflow-hidden">
+    <div className="card overflow-hidden">
+     <div className="divide-y divide-line/50 [container-type:inline-size]">
       {rows.map((r, n) => (
         <Link key={r.id} to={r.to} data-selected={sel.has(r.id) || undefined} className={cn('bt-row group flex items-center gap-2 px-2 sm:gap-3 sm:px-3')} style={{ paddingBlock: 'var(--row-y)' }} onContextMenu={r.menu}
           onMouseDown={(e) => { if (selectable && e.shiftKey) e.preventDefault(); }}
@@ -33,6 +34,7 @@ export function EntityList({ rows, allIds, trackIdsOf, hide, play }: { play?: (i
           {r.meta && <div className="shrink-0 text-right text-xs tabular-nums text-muted">{r.meta}</div>}
           {r.menu && <button type="button" data-keepsel aria-label={`More for ${r.title}`} className="btn btn-ghost !px-1.5 !py-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); r.menu!(e); }}><MoreHorizontal size={16} /></button>}
         </Link>))}
+     </div>
       {selectable && <EntitySelectionBar sel={sel} total={allIds?.length ?? rows.length} trackIdsOf={trackIdsOf!} hide={hide} />}
     </div>
   );

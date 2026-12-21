@@ -26,6 +26,13 @@ export const EQ_PRESETS: readonly EqPreset[] = [
   { id: 'speech', label: 'Podcast / speech', bands: [-4, -3, -1, 0, 2, 3, 3, 2, 0, -2] },
 ];
 
+/** How much of the "Softer highs" amount each band takes: nothing below 1 kHz, most of it at 8 kHz where hi-hats and "s" sounds live, a little less at 16 kHz. */
+export const SOFT_WEIGHTS: readonly number[] = [0, 0, 0, 0, 0, 0, 0.1, 0.4, 1, 0.85];
+export const SOFT_MAX_DB = 9;
+/** The bands with the softer-highs amount taken off the top, kept inside the range. It sits ON TOP of any preset or hand-made curve, so presets keep working. */
+export const softBands = (bands: readonly number[], soft: number): number[] =>
+  bands.map((g, i) => Math.max(-EQ_RANGE_DB, Math.min(EQ_RANGE_DB, g - (SOFT_WEIGHTS[i] ?? 0) * Math.max(0, Math.min(SOFT_MAX_DB, Number.isFinite(soft) ? soft : 0)))));
+
 export interface EqConfig {
   on: boolean;
   /** dB per band, EQ_FREQS order */
