@@ -10,6 +10,7 @@ import { spotifyEngine } from './spotifyPlayer.ts';
 import { stopBeam } from './beam.ts';
 import { getLibrary } from './derive.ts';
 import { resyncMirror } from './spotifyMirror.ts';
+import { nativeAudio } from './nativeAudio.ts';
 import { HeaderEventSource, type EventSourceLike } from './sse.ts';
 
 /**
@@ -68,6 +69,9 @@ function publish() {
   if (!live) return;
   const snap = withMeta(usePlayer.getState().snapshot());
   lastPub = { t: snap.position, at: Date.now() };
+  // the Android app's service reports for the phone only while this page is quiet: it learns from here that the page is awake
+  nativeAudio.setDevice(myId(), myName());
+  nativeAudio.connectSnapshot(JSON.stringify(snap));
   // while this device is only a remote it plays nothing; its state is the idle one
   void api().connectState(myId(), myName(), snap.trackId ? snap : null).catch(() => undefined);
 }

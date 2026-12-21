@@ -46,6 +46,7 @@ class PlaybackService : MediaLibraryService() {
     private var fx: AudioFx? = null
     private var focus: FocusKeeper? = null
     private lateinit var resume: ResumeStore
+    private var reporter: ConnectReporter? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -102,6 +103,8 @@ class PlaybackService : MediaLibraryService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { resume.save(player) }
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) resume.save(player) }
         })
+        // while the page is asleep the service tells the server what is playing and hears the other devices' commands
+        reporter = ConnectReporter(this, player).also { it.start() }
         // tapping the notification opens the app
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // the notification's small icon: the default is Media3's generic play-in-a-circle, which One UI shows as is
@@ -126,6 +129,7 @@ class PlaybackService : MediaLibraryService() {
         AudioFx.current = null
         fx?.release()
         focus?.release()
+        reporter?.release()
         cache?.release()
         io.shutdown()
         super.onDestroy()

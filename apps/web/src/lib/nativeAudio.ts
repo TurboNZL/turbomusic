@@ -9,6 +9,7 @@ import type { EqConfig } from './eqPresets.ts';
 interface Bridge {
   audioSync?(json: string): void; audioPlay?(): void; audioPause?(): void; audioSeek?(ms: number): void; audioVolume?(v: number): void; audioStop?(): void;
   audioState?(): string; setEq?(json: string): void;
+  setDevice?(id: string, name: string): void; connectSnapshot?(json: string): void;
 }
 const bridge = (): Bridge | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { TurboMusicAndroid?: Bridge }).TurboMusicAndroid);
 
@@ -33,6 +34,9 @@ export const nativeAudio = {
   volume: (v: number) => bridge()?.audioVolume?.(v),
   stop: () => bridge()?.audioStop?.(),
   state: (): NativeEvent | null => { try { const s = JSON.parse(bridge()?.audioState?.() ?? '{}') as NativeEvent; return s.t === 'state' ? s : null; } catch { return null; } },
+  /** Connect: tell the app this device's id and name, and every snapshot the page publishes, so the service can report for the phone while the page sleeps. */
+  setDevice: (id: string, name: string) => { try { bridge()?.setDevice?.(id, name); } catch { /* older app */ } },
+  connectSnapshot: (json: string) => { try { bridge()?.connectSnapshot?.(json); } catch { /* older app */ } },
   setEq: (c: EqConfig) => { try { bridge()?.setEq?.(JSON.stringify(c)); } catch { /* older app */ } },
   on(cb: (e: NativeEvent) => void): () => void {
     const h = (e: Event) => cb((e as CustomEvent<NativeEvent>).detail);

@@ -15,6 +15,13 @@ class ServerPrefs(context: Context) {
     var token: String
         get() = p.getString("token", "") ?: ""
         set(v) { p.edit().putString("token", v.trim()).apply() }
+    /** this device's id and name in the Connect list (the page's), so the service can report as the same device while the page sleeps */
+    var deviceId: String
+        get() = p.getString("deviceId", "") ?: ""
+        set(v) { p.edit().putString("deviceId", v.trim()).apply() }
+    var deviceName: String
+        get() = p.getString("deviceName", "") ?: ""
+        set(v) { p.edit().putString("deviceName", v.trim()).apply() }
     /** a Cloudflare Access service token (CF-Access-Client-Id / -Secret), for a server behind Cloudflare Access; blank when none */
     var cfId: String
         get() = p.getString("cfId", "") ?: ""
