@@ -221,7 +221,7 @@ html[data-sync="error"] .bt-brand img { border-radius: 50%; outline: 2px solid h
    and font (each font puts its digits at a different height in its line box, which is why chips looked off from theme to theme).
    text-box needs Chromium 133+; older engines fall back to a line box of exactly the text's height. */
 .bt-chip-text { display: inline-block; line-height: 1; }
-@supports (text-box: trim-both cap alphabetic) { .bt-chip-text { text-box: trim-both cap alphabetic; } }
+@supports (text-box: trim-both cap alphabetic) { .bt-chip-text { text-box: trim-both cap alphabetic; translate: 0 var(--chip-dy, 0px); } }
 
 /* menus never scroll sideways (a long row made a horizontal bar on the Stats menu) */
 .bt-menu { overflow-x: hidden; }

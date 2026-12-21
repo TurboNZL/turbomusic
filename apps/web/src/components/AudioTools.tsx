@@ -1,3 +1,4 @@
+import { GlassBar } from './GlassBar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Download, ScanSearch } from 'lucide-react';
 import { api, useStore } from '../lib/store.ts';
@@ -7,7 +8,7 @@ import { cn } from '../lib/cn.ts';
 import { fresh, peek } from '../lib/swr.ts';
 
 const Bar = ({ value, tone = 'accent' }: { value: number; tone?: 'accent' | 'good' | 'warn' }) => (
-  <div className="bt-glassbar h-2 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full transition-[width] duration-500', tone === 'good' ? 'bg-good' : tone === 'warn' ? 'bg-warn' : 'bg-accent')} style={{ width: `${Math.max(0, Math.min(100, value * 100))}%` }} /></div>
+  <GlassBar className="h-2.5" duration={500} value={value} fill={tone === 'good' ? 'bg-good' : tone === 'warn' ? 'bg-warn' : 'bg-accent'} />
 );
 
 /** Downloads the audio of tracks that only have a YouTube link (runs on the server). Moved here from Settings. */

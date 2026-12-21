@@ -44,13 +44,10 @@ export function EqualizerCard() {
           <label key={hz} className="flex min-w-0 flex-col items-center gap-1.5 text-xs">
             <span className="tabular-nums text-muted">{sign(s.eqBands[i])}</span>
             <input
-              type="range" min={-EQ_RANGE_DB} max={EQ_RANGE_DB} step={0.05} value={s.eqBands[i]} disabled={off}
+              type="range" min={-EQ_RANGE_DB} max={EQ_RANGE_DB} step={0.05} data-settle="1" value={s.eqBands[i]} disabled={off}
               className="bt-range bt-range-v h-28 w-6 [writing-mode:vertical-lr] [direction:rtl]"
               style={{ '--p': `${((s.eqBands[i] + EQ_RANGE_DB) / (2 * EQ_RANGE_DB)) * 100}%`, '--p0': '50%' } as CSSProperties}
               onChange={(e) => setBand(i, Number(e.target.value))} aria-label={`${hzLabel(hz)} Hz`}
-              // the handle glides while it is held and settles on the nearest whole decibel when it is let go (owner, 16 Dec)
-              onPointerUp={(e) => setBand(i, Math.round(Number(e.currentTarget.value)))}
-              onKeyDown={(e) => { const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; e.preventDefault(); setBand(i, Math.max(-EQ_RANGE_DB, Math.min(EQ_RANGE_DB, Math.round(s.eqBands[i]) + d))); }}
             />
             <span className="text-muted">{hzLabel(hz)}</span>
           </label>

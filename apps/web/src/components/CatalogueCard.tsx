@@ -1,3 +1,4 @@
+import { GlassBar } from './GlassBar.tsx';
 import { KitGlass } from './KitGlass.tsx';
 import { useEffect, useState } from 'react';
 import { Database, HardDrive, Library as LibraryIcon } from 'lucide-react';
@@ -34,7 +35,7 @@ export function CatalogueCard() {
         <div className="flex items-center gap-2 text-muted"><span>{withAudio.toLocaleString()} of {lib.tracks.length.toLocaleString()} songs have audio{perSong ? ` · about ${fmtBytes(perSong)} each` : ''}</span></div>
       </div>
       {s?.disk && typeof s.disk.total === 'number' && typeof s.disk.free === 'number' && s.disk.total > 0 && (
-        <div><div className="bt-glassbar h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, ((s.disk.total - s.disk.free) / s.disk.total) * 100)}%` }} /></div>
+        <div><GlassBar className="h-2.5" value={(s.disk.total - s.disk.free) / s.disk.total} fill="bg-accent" />
           <div className="mt-1 text-xs text-muted">The server's drive: {fmtBytes(s.disk.total - s.disk.free)} used, {fmtBytes(s.disk.free)} free of {fmtBytes(s.disk.total)}</div></div>)}
       {!configured && <p className="text-xs text-muted">Connect a server (Settings) to see how much space the library takes there.</p>}
     </section>

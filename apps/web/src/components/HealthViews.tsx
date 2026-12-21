@@ -1,3 +1,4 @@
+import { GlassBar } from './GlassBar.tsx';
 import { X } from 'lucide-react';
 import type { Library } from '../lib/derive.ts';
 import type { HealthCheck, HealthItem } from '../lib/health.ts';
@@ -52,10 +53,7 @@ export function HealthMeters({ items, lib, onOpen, ctx }: { items: HealthItem[];
         return (
           <button key={i.id} className="block w-full px-4 py-2 text-left hover:bg-raised/60" onClick={() => onOpen(i)} onContextMenu={ctx(i)}>
             <div className="flex items-baseline justify-between gap-3 text-sm"><span className="truncate">{i.label}</span><span className="shrink-0 text-xs tabular-nums text-muted">{stored ? `${stored} kbps` : 'unknown'}{measured && measured !== stored ? ` → sounds like ${measured}` : ''}</span></div>
-            <div className="bt-glassbar relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised">
-              <div className={cn('h-full rounded-full', toneOf(kbps))} style={{ width: `${Math.min(100, (kbps / 320) * 100)}%` }} />
-              {stored > 0 && measured > 0 && measured < stored && <div className="absolute inset-y-0 w-px bg-fg/70" style={{ left: `${Math.min(100, (stored / 320) * 100)}%` }} title="what the file claims" />}
-            </div>
+            <GlassBar className="mt-1.5 h-2.5" value={kbps / 320} fill={toneOf(kbps)} mark={stored > 0 && measured > 0 && measured < stored ? stored / 320 : undefined} markTitle="what the file claims" />
             {i.detail && !/^\d+$/.test(i.detail) && <div className="mt-1 text-[11px] text-muted">{i.detail}</div>}
           </button>);
       })}
