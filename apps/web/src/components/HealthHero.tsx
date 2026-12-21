@@ -1,5 +1,4 @@
 import { GlassBar } from './GlassBar.tsx';
-import { useKitGlass } from './KitGlass.tsx';
 import { KitGlass } from './KitGlass.tsx';
 import { Disc3, FileAudio, Link2, Music2, ShieldCheck, Tags } from 'lucide-react';
 import type { Library } from '../lib/derive.ts';
@@ -28,7 +27,6 @@ const toneBg = (v: number) => (v >= 0.9 ? 'bg-good' : v >= 0.6 ? 'bg-warn' : 'bg
 export function HealthHero({ lib, problems, total }: { lib: Library; problems: number; total: number }) {
   const metrics = healthMetrics(lib), score = healthScore(lib);
   const R = 52, C = 2 * Math.PI * R;
-  const glass = useKitGlass();
   return (
     <section className="card relative overflow-hidden p-5">
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" aria-hidden />
@@ -37,9 +35,6 @@ export function HealthHero({ lib, problems, total }: { lib: Library; problems: n
           <KitGlass /><svg viewBox="0 0 120 120" className="relative h-full w-full -rotate-90">
             <circle cx="60" cy="60" r={R} fill="none" strokeWidth="10" className="stroke-raised" />
             <circle cx="60" cy="60" r={R} fill="none" strokeWidth="10" strokeLinecap="round" className={cn('transition-[stroke-dashoffset] duration-700', tone(score), 'stroke-current')} strokeDasharray={C} strokeDashoffset={C * (1 - score)} />
-            {/* the same gloss the bars have (.bt-glassfill): a lit top edge, a darker lower edge, over the tone colour (Liquid Glass only) */}
-            {glass && <><defs><linearGradient id="hh-gloss" gradientTransform="rotate(90 .5 .5)" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset=".48" stopColor="#fff" stopOpacity=".05" /><stop offset="1" stopColor="#000" stopOpacity=".28" /></linearGradient></defs>
-              <circle cx="60" cy="60" r={R} fill="none" strokeWidth="10" strokeLinecap="round" stroke="url(#hh-gloss)" className="transition-[stroke-dashoffset] duration-700" strokeDasharray={C} strokeDashoffset={C * (1 - score)} /></>}
           </svg>
           <div className="absolute inset-0 grid place-items-center text-center"><div><div className={cn('text-3xl font-bold tabular-nums', tone(score))}>{pct(score)}</div><div className="text-[11px] uppercase tracking-wider text-muted">health</div></div></div>
         </div>
