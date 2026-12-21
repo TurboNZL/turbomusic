@@ -27,9 +27,9 @@ export function ThemeUpdates() {
         {' '}Now using: <span className="font-medium text-fg">{v.origin === 'downloaded' ? 'downloaded themes' : 'the themes built into this app'}</span> <span className="tabular-nums">({v.hash})</span>
         {v.checkedAt ? <>, last checked {new Date(v.checkedAt).toLocaleString()}</> : null}.
       </p>
-      <label className="block text-sm"><span className="mb-1 block font-medium">GitHub access token <span className="font-normal text-muted">(only if the themes repository is private)</span></span>
-        <input type="password" autoComplete="off" className="input" value={settings.themesToken} onChange={(e) => updateSettings({ themesToken: e.target.value.trim() })} placeholder="github_pat_…" />
-        <span className="text-xs text-muted">Needs read access to the repository's contents. Kept on this device only. From {v.source}.</span></label>
+      <details className="text-sm"><summary className="cursor-pointer text-muted">Optional: a GitHub access token, only if the themes repository is private</summary>
+        <label className="mt-2 block"><input type="password" autoComplete="off" className="input" value={settings.themesToken} onChange={(e) => updateSettings({ themesToken: e.target.value.trim() })} placeholder="github_pat_…" aria-label="GitHub access token for the themes repository" />
+          <span className="text-xs text-muted">Needs read access to the repository's contents. Kept on this device only. From {v.source}.</span></label></details>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={cn('btn', settings.themeUpdates && 'is-on')} aria-pressed={settings.themeUpdates} onClick={() => updateSettings({ themeUpdates: !settings.themeUpdates })}><RefreshCw size={15} />Look for newer themes automatically: {settings.themeUpdates ? 'on' : 'off'}</button>
         <button className="btn" disabled={busy} onClick={() => void check()}><RefreshCw size={15} className={busy ? 'animate-spin' : ''} />Check for newer themes</button>
@@ -60,13 +60,13 @@ export function ExtraLooks() {
   return (
     <Section title="Extra looks">
       <p className="text-sm text-muted">Paste a theme pack as <span className="font-mono">Author/Repo/Folder</span>. Its looks and colours then show up in the lists above. Packs only add looks; they cannot change your defaults.</p>
-      <label className="block text-sm"><span className="mb-1 block font-medium">GitHub access token <span className="font-normal text-muted">(only if the pack's repository is private)</span></span>
-        <input type="password" autoComplete="off" className="input" value={settings.packsToken} onChange={(e) => updateSettings({ packsToken: e.target.value.trim() })} placeholder="github_pat_…" />
-        <span className="text-xs text-muted">Needs read access to the repository's contents. Kept on this device only.</span></label>
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <input className="input min-w-0 flex-1 font-mono text-sm" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="Author/Repo/Folder" aria-label="Theme pack, as Author/Repo/Folder" spellCheck={false} autoCapitalize="off" />
         <button type="submit" className="btn btn-accent" disabled={busy || !repo.trim()}><Plus size={15} />{busy ? 'Installing…' : 'Install'}</button>
       </form>
+      <details className="text-sm"><summary className="cursor-pointer text-muted">Optional: a GitHub access token, only if the pack's repository is private</summary>
+        <label className="mt-2 block"><input type="password" autoComplete="off" className="input" value={settings.packsToken} onChange={(e) => updateSettings({ packsToken: e.target.value.trim() })} placeholder="github_pat_…" aria-label="GitHub access token for the theme pack" />
+          <span className="text-xs text-muted">Needs read access to the repository's contents. Kept on this device only.</span></label></details>
       {msg && <p className="text-sm text-muted" aria-live="polite">{msg}</p>}
       {packs.length > 0 && <ul className="divide-y divide-line/60 rounded-theme border border-line">
         {packs.map((p) => (

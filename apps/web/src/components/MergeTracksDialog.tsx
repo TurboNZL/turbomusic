@@ -116,9 +116,9 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
       <div className="space-y-1" role="radiogroup" aria-label="How the tracks are related">
         <div className="text-xs font-semibold uppercase tracking-wider text-muted">How are these tracks related?</div>
         {([
-          ['one', 'The same song, entered twice', 'You have this one song in your library more than once (for example from its single and from its album). After merging there is ONE song, and it shows on every album you tick below. Votes, plays, notes and links are all kept.'],
-          ['both', 'The same recording on different albums or under another title', 'Nothing is deleted. Each copy keeps its own title, album and page; they use one audio file and share votes and rating.'],
-          ['versions', 'A different recording of the song (remix, remaster, live, edit)', 'Nothing is deleted. Each keeps its own audio. Votes, thumbs and rating are pooled on the main one, and Rank asks about it once.'],
+          ['one', 'Same song', 'These tracks will become ONE song: pick which copy to keep in the next step. Every album, release, vote, play, note and link of the others joins it, and the other copies are deleted. They keep nothing separate. This is best for when your library has the same song twice, for example from its single and from its album.'],
+          ['both', 'Same recording, different title or album', 'These tracks will share one audio file, one rating and one set of votes: pick which copy to take them from in the next step. They keep their own title, album and page, and nothing is deleted. This is best for when one recording sits on different albums or under another name.'],
+          ['versions', 'Same song, different recording', 'These tracks will be counted as one song for votes, thumbs and rating: pick which is the main recording in the next step. They keep their own audio, title and album, and nothing is deleted. This is best for a remix, remaster, live version or edit.'],
         ] as const).map(([m, title, hint]) => (
           <label key={m} className={cn('flex cursor-pointer items-start gap-2 rounded-theme border px-3 py-2 text-sm', mode === m ? 'border-accent bg-raised/60' : 'border-line')}><input type="radio" name="mode" className="mt-1" checked={mode === m} onChange={() => setMode(m)} /><span><span className="font-medium">{title}</span><span className="block text-xs text-muted">{hint}</span></span></label>))}
       </div>
@@ -128,7 +128,8 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
             <input type="checkbox" checked={on} onChange={() => setLeaveOut((cur) => { const n = new Set(cur); if (on) n.add(al.id); else n.delete(al.id); return n; })} />
             <Cover hash={al.cover} seed={al.title} className="w-9 shrink-0" /><span className="min-w-0 truncate font-medium">{al.title}</span></label>); })}</div></div>}
       {mode === 'one' && single > 0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={keepSingle} onChange={(e) => setKeepSingle(e.target.checked)} /><span><span className="font-medium">Keep the single as a release</span><span className="block text-xs text-muted">Adds a release marked single to the album with the single’s cover and date, so the single stays on the Singles page and keeps its own stats page.</span></span></label>}
-      <p className="text-sm text-muted">{mode === 'one' ? 'Pick the one to keep: it stays, takes what the others have, and everything that used the others (albums, playlists, eras, votes, plays, notes) uses it instead.' : 'Pick the main one: the others are linked to it.'}</p>
+      <div className="text-xs font-semibold uppercase tracking-wider text-muted">{mode === 'one' ? 'Pick which song to keep' : mode === 'both' ? 'Pick which audio file and rating to keep' : 'Pick which recording is the main one'}</div>
+      <p className="-mt-1 text-xs text-muted">{mode === 'one' ? 'The copy you pick keeps its title, artist and credits and takes everything the others have; whatever used the others (albums, playlists, eras, votes, plays, notes) uses it instead.' : mode === 'both' ? 'The others will play this copy\u2019s audio and use its rating; each keeps its own title and album.' : 'Votes, thumbs and rating of the others are counted on this one; each keeps its own audio.'}</p>
       <div className="divide-y divide-line/60 rounded-theme border border-line" role="radiogroup" aria-label="Track to keep">
         {tracks.map((t) => (
           <label key={t.id} className={cn('flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm hover:bg-raised/60', keepId === t.id && 'bg-raised/60')}>
@@ -148,12 +149,21 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
   );
 }
 
-/** Where one copy of a song is entered: a small cover and the name of every album it is on, or "single" when it is on none. */
-function EnteredOn({ track }: { track: { albums?: { albumId: string }[]; title: string } }) {
+/** Everything one copy of a song is entered on: each album with every release (and single) that holds it, or "a single on no album". */
+function EnteredOn({ track }: { track: { id: string; albums?: { albumId: string }[]; title: string } }) {
   const lib = useLibraryLive();
-  const als = (track.albums ?? []).flatMap((l) => lib.albumById.get(l.albumId) ?? []);
+  const entries: { key: string; cover: string | null | undefined; album: string; tag?: string }[] = [];
+  const seenAlbum = new Set<string>();
+  for (const r of [...lib.releases, ...lib.singleReleases]) {
+    if (!r.trackIds.includes(track.id)) continue;
+    const al = lib.albumById.get(r.albumId); if (!al) continue;
+    seenAlbum.add(al.id);
+    const single = lib.singleReleases.includes(r);
+    entries.push({ key: r.id, cover: r.cover || al.cover, album: al.title, tag: single ? `Single: ${r.title || track.title}` : `Release: ${r.title || 'Standard'}` });
+  }
+  for (const l of track.albums ?? []) { const al = lib.albumById.get(l.albumId); if (al && !seenAlbum.has(al.id)) entries.push({ key: `a-${al.id}`, cover: al.cover, album: al.title }); }
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><span className="text-muted">Entered on</span>
-      {als.length ? als.map((al) => <span key={al.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2"><Cover hash={al.cover} seed={al.title} className="w-5 shrink-0" /><span className="truncate">{al.title}</span></span>)
+      {entries.length ? entries.map((e) => <span key={e.key} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2"><Cover hash={e.cover} seed={e.album} className="w-5 shrink-0" /><span className="truncate">{e.album}{e.tag && <span className="text-muted"> [{e.tag}]</span>}</span></span>)
         : <span className="rounded-full border border-line px-2 py-0.5">no album: a single</span>}</span>);
 }

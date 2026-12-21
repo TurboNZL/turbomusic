@@ -146,8 +146,12 @@ export function SettingsPage() {
       </>}
 
       {tab === 'data' && <>
-      <Section title="Backup: export and import"><BackupCard /></Section>
-      <Section title="Library as files: browse it, take it with you"><LibraryFilesCard /></Section>
+      <Section title="Backup and library files">
+        <p className="mb-3 text-sm text-muted">Everything about keeping your library safe or taking it with you: a backup of the database and files, a folder of Artist/Album/Title files you can browse, and downloads that leave nothing behind.</p>
+        <BackupCard />
+        <div className="my-4 border-t border-line" />
+        <LibraryFilesCard />
+      </Section>
       <Section title="Clean up loose singles"><p className="mb-2 text-sm text-muted">Songs that are on no album pile up when an album is removed. Pick a group (for example the ones that were never imported), check the list, and delete them together.</p><button className="btn" onClick={() => useEditor.getState().open({ kind: 'clean-singles', id: '' })}>Clean up singles…</button></Section>
       </>}
 
