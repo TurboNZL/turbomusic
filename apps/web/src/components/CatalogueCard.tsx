@@ -1,5 +1,4 @@
 import { GlassBar } from './GlassBar.tsx';
-import { KitGlass } from './KitGlass.tsx';
 import { useEffect, useState } from 'react';
 import { Database, HardDrive, Library as LibraryIcon } from 'lucide-react';
 import { useLibrary } from '../lib/derive.ts';
@@ -28,7 +27,7 @@ export function CatalogueCard() {
     <section className="card space-y-3 p-4">
       <div className="flex items-center gap-2"><LibraryIcon size={18} className="text-accent" /><h2 className="font-semibold">Catalogue size</h2></div>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{stats.map(([label, n]) => (
-        <div key={label} data-glass-host="" className="bt-glasstile relative rounded-theme bg-raised/60 px-3 py-2"><KitGlass /><div className="text-xl font-bold tabular-nums">{n.toLocaleString()}</div><div className="text-[11px] uppercase tracking-wider text-muted">{label}</div></div>))}</div>
+        <div key={label} className="bt-glasstile bt-glasspanel relative rounded-theme bg-raised/60 px-3 py-2"><div className="text-xl font-bold tabular-nums">{n.toLocaleString()}</div><div className="text-[11px] uppercase tracking-wider text-muted">{label}</div></div>))}</div>
       <div className="grid gap-2 text-sm sm:grid-cols-3">
         <div className="flex items-center gap-2"><Database size={16} className="shrink-0 text-muted" /><span><b className="tabular-nums">{s ? fmtBytes(s.files.bytes) : configured ? (server === 'error' ? 'unavailable' : '…') : '—'}</b> <span className="text-muted">on the server ({s ? `${s.files.count.toLocaleString()} files` : 'audio and pictures'})</span></span></div>
         <div className="flex items-center gap-2"><HardDrive size={16} className="shrink-0 text-muted" /><span><b className="tabular-nums">{fmtBytes(local)}</b> <span className="text-muted">kept on this device</span></span></div>
