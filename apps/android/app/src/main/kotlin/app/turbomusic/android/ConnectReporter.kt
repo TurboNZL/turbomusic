@@ -14,15 +14,17 @@ import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 /**
- * The service tells the server what is playing, by itself, when the web page cannot. Inside the app the sound is native (this service) but
- * the page reports "now playing" to the server's Connect hub; with the screen off Android throttles or freezes the page, so other
- * devices kept showing the song from before. While the page is quiet this reporter:
+ * The service is the one that tells the server what the phone is playing, always (not only when the page sleeps). Inside the app the
+ * sound is native, and a web page cannot be relied on in a pocket or a car: Android throttles it with the screen off, and keeping it
+ * rendered is what heated the phone. So this object:
  *  - keeps its own Connect stream open, so the phone stays in the device list,
- *  - posts a snapshot when the track changes, playback starts or stops, after a seek, and every few seconds while playing,
- *  - carries out play, pause, seek, volume, next and previous sent to this phone from another device.
- * While the page is awake it does nothing (the page does all of this, with the queue and playback rules only it knows); the page tells
- * this object about every snapshot it publishes ([NativeAudio.pageSpoke]), which is how the quiet is noticed.
- * Transfers and queueing from another device need the page's queue, so they wait until the page wakes.
+ *  - posts a snapshot when the track changes, playback starts or stops, after a seek, whenever the page hands over a new queue, and every
+ *    few seconds while playing,
+ *  - carries out play, pause, seek, volume, next and previous sent to this phone.
+ * The page only hands over its queue as a template ([NativeAudio.pageSpoke]: what comes next, where it was queued from, the labels), which
+ * the real player state is laid over ([ConnectReport.snapshot]). When the page plays something on its own audio (an offline copy, Spotify) the
+ * app's player is empty and the page reports itself. Transfers and queueing from another device need the page's
+ * queue and are still handled there.
  */
 class ConnectReporter(context: Context, private val player: Player) {
     private val prefs = ServerPrefs(context)
@@ -39,6 +41,7 @@ class ConnectReporter(context: Context, private val player: Player) {
         override fun run() {
             if (released) return
             if (player.isPlaying) lastActiveAt = System.currentTimeMillis()
+            refreshLeads()
             if (idle()) { stopStream(); return } // paused for a long time: let the connection go (the next play opens it again)
             ensureStream()
             if (player.isPlaying) report()
@@ -50,13 +53,20 @@ class ConnectReporter(context: Context, private val player: Player) {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = changed()
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) { lastActiveAt = System.currentTimeMillis(); main.removeCallbacks(beat); main.post(beat) }; changed() }
         override fun onPlaybackStateChanged(playbackState: Int) = changed()
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = refreshLeads()
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { if (reason == Player.DISCONTINUITY_REASON_SEEK) changed() }
     }
 
-    fun start() { player.addListener(listener); main.post(beat) }
+    fun start() {
+        player.addListener(listener)
+        // a new queue from the page is news too: the player's own state is the same, but what comes next may have changed
+        NativeAudio.onTemplate = { main.post { refreshLeads(); changed(0) } }
+        main.post(beat)
+    }
 
     fun release() {
         released = true
+        NativeAudio.onTemplate = null; NativeAudio.hasItem = false
         player.removeListener(listener)
         main.removeCallbacksAndMessages(null)
         stopStream()
@@ -64,21 +74,28 @@ class ConnectReporter(context: Context, private val player: Player) {
     }
 
     private fun idle() = !player.isPlaying && System.currentTimeMillis() - lastActiveAt > 10 * 60_000L
-    private fun pageAwake() = ConnectReport.pageIsAwake(NativeAudio.pageAt, System.currentTimeMillis())
+    /**
+     * Is the app's player the one playing for this phone? It is whenever it holds a song: when the page plays on its own audio (an offline
+     * copy, Spotify) it first stops the app's player and empties it (player.ts), and then the page posts its own snapshot.
+     */
+    private fun leads(): Boolean = player.currentMediaItem != null
 
-    /** A short wait first, so a page that is awake gets to publish its own (better) snapshot, which silences this one. */
-    private fun changed() {
-        if (player.currentMediaItem == null) return
+    private fun refreshLeads() { NativeAudio.hasItem = leads() }
+
+    /** Several changes at once (a track change also pauses and resumes) become one post. */
+    private fun changed(wait: Long = 250) {
+        refreshLeads()
         lastActiveAt = System.currentTimeMillis()
         ensureStream()
         main.removeCallbacks(soon)
-        main.postDelayed(soon, 1_200)
+        main.postDelayed(soon, wait)
     }
 
     private fun trackId(mediaId: String) = if (mediaId.startsWith("t/")) mediaId.split('/').getOrElse(1) { mediaId } else mediaId
 
     private fun report() {
-        if (released || pageAwake() || !prefs.configured || prefs.deviceId.isEmpty()) return
+        if (released || !prefs.configured || prefs.deviceId.isEmpty()) return
+        if (!leads()) return // the page plays on its own audio and reports itself
         val current = player.currentMediaItem ?: return
         if (current.mediaId == "spotify-beam") return // the page owns what Spotify plays
         val index = player.currentMediaItemIndex
@@ -130,7 +147,7 @@ class ConnectReporter(context: Context, private val player: Player) {
                 c.setRequestProperty("Accept", "text/event-stream")
                 if (c.responseCode != 200) throw IllegalStateException("Server answered ${c.responseCode}")
                 wait = 2_000L
-                main.post { if (!pageAwake()) report() } // the phone is in the list again: say what it is doing
+                main.post { report() } // the phone is in the list again: say what it is doing
                 val parser = ConnectReport.SseParser { event, data -> if (event == "connect") ConnectReport.parseEvent(data)?.let { cmd -> main.post { handle(cmd) } } }
                 BufferedReader(InputStreamReader(c.inputStream, Charsets.UTF_8)).use { r -> while (true) { parser.line(r.readLine() ?: break) } }
             } catch (e: Exception) { /* dropped or refused: try again */ }
@@ -140,9 +157,9 @@ class ConnectReporter(context: Context, private val player: Player) {
         }
     }
 
-    /** A command from another device. The page does it when it is awake (it got the same command on its own stream). */
+    /** A command from another device. The page does the same when the app's player is not the one playing (it got the command on its own stream too). */
     private fun handle(cmd: ConnectReport.Command) {
-        if (released || pageAwake()) return
+        if (released || !leads()) return
         when (cmd) {
             is ConnectReport.Command.Play -> player.play()
             is ConnectReport.Command.Pause -> player.pause()

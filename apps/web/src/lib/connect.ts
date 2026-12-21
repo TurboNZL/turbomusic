@@ -65,13 +65,15 @@ function withMeta(snap: PlaybackSnapshot): PlaybackSnapshot {
 /** Publish what this device is doing. */
 let lastPub = { t: 0, at: 0 };
 function publish() {
-  const { live } = useConnect.getState();
-  if (!live) return;
   const snap = withMeta(usePlayer.getState().snapshot());
   lastPub = { t: snap.position, at: Date.now() };
-  // the Android app's service reports for the phone only while this page is quiet: it learns from here that the page is awake
+  // In the Android app the service is the reporter (it posts the player's real state, with this snapshot as its template for the queue, and
+  // keeps doing so with the screen off) whenever its player holds a song. The page only hands the template over then; posting here as well would be a second, staler voice.
   nativeAudio.setDevice(myId(), myName());
   nativeAudio.connectSnapshot(JSON.stringify(snap));
+  if (nativeAudio.reportsNatively() && nativeAudio.hasItem()) return;
+  const { live } = useConnect.getState();
+  if (!live) return;
   // while this device is only a remote it plays nothing; its state is the idle one
   void api().connectState(myId(), myName(), snap.trackId ? snap : null).catch(() => undefined);
 }
@@ -211,7 +213,10 @@ export function usePlaybackView() {
   };
 }
 
+const TRANSPORT = new Set(['play', 'pause', 'toggle', 'next', 'prev', 'seek', 'volume']);
 function onCommand(c: Command) {
+  // the app's service obeys transport commands itself while its player holds a track (it got the same command on its own stream)
+  if (TRANSPORT.has(c.type) && nativeAudio.reportsNatively() && nativeAudio.hasItem()) return;
   const p = usePlayer.getState();
   switch (c.type) {
     case 'play': if (!p.playing) p.toggle(); break;

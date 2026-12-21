@@ -9,7 +9,7 @@ import type { EqConfig } from './eqPresets.ts';
 interface Bridge {
   audioSync?(json: string): void; audioPlay?(): void; audioPause?(): void; audioSeek?(ms: number): void; audioVolume?(v: number): void; audioStop?(): void;
   audioState?(): string; setEq?(json: string): void;
-  setDevice?(id: string, name: string): void; connectSnapshot?(json: string): void;
+  setDevice?(id: string, name: string): void; connectSnapshot?(json: string): void; reportsNatively?(): boolean; audioHasItem?(): boolean;
 }
 const bridge = (): Bridge | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { TurboMusicAndroid?: Bridge }).TurboMusicAndroid);
 
@@ -37,6 +37,10 @@ export const nativeAudio = {
   /** Connect: tell the app this device's id and name, and every snapshot the page publishes, so the service can report for the phone while the page sleeps. */
   setDevice: (id: string, name: string) => { try { bridge()?.setDevice?.(id, name); } catch { /* older app */ } },
   connectSnapshot: (json: string) => { try { bridge()?.connectSnapshot?.(json); } catch { /* older app */ } },
+  /** The app's service is the one that tells the server what plays (it reports and obeys transport commands itself); the page only hands it its queue. False in browsers and in older apps. */
+  reportsNatively: (): boolean => { try { return bridge()?.reportsNatively?.() === true; } catch { return false; } },
+  /** the app's player holds a track right now (so transport commands belong to it, not to the page) */
+  hasItem: (): boolean => { try { return bridge()?.audioHasItem?.() === true; } catch { return false; } },
   setEq: (c: EqConfig) => { try { bridge()?.setEq?.(JSON.stringify(c)); } catch { /* older app */ } },
   on(cb: (e: NativeEvent) => void): () => void {
     const h = (e: Event) => cb((e as CustomEvent<NativeEvent>).detail);

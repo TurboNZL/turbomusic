@@ -98,6 +98,20 @@ class PlaybackService : MediaLibraryService() {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { effects.attach(audioSessionId) }
         })
         effects.attach(player.audioSessionId)
+        // A song that cannot be loaded (the network dropped when the screen went off, a link that expired) must not end playback: ExoPlayer goes
+        // idle on an error and Media3 then takes the notification away, which looked like "the music stopped and the notification vanished".
+        // The web page would fall back to its own audio for that song, but with the screen off there is no page to do that, so the service moves on itself.
+        player.addListener(object : Player.Listener {
+            private var failures = 0
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) failures = 0 }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (ConnectReport.pageIsAwake(NativeAudio.pageAt, System.currentTimeMillis())) return // an awake page deals with it (its own audio)
+                failures++
+                if (failures > 3) return
+                if (failures == 1 && !player.hasNextMediaItem()) { player.prepare(); player.play(); return } // once more on the same song
+                if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare(); player.play() }
+            }
+        })
         // remember the queue so Android Auto / a headset can start it again when the app's page is not open
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { resume.save(player) }

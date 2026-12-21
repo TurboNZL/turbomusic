@@ -49,7 +49,11 @@ object NativeAudio {
     /** When the page last published a Connect snapshot (0 = never), and that snapshot: the service reports for the phone only while the page is quiet. */
     @Volatile var pageAt = 0L
     @Volatile var pageSnapshot: String? = null
-    fun pageSpoke(snapshot: String) { pageSnapshot = snapshot; pageAt = System.currentTimeMillis() }
+    fun pageSpoke(snapshot: String) { pageSnapshot = snapshot; pageAt = System.currentTimeMillis(); onTemplate?.invoke() }
+    /** set by the service's reporter: called whenever the page hands over a new queue snapshot */
+    @Volatile var onTemplate: (() -> Unit)? = null
+    /** set by the service's reporter: the app's player is the one playing for this phone (transport commands belong to it, not to the page) */
+    @Volatile var hasItem = false
 
     private val knownItems = java.util.concurrent.ConcurrentHashMap<String, Item>()
     /** what the page last said about a track it handed over (title, artist, album, cover link), for the service's own reports */

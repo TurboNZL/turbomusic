@@ -64,6 +64,10 @@ class TurboMusicBridge(private val context: Context, private val view: View) {
     /** this device's Connect identity, and every snapshot the page publishes: the service reports for the phone only while the page is quiet (ConnectReporter) */
     @JavascriptInterface fun setDevice(id: String, name: String) { prefs.deviceId = id; prefs.deviceName = name }
     @JavascriptInterface fun connectSnapshot(json: String) = NativeAudio.pageSpoke(json)
+    /** the service reports what plays and obeys transport commands itself; the page must not post as well */
+    @JavascriptInterface fun reportsNatively(): Boolean = true
+    /** the app's player holds the song that plays for this phone: transport commands belong to it */
+    @JavascriptInterface fun audioHasItem(): Boolean = NativeAudio.hasItem
     /** the equaliser curve as JSON ({on, bands[10], preamp, bass}); kept so the car's playback has it as well */
     @JavascriptInterface fun setEq(json: String) {
         prefs.eq = json
