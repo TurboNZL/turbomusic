@@ -38,9 +38,10 @@ object NativeAudio {
         set(value) {
             field = value
             // a track change that happened while no page was listening (the screen off, the app in the background) is delivered when one is
-            if (value != null) { pendingTransition?.let { value(it) }; pendingTransition = null }
+            if (value != null) { pendingTransition?.let { value(it) }; pendingTransition = null; pendingQueue?.let { value(it) }; pendingQueue = null }
         }
     private var pendingTransition: String? = null
+    private var pendingQueue: String? = null
     /** the latest state, so a page that was recreated can pick up where the player is */
     @Volatile var lastState: String = "{}"
 
@@ -61,13 +62,10 @@ object NativeAudio {
 
     class Item(val id: String, val key: String, val url: String, val title: String, val artist: String, val album: String, val art: String?)
 
-    private fun parseItems(a: JSONArray): List<Item> = (0 until a.length()).map { i ->
-        val o = a.getJSONObject(i)
-        Item(o.getString("id"), o.optString("key", o.getString("id")), o.getString("url"), o.optString("title"), o.optString("artist"), o.optString("album"), o.optString("art").ifEmpty { null })
-    }
+    fun item(o: JSONObject): Item = Item(o.getString("id"), o.optString("key", o.getString("id")), o.getString("url"), o.optString("title"), o.optString("artist"), o.optString("album"), o.optString("art").ifEmpty { null })
 
     /** Every item carries its cover link: while the page sleeps the player moves on by itself, and an item built without one showed no cover in the notification. `ArtLoader` caches, and Media3 only asks for the current item's picture. */
-    private fun mediaItem(i: Item, withArt: Boolean = true): MediaItem = MediaItem.Builder()
+    fun mediaItem(i: Item, withArt: Boolean = true): MediaItem = MediaItem.Builder()
         .setMediaId(i.id)
         .setUri(i.url)
         .setCustomCacheKey(i.key) // files are addressed by content hash, so a replay comes from the on-phone cache
@@ -115,7 +113,9 @@ object NativeAudio {
      */
     fun sync(json: String) {
         val o = try { JSONObject(json) } catch (e: Exception) { return }
-        val items = parseItems(o.getJSONArray("items"))
+        // the queue as the page has it (rules, history, every track's details) now belongs to the service
+        // (a payload without a queue is a single stream, such as the Spotify beam: it is played as given)
+        val items = if (o.has("queue")) { NativeQueue.load(o); NativeQueue.window() } else o.getJSONArray("items").let { a -> (0 until a.length()).map { item(a.getJSONObject(it)) } }
         if (knownItems.size > 400) knownItems.clear()
         items.forEach { knownItems[it.id] = it }
         val currentId = o.getString("currentId")
@@ -150,8 +150,12 @@ object NativeAudio {
     private fun send(json: String) {
         val e = emit
         if (e != null) e(json)
+        else if (json.startsWith("{\"t\":\"queue\"")) pendingQueue = json
         else if (json.startsWith("{\"t\":\"index\"") || json.startsWith("{\"t\":\"next\"")) pendingTransition = json
     }
+
+    /** The service moved the queue along (a track ended, Next/Previous): tell the page, or keep the newest report for when one is showing. */
+    fun queueMoved(json: String) { main.post { send(json) } }
 
     /** The notification, a headset or the car asked for the next track and the app's player has none left in its window: the page knows the rest of the queue. */
     fun requestNext() = send(JSONObject().put("t", "next").toString())

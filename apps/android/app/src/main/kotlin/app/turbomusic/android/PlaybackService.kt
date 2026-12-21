@@ -79,7 +79,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
         focus = FocusKeeper(this, player)
         // Next and Previous are always offered (notification, lock screen, headset, car). When the app's player has nothing after the current
-        // track (its window is only a dozen tracks, and a track only the page can play ends it) the page, which owns the queue, decides what is next.
+        // track (the queue ended, or a song only the page can play comes next) the page decides what is next.
         val offered = object : ForwardingPlayer(player) {
             private val always = setOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
             // Android Auto draws "back 10 s / forward 10 s" instead of Previous / Next when it is allowed to seek by a step, so those two are never offered
@@ -105,11 +105,37 @@ class PlaybackService : MediaLibraryService() {
             private var failures = 0
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) failures = 0 }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (ConnectReport.pageIsAwake(NativeAudio.pageAt, System.currentTimeMillis())) return // an awake page deals with it (its own audio)
+                if (NativeAudio.emit != null) return // a page is showing and plays the song on its own audio instead; with no page the service moves on itself
                 failures++
                 if (failures > 3) return
                 if (failures == 1 && !player.hasNextMediaItem()) { player.prepare(); player.play(); return } // once more on the same song
                 if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare(); player.play() }
+            }
+        })
+        // The service owns the queue (NativeQueue): when the player moves to another track by itself (it ended, or Next/Previous came from the
+        // notification, a headset or the car), the queue is moved along with it (rules included), the play is written to the history, the player is
+        // stocked with what comes next, and the page (if one is showing) is told. Nothing waits for a web page to be awake.
+        NativeQueue.attachLogger(PlayLogger(this))
+        player.addListener(object : Player.Listener {
+            private var leftId: String? = null
+            private var leftMs = 0L
+            private var lastLength = 0L
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                leftId = oldPosition.mediaItem?.mediaId; leftMs = oldPosition.positionMs
+            }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val id = mediaItem?.mediaId
+                if (id != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && NativeQueue.item(id) != null) {
+                    val left = leftId?.takeIf { NativeQueue.item(it) != null }
+                    val moved = NativeQueue.moved(id, reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO, left, leftMs / 1000.0, lastLength / 1000.0)
+                    NativeQueue.topUp(player)
+                    if (moved != null) NativeAudio.queueMoved(moved.toString())
+                }
+                leftId = null
+                lastLength = player.duration.let { if (it == C.TIME_UNSET) 0L else it }
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) lastLength = player.duration.let { if (it == C.TIME_UNSET) 0L else it }
             }
         })
         // remember the queue so Android Auto / a headset can start it again when the app's page is not open

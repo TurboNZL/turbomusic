@@ -100,16 +100,21 @@ class ConnectReporter(context: Context, private val player: Player) {
         if (current.mediaId == "spotify-beam") return // the page owns what Spotify plays
         val index = player.currentMediaItemIndex
         val ids = (0 until player.mediaItemCount).map { trackId(player.getMediaItemAt(it).mediaId) }
-        val known = NativeAudio.known(current.mediaId)
+        val known = NativeQueue.item(trackId(current.mediaId)) ?: NativeAudio.known(current.mediaId)
         val md = current.mediaMetadata
         val duration = player.duration.let { if (it == C.TIME_UNSET) 0L else it }
-        val body = ConnectReport.snapshot(NativeAudio.pageSnapshot, ConnectReport.Now(
+        // the service's own queue is the truth when it holds this song (the page's last snapshot only carries the labels)
+        val own = NativeQueue.state.takeIf { it.currentId == trackId(current.mediaId) }
+        val template = if (own == null) NativeAudio.pageSnapshot else try {
+            org.json.JSONObject(NativeAudio.pageSnapshot ?: "{}").put("queue", QueueBrain.stateJson(own)).put("history", org.json.JSONArray(NativeQueue.history)).put("source", QueueBrain.srcJson(NativeQueue.source)).toString()
+        } catch (e: Exception) { NativeAudio.pageSnapshot }
+        val body = ConnectReport.snapshot(template, ConnectReport.Now(
             id = trackId(current.mediaId),
             title = known?.title ?: md.title?.toString() ?: "", artist = known?.artist ?: md.artist?.toString() ?: "", album = known?.album ?: md.albumTitle?.toString() ?: "",
             cover = ConnectReport.fileHash(known?.art),
             playing = player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING),
             positionMs = player.currentPosition, durationMs = duration, volume = player.volume.toDouble(),
-            upcoming = ids.drop(index + 1), window = ids,
+            upcoming = own?.active ?: ids.drop(index + 1), window = if (own != null) emptyList() else ids,
         ))
         val state = org.json.JSONObject(body)
         val post = org.json.JSONObject().put("device", prefs.deviceId).put("name", prefs.deviceName.ifEmpty { "Android" }).put("state", state).toString()

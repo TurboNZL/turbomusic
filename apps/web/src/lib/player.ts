@@ -1,7 +1,7 @@
 import { PlayLog } from './playLog.ts';
 import { playLogged, startSessionSaving } from './session.ts';
 import { create } from 'zustand';
-import { advance, ruleFor, crossfadeFor, crossfadeShapeFor, crossfadeShiftFor, newId, pushHistory, type PlaybackSnapshot, shuffleWithRules, startTrack, type PlaybackLogData, type QueueState, type SourceType } from '@turbomusic/core';
+import { advance, ruleFor, crossfadeFor, crossfadeShapeFor, crossfadeShiftFor, newId, pushHistory, type PlaybackRule, type PlaybackSnapshot, shuffleWithRules, startTrack, type PlaybackLogData, type QueueState, type SourceType } from '@turbomusic/core';
 import { moveTrack } from './defaults.ts';
 import { audioSource, cancelPrefetch, imageSource, prefetchAudio, streamUrl } from './files.ts';
 import { nativeAudio, nativeAudioAvailable, type NativeEvent, type NativeItem } from './nativeAudio.ts';
@@ -98,7 +98,7 @@ let artUrl: string | null = null;
 let native = false;
 /** files the app's player could not play: those go through the page's own <audio> instead */
 const nativeBad = new Set<string>();
-const NATIVE_AHEAD = 120; // a long window: with the page asleep (car, pocket) the app's player carries on by itself for this many songs
+const NATIVE_QUEUE_CAP = 1500; // how many ids of the queue are handed to the app's own queue at once (the service tops its player up from them itself)
 let refreshNative: () => void = () => {};
 let preloadSoon: () => void = () => {};
 /** true when the playing file is (nearly) fully in the browser's buffer, or at least 90 s ahead of the playhead is */
@@ -290,35 +290,33 @@ export const usePlayer = create<PlayerState>((set, get) => {
     return { id, key: t.file, url: streamUrl(t.file), title: t.title, artist: t.artistName, album: t.albumTitle ?? '', art: t.cover ? streamUrl(t.cover) : undefined };
   }
 
-  /** The playing track with the one before it and the next few, in the order the queue and its rules will play them. */
-  function nativeWindow(): NativeItem[] | null {
+  /**
+   * The whole queue, handed to the app: the service keeps it from here on (the rules, the history, what plays next, the listening history), so
+   * the page need not be awake while it plays. `items` are the tracks its player can stream; `pageOnly` the ones only this page can play (a
+   * Spotify song, a copy kept on this device) where the app's player stops and hands back; tracks with no audio are left out and skipped.
+   */
+  function nativePayload(): { queue: QueueState; history: string[]; source: { type: string; id: string | null }; rules: PlaybackRule[]; items: NativeItem[]; pageOnly: string[] } | null {
     const q = get().queue;
-    if (!q.currentId) return null;
-    const cur = nativeItem(q.currentId);
-    if (!cur) return null;
-    const out: NativeItem[] = [];
-    const before = get().history[get().history.length - 1];
-    const prev = before ? nativeItem(before) : null;
-    if (prev) out.push(prev);
-    out.push(cur);
-    let sim = q;
-    for (let i = 0; i < NATIVE_AHEAD; i++) {
-      sim = advance(sim, rules(), get().source.type);
-      if (!sim.currentId) break;
-      const t = lib().trackById.get(sim.currentId);
-      if (!t?.file) { if (spotifyCan(t)) break; continue; } // the page skips tracks without audio too; one it plays through Spotify ends the window
-      const item = nativeItem(sim.currentId);
-      if (!item) break; // a track only this page can play: the page takes over when the app's player gets there
-      out.push(item);
+    if (!q.currentId || !nativeItem(q.currentId)) return null;
+    const ids = new Set<string>([q.currentId, ...get().history.slice(-2), ...q.user, ...q.active, ...(q.parked ?? []).flatMap((g) => g.ids)]);
+    const items: NativeItem[] = [], pageOnly: string[] = [];
+    let n = 0;
+    for (const id of ids) {
+      if (n++ >= NATIVE_QUEUE_CAP) break;
+      const t = lib().trackById.get(id);
+      if (!t) continue;
+      const item = nativeItem(id);
+      if (item) items.push(item);
+      else if (t.file || spotifyCan(t)) pageOnly.push(id);
     }
-    return out;
+    return { queue: q, history: get().history.slice(-100), source: get().source, rules: rules(), items, pageOnly };
   }
 
   function syncNative(hard: boolean, play = true, positionMs = 0) {
-    const items = nativeWindow();
+    const payload = nativePayload();
     const currentId = get().queue.currentId;
-    if (!items || !currentId) return;
-    nativeAudio.sync({ currentId, positionMs, play, hard, items });
+    if (!payload || !currentId) return;
+    nativeAudio.sync({ currentId, positionMs, play, hard, ...payload });
   }
 
   /** Stop whichever engine is not the one about to play, so two never sound at once. */
@@ -419,18 +417,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (!sim.currentId) break;
     }
     if (sim.currentId === trackId) {
-      logPlay(reason !== 'auto');
       set({ queue: sim, history, time: 0, error: null });
       playLog.begin(trackId); playLog.started(trackId); // the app's player is already playing it
     } else if (get().history[get().history.length - 1] === trackId) {
-      logPlay(true);
       set({ history: get().history.slice(0, -1), time: 0, error: null, queue: { ...q, currentId: trackId, user: q.currentId ? [q.currentId, ...q.user] : q.user } });
       playLog.begin(trackId); playLog.started(trackId);
     } else {
       // chosen somewhere else (Android Auto): carry on with what the app's player has queued
       const rest = ids.map((x) => (x.startsWith('t/') ? x.split('/')[1] : x));
       const at = rest.indexOf(trackId);
-      if (get().queue.currentId) logPlay(true);
       set({ queue: { currentId: trackId, user: [], active: at >= 0 ? rest.slice(at + 1) : [] }, history: pushHistory(get().history, q.currentId), time: 0, error: null });
       playLog.begin(trackId); playLog.started(trackId);
     }
@@ -449,6 +444,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({ playing: e.playing, time: e.pos / 1000, duration: e.dur / 1000, ...(e.playing ? { loading: false } : {}) });
     } else if (e.t === 'index') {
       if (native || !get().queue.currentId) { native = true; followNative(e.id, e.ids, e.reason); }
+    } else if (e.t === 'queue') {
+      // the app moved the queue along by itself (a song ended, or Next/Previous on the notification, a headset or the car): this is the queue now
+      if (!e.queue.currentId) return;
+      native = true;
+      set({ queue: e.queue, history: e.history, source: e.source as Source, time: 0, error: null });
+      playLog.begin(e.queue.currentId); playLog.started(e.queue.currentId);
+      updateMediaSession(e.queue.currentId);
     } else if (e.t === 'next') {
       if (get().queue.currentId) get().next();
     } else if (e.t === 'prev') {

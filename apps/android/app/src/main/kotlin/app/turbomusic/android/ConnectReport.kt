@@ -11,9 +11,6 @@ import org.json.JSONObject
  * while the native player carries on, so other devices kept showing the old song. When the page has gone quiet the service reports itself.
  */
 object ConnectReport {
-    /** The page publishes at least every 4 s while playing; this long without a word from it means it is asleep. */
-    const val PAGE_QUIET_MS = 7_000L
-
     class Now(
         val id: String, val title: String, val artist: String, val album: String, val cover: String?,
         val playing: Boolean, val positionMs: Long, val durationMs: Long, val volume: Double?,
@@ -32,7 +29,6 @@ object ConnectReport {
     /** The hash of a file link (`…/api/files/<64 hex>?token=…`); null for anything else. */
     fun fileHash(url: String?): String? = url?.let { Regex("/api/files/([0-9a-f]{64})").find(it)?.groupValues?.get(1) }
 
-    fun pageIsAwake(lastPageAt: Long, now: Long): Boolean = lastPageAt > 0 && now - lastPageAt <= PAGE_QUIET_MS
 
     /**
      * The snapshot to post. It starts from the last one the page published (so the queue you built, where it came from and the labels survive)

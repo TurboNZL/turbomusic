@@ -51,12 +51,6 @@ class ConnectReportTest {
         assertNull(ConnectReport.fileHash(null))
     }
 
-    @Test fun thePageCountsAsAsleepAfterSevenQuietSeconds() {
-        assertTrue(ConnectReport.pageIsAwake(10_000, 15_000))
-        assertFalse(ConnectReport.pageIsAwake(10_000, 18_000))
-        assertFalse(ConnectReport.pageIsAwake(0, 1_000)) // never published
-    }
-
     @Test fun readsCommandsAndIgnoresTheRest() {
         fun cmd(c: String) = ConnectReport.parseEvent("""{"type":"command","from":"x","command":$c}""")
         assertTrue(cmd("""{"type":"pause"}""") is ConnectReport.Command.Pause)

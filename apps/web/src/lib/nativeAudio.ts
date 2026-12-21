@@ -1,3 +1,4 @@
+import type { PlaybackRule, QueueState } from '@turbomusic/core';
 import type { EqConfig } from './eqPresets.ts';
 
 /**
@@ -16,12 +17,18 @@ const bridge = (): Bridge | undefined => (typeof window === 'undefined' ? undefi
 export const nativeAudioAvailable = () => typeof bridge()?.audioSync === 'function';
 
 export interface NativeItem { id: string; key: string; url: string; title: string; artist: string; album: string; art?: string }
-export interface NativeSync { currentId: string; positionMs: number; play: boolean; hard: boolean; items: NativeItem[] }
+export interface NativeSync {
+  currentId: string; positionMs: number; play: boolean; hard: boolean;
+  /** the whole queue and what goes with it: the service keeps it from here on */
+  queue?: QueueState; history?: string[]; source?: { type: string; id: string | null }; rules?: PlaybackRule[]; items: NativeItem[]; pageOnly?: string[];
+}
 
 export type NativeEvent =
   | { t: 'state'; id: string; playing: boolean; pos: number; dur: number; buffering: boolean }
   | { t: 'index'; id: string; ids: string[]; reason: 'auto' | 'seek' | 'playlist' | 'repeat' }
   | { t: 'ended'; id: string }
+  /** the app moved the queue itself: this is it now */
+  | { t: 'queue'; reason: string; queue: QueueState; history: string[]; source: { type: string; id: string | null } }
   /** the notification, a headset or the car pressed Next/Previous and the app's player has no neighbour left: the page decides */
   | { t: 'next' } | { t: 'prev' }
   | { t: 'error'; id?: string; code?: string; message: string };
