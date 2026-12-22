@@ -172,7 +172,7 @@ const Tile = ({ selected, onClick, onEnter, onLeave, children, title }: { select
 );
 
 interface Draft { theme: ThemeId; ui: UiStyleId; layout: string; wallpaper: boolean; wallpaperDarkness: number; wallpaperCustom: boolean }
-const draftOf = (s: { theme: string; ui: string; layout: string; wallpaper: boolean; wallpaperDarkness: number; wallpaperCustom: boolean }): Draft => ({ theme: s.theme, ui: currentUi(s.ui), layout: isLayout(s.layout) ? s.layout : 'side', wallpaper: s.wallpaper, wallpaperDarkness: s.wallpaperDarkness, wallpaperCustom: s.wallpaperCustom });
+const draftOf = (s: { theme: string; ui: string; layout: string; wallpaper: boolean; wallpaperDarkness: number; wallpaperCustom: boolean }): Draft => ({ theme: s.theme, ui: currentUi(s.ui), layout: isLayout(s.layout) ? s.layout : 'dock', wallpaper: s.wallpaper, wallpaperDarkness: s.wallpaperDarkness, wallpaperCustom: s.wallpaperCustom });
 const sameDraft = (a: Draft, b: Draft) => a.theme === b.theme && a.ui === b.ui && a.layout === b.layout && a.wallpaper === b.wallpaper && Math.abs(a.wallpaperDarkness - b.wallpaperDarkness) < 0.005 && a.wallpaperCustom === b.wallpaperCustom;
 
 /**

@@ -18,6 +18,10 @@ export interface Track extends Omit<Row<TrackData>, 'artistId'> {
   elo: number; comparisons: number;
   /** thumbs up minus thumbs down this track has received */
   thumbs: number;
+  /** the title this song carries on a particular album when that is not its own (album id -> title) */
+  entryTitles: Record<string, string>;
+  /** other names of the song (merged copies' titles) for search and matching */
+  aliases: string[];
   /** the OTHER albums this song is listed on (the same recording on several albums), by name */
   alsoOn: { id: string; title: string }[];
   /** set on another recording of a song: the main version whose votes and rating it shares */
@@ -270,7 +274,7 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
       // the released track plays a tied pre-release's audio only when that was chosen by hand
       file: t.primaryAudioFrom && tiedTo.get(t.primaryAudioFrom) === t.id ? rawTrackById.get(t.primaryAudioFrom)?.file ?? t.file : t.file,
       preReleaseOf: tiedTo.get(t.id) ?? null, preReleaseIds: preOf.get(t.id) ?? [],
-      credits, storedCredits: t.credits ?? [], artistId, leads, featured: featuredOf(credits, leads, artistById), elo: r.elo, comparisons: r.comparisons, thumbs: thumbNet.get(root(t.id)) ?? 0, alsoOn: (t.albums ?? []).filter((l) => l.albumId !== album?.id && albumsById.has(l.albumId)).map((l) => ({ id: l.albumId, title: albumsById.get(l.albumId)!.title })), versionOf: versionRoot.get(t.id) ?? null, versions: versionsOf.get(t.id) ?? [], rating, effectiveRating: eff, tenStarRank: null,
+      credits, storedCredits: t.credits ?? [], artistId, leads, featured: featuredOf(credits, leads, artistById), elo: r.elo, comparisons: r.comparisons, thumbs: thumbNet.get(root(t.id)) ?? 0, entryTitles: Object.fromEntries((t.albums ?? []).flatMap((l) => (l.title ? [[l.albumId, l.title]] : []))), aliases: t.aliases ?? [], alsoOn: (t.albums ?? []).filter((l) => l.albumId !== album?.id && albumsById.has(l.albumId)).map((l) => ({ id: l.albumId, title: albumsById.get(l.albumId)!.title })), versionOf: versionRoot.get(t.id) ?? null, versions: versionsOf.get(t.id) ?? [], rating, effectiveRating: eff, tenStarRank: null,
       artistName: namesOf(leads),
       albumId: album?.id ?? null, albumTitle: album?.title ?? null,
       // a song left off the album's default release (a promo single) shows its single's cover everywhere; one on it shows the album's, and only the Singles views use the single's

@@ -1,5 +1,5 @@
 import { GlassBar } from './GlassBar.tsx';
-import { KitGlass, useKitGlass } from './KitGlass.tsx';
+import { KitGlass } from './KitGlass.tsx';
 import { Disc3, FileAudio, Link2, Music2, ShieldCheck, Tags } from 'lucide-react';
 import type { Library } from '../lib/derive.ts';
 import { cn } from '../lib/cn.ts';
@@ -25,11 +25,10 @@ const tone = (v: number) => (v >= 0.9 ? 'text-good' : v >= 0.6 ? 'text-warn' : '
 const toneBg = (v: number) => (v >= 0.9 ? 'bg-good' : v >= 0.6 ? 'bg-warn' : 'bg-bad');
 
 export function HealthHero({ lib, problems, total }: { lib: Library; problems: number; total: number }) {
-  const glass = useKitGlass(); // Liquid Glass: the card is the dock's glass
   const metrics = healthMetrics(lib), score = healthScore(lib);
   const R = 52, C = 2 * Math.PI * R;
   return (
-    <section className={cn('card relative overflow-hidden p-5', glass && 'bt-glasspanel')}>
+    <section className="card relative overflow-hidden p-5">
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" aria-hidden />
       <div className="relative flex flex-wrap items-center gap-6">
         <div data-glass-host="" className="relative h-36 w-36 shrink-0 rounded-full" role="img" aria-label={`Library health ${pct(score)} percent`}>

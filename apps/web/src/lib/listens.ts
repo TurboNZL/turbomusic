@@ -41,8 +41,10 @@ export function trackMatcher(lib: Library) {
   const byName = new Map<string, string>();
   for (const t of lib.tracks) {
     for (const id of allSpotifyIds(t)) if (!byId.has(id)) byId.set(id, t.id); // a song's single and album versions are different Spotify tracks
-    const key = `${norm(t.title)}|${norm(t.leads[0]?.name ?? t.artistName)}`;
-    if (!byName.has(key)) byName.set(key, t.id);
+    for (const name of [t.title, ...(t.aliases ?? [])]) {
+      const key = `${norm(name)}|${norm(t.leads[0]?.name ?? t.artistName)}`;
+      if (!byName.has(key)) byName.set(key, t.id);
+    }
   }
   return (uri: string | null | undefined, name: string, artist: string): string | null =>
     (uri && byId.get(spotifyTrackId(uri) ?? '')) || byName.get(`${norm(name)}|${norm(artist)}`) || null;

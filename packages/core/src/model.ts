@@ -102,7 +102,10 @@ export interface TrackData {
   eraId?: string | null;
   /** only used when syncWithAlbumCredits is false; otherwise genres come from the album */
   genres: string[];
-  albums: { albumId: string; order: number }[];
+  /** `title`: the name this song carries on THAT album, when it differs from the track's own (set by a permanent merge that keeps each entry's title) */
+  albums: { albumId: string; order: number; title?: string }[];
+  /** other names of this song (the titles of copies merged into it): found by search and used to match imports and plays; never shown as the title */
+  aliases?: string[];
   /** audio content hash; null = no file yet */
   file: string | null;
   initialRating: number | null;

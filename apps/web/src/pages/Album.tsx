@@ -54,7 +54,8 @@ export function AlbumPage() {
   const choose = (v: AlbumView) => { setArranging(false); setParams(v.kind === 'all' ? { release: 'all' } : { release: v.id }, { replace: true }); };
 
   const ids = viewTrackIds(lib, album, view);
-  const tracks = ids.map((t) => lib.trackById.get(t)!);
+  // a copy merged in with its own title keeps that title on this album's entry; everywhere else the track has one title
+  const tracks = ids.map((t) => { const x = lib.trackById.get(t)!; const own = album ? x.entryTitles[album.id] : undefined; return own ? { ...x, title: own } : x; });
   const playable = tracks.filter(canPlay).map((t) => t.id);
   // disc dividers belong to a release (set in "Edit tracks" while it is shown); "All tracks" has none. The header carries the name exactly as typed.
   const discs = release ? ((useStore.getState().rows.releases.get(release.id)?.data as { discs?: { trackId: string; name?: string }[] } | undefined)?.discs ?? []) : [];

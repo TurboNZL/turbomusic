@@ -176,10 +176,10 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
         <SpotifyLinks primary={t.spotifyUrl ?? null} others={t.spotifyUrls ?? []} onChange={(f) => setT((p) => ({ ...p!, ...f }))} /></Field>
       {(!!t.versionOf || !!t.preReleaseOf || track.versions.length > 0 || track.preReleaseIds.length > 0) && <div className="space-y-2 rounded-theme border border-line p-3">
         <div className="text-sm font-medium">Linked tracks</div>
-        <div className="text-xs text-muted">Linking tracks (same song under another title or recording, pre-releases) is done in the merge dialog: select the tracks, then Merge. What is linked to this one can be undone here.</div>
+        <div className="text-xs text-muted">Merging or loosely linking tracks is done in the merge dialog: select the tracks, then Merge. A permanent merge cannot be undone; what is loosely linked to this track can be untied here.</div>
         {t.versionOf && <div className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">Another recording of “{lib.trackById.get(t.versionOf)?.title ?? 'a track'}”</span>
           <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => set('versionOf', null)}>Unlink</button></div>}
-        {t.preReleaseOf && <div className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">Pre-release version of “{lib.trackById.get(t.preReleaseOf)?.title ?? 'a track'}”</span>
+        {t.preReleaseOf && <div className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">Loosely linked to “{lib.trackById.get(t.preReleaseOf)?.title ?? 'a track'}”</span>
           <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => set('preReleaseOf', null)}>Untie</button></div>}
         {track.versions.length > 0 && <>
           <div className="text-xs text-muted">These recordings share this track’s votes and rating:</div>
@@ -188,7 +188,7 @@ function TrackEditor({ id, onClose }: { id: string; onClose: () => void }) {
               <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => useEditor.getState().open({ kind: 'track', id: vid })}>Edit</button>
               <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => patch('tracks', vid, { versionOf: null } as Partial<TrackData>)}>Unlink</button></div>); })}</>}
         {track.preReleaseIds.length > 0 && <>
-          <div className="text-xs text-muted">These pre-release versions are tied to this track and hidden from the lists. Choose one as the primary audio to play its file for this track (never done automatically).</div>
+          <div className="text-xs text-muted">These tracks are loosely linked to this one (shown with [U] where they appear) and stand behind it in the lists. Choose one as the primary audio to play its file for this track (never done automatically).</div>
           <label className="flex items-center gap-2 text-sm"><input type="radio" name="primary-audio" checked={!t.primaryAudioFrom} onChange={() => set('primaryAudioFrom', null)} />This track’s own audio</label>
           {track.preReleaseIds.map((pid) => { const p = lib.trackById.get(pid); return p && (
             <div key={pid} className="flex items-center gap-2 text-sm">

@@ -7,7 +7,7 @@ import type { TrackData } from '@turbomusic/core';
 import { useLibraryLive } from '../lib/derive.ts';
 import { useStore } from '../lib/store.ts';
 import { logJournal } from '../lib/journal.ts';
-import { planMerge, planPreRelease, planShareVersions, suggestKeeper } from '../lib/mergeTracks.ts';
+import { lengthsDiffer, planMerge, planPreRelease, suggestKeeper, titlesDiffer } from '../lib/mergeTracks.ts';
 import { allSpotifyUrls } from '../lib/spotifyLinks.ts';
 import { cn } from '../lib/cn.ts';
 import { Modal } from './forms.tsx';
@@ -72,11 +72,15 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
   const tracks = ids.flatMap((id) => lib.trackById.get(id) ?? []);
   const [keepId, setKeepId] = useState(() => (tracks.length ? suggestKeeper(tracks).id : ''));
   const raw = (id: string) => useStore.getState().rows.tracks.get(id)?.data as Partial<TrackData> | undefined;
-  // 'one': the tracks become one (same song, different entry); 'both': same song, different title (they stay, share audio and rating);
-  // 'versions': other recordings of the song (remix, remaster, live): they stay with their own audio, only the votes and rating are pooled;
-  // 'pre': leaks and demos tied to the released track
-  const [mode, setMode] = useState<'one' | 'both' | 'versions' | 'pre'>('one');
+  // two choices (owner, 22 Dec): 'one' = Permanent merge (the tracks become one, the others are deleted); 'pre' = Loose link (reversible: the
+  // others are tied to the kept track, keep their own audio and stats, leave lists, shuffle and ranking, and show "[U]" until untied)
+  const [mode, setMode] = useState<'one' | 'pre'>('one');
   const [keepSingle, setKeepSingle] = useState(true);
+  // titles that differ in capitalisation or spelling (not only in a "feat." part) are a hint that each entry may want to keep its own
+  const titleHint = useMemo(() => titlesDiffer(tracks.map((t) => t.title)), [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [entryTitlesPick, setEntryTitlesPick] = useState<boolean | null>(null);
+  const entryTitles = entryTitlesPick ?? titleHint;
+  const lengthHint = useMemo(() => lengthsDiffer(tracks.map((t) => t.sourceSeconds ?? null)), [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
   // every album any of the copies is on, with its cover: tick the ones the merged song stays on
   const albumList = useMemo(() => {
     const seen = new Set<string>();
@@ -86,8 +90,8 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
   const [leaveOut, setLeaveOut] = useState<Set<string>>(new Set());
   const albumIds = albumList.filter((a) => !leaveOut.has(a.id)).map((a) => a.id);
   const single = useMemo(() => planMerge(lib, keepId, ids, raw, { keepSingle: true })?.newReleases.length ?? 0, [lib, keepId, ids]); // eslint-disable-line react-hooks/exhaustive-deps
-  const plan = useMemo(() => planMerge(lib, keepId, ids, raw, { keepSingle: keepSingle && single > 0, albumIds }), [lib, keepId, ids, keepSingle, single, leaveOut]); // eslint-disable-line react-hooks/exhaustive-deps
-  const share = useMemo(() => (mode === 'pre' ? planPreRelease(lib, keepId, ids) : planShareVersions(lib, keepId, ids, { shareAudio: mode === 'both' })), [lib, keepId, ids, mode]);
+  const plan = useMemo(() => planMerge(lib, keepId, ids, raw, { keepSingle: keepSingle && single > 0, albumIds, entryTitles }), [lib, keepId, ids, keepSingle, single, leaveOut, entryTitles]); // eslint-disable-line react-hooks/exhaustive-deps
+  const share = useMemo(() => planPreRelease(lib, keepId, ids), [lib, keepId, ids]);
   if (tracks.length < 2) return null;
 
   const runShare = () => {
@@ -95,7 +99,7 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
     const { patch } = useStore.getState();
     for (const p of share.patches) patch('tracks', p.id, p.patch);
     const keep = lib.trackById.get(share.keepId)!;
-    logJournal('edit', mode === 'pre' ? `Tied ${share.patches.length} pre-release version${share.patches.length === 1 ? '' : 's'} to ${keep.title}` : `Linked ${share.patches.length + 1} recordings of ${keep.title}`, keep.artistName);
+    logJournal('edit', `Loosely linked ${share.patches.length} track${share.patches.length === 1 ? '' : 's'} to ${keep.title}`, keep.artistName);
     onClose();
   };
   const run = () => {
@@ -112,15 +116,13 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
     onClose();
   };
   return (
-    <Modal title="Merge duplicate tracks" onClose={onClose} footer={<div className="ml-auto flex gap-2"><button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-      <button className="btn btn-accent" disabled={mode === 'one' ? !plan : !share} onClick={run}><GitMerge size={15} />{mode === 'one' ? 'Merge into one' : mode === 'pre' ? 'Tie them' : 'Link them'}</button></div>}>
+    <Modal title="Merge or link tracks" onClose={onClose} footer={<div className="ml-auto flex gap-2"><button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+      <button className="btn btn-accent" disabled={mode === 'one' ? !plan : !share} onClick={run}><GitMerge size={15} />{mode === 'one' ? 'Merge for good' : 'Link them'}</button></div>}>
       <div className="space-y-1" role="radiogroup" aria-label="How the tracks are related">
         <div className="text-xs font-semibold uppercase tracking-wider text-muted">How are these tracks related?</div>
         {([
-          ['one', 'Same song, different entry', 'These tracks become ONE track that is entered everywhere they were: one audio file, one rating, one set of votes and plays. Pick which copy to keep in the next step; where it has gaps, the others fill them in (links, cover, genres, audio), and the other copies are deleted. Best for a single that is exactly the same as its album track.'],
-          ['both', 'Same song, different title', 'These tracks share one audio file, one rating and one set of votes, like the option above, but stay separate entries: each keeps its own title, album, page, credits, links and play history, and nothing is deleted. Best when one recording sits under another title or on another album. The audio file of the others is replaced by the kept copy\u2019s (their old file stays in storage).'],
-          ['versions', 'Same song, different recording', 'These tracks ONLY merge their rating: votes, thumbs and rating are counted on the main recording you pick, and they are not asked about twice in Rank. Each keeps its own audio, title and album, and nothing is deleted. Best for a remix, remaster, live take or edit that is not different enough to deserve its own rating.'],
-          ['pre', 'Pre-release version', 'Is a copy a leak, a demo or another unreleased version of a song that has come out? Pick the released track in the next step; the others are tied to it. They keep their own info, audio and stats but leave lists, shuffle and ranking until you untie them in the released track\u2019s editor.'],
+          ['one', 'Permanent merge', 'The same song entered twice (a single and its album version, a copy under another spelling). ONE track stays: it keeps the audio and the primary links of the copy you pick, takes the others\u2019 votes, ratings, plays, albums, lists and notes, and fills its gaps from them. The other copies are deleted. This cannot be undone.'],
+          ['pre', 'Loose link', 'Reversible. The track you pick is the primary; the others are tied to it as secondary versions (a leak, a demo, an unreleased take). A secondary keeps its own info, audio and stats and shows a [U], but it does not play in shuffle or appear in lists, ranking or Rank: the primary stands in for it. Untie it any time in the primary\u2019s editor.'],
         ] as const).map(([m, title, hint]) => (
           <label key={m} className={cn('flex cursor-pointer items-start gap-2 rounded-theme border px-3 py-2 text-sm', mode === m ? 'border-accent bg-raised/60' : 'border-line')}><input type="radio" name="mode" className="mt-1" checked={mode === m} onChange={() => setMode(m)} /><span><span className="font-medium">{title}</span><span className="block text-xs text-muted">{hint}</span></span></label>))}
       </div>
@@ -129,9 +131,11 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
           <label key={al.id} className={cn('flex cursor-pointer items-center gap-2 rounded-theme border p-1.5 text-xs', on ? 'border-accent bg-raised/60' : 'border-line opacity-70')}>
             <input type="checkbox" checked={on} onChange={() => setLeaveOut((cur) => { const n = new Set(cur); if (on) n.add(al.id); else n.delete(al.id); return n; })} />
             <Cover hash={al.cover} seed={al.title} className="w-9 shrink-0" /><span className="min-w-0 truncate font-medium">{al.title}</span></label>); })}</div></div>}
+      {mode === 'one' && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={entryTitles} onChange={(e) => setEntryTitlesPick(e.target.checked)} /><span><span className="font-medium">Keep each entry’s own title</span><span className="block text-xs text-muted">{titleHint ? `The titles differ (${tracks.map((t) => `“${t.title}”`).join(' / ')}). ` : 'The titles are the same apart from feat./ft., so this is off. '}Each album entry that comes from another copy keeps the title it had, and the other titles stay findable in search and imports. Everywhere else the track shows the kept copy’s title.</span></span></label>}
+      {mode === 'one' && lengthHint && <p className="text-xs text-warn">These copies come from sources of different lengths ({lengthHint}). That often means a different recording (a live take, a remix, an edit): a permanent merge keeps ONE audio file, so consider a Loose link instead.</p>}
       {mode === 'one' && single > 0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={keepSingle} onChange={(e) => setKeepSingle(e.target.checked)} /><span><span className="font-medium">Keep the single as a release</span><span className="block text-xs text-muted">Adds a release marked single to the album with the single’s cover and date, so the single stays on the Singles page and keeps its own stats page.</span></span></label>}
-      <div className="text-xs font-semibold uppercase tracking-wider text-muted">{mode === 'one' ? 'Pick which song to keep' : mode === 'both' ? 'Pick which audio file and rating to keep' : mode === 'pre' ? 'Pick the released track' : 'Pick which recording is the main one'}</div>
-      <p className="-mt-1 text-xs text-muted">{mode === 'one' ? 'The copy you pick keeps its title, artist and credits and takes everything the others have; whatever used the others (albums, playlists, eras, votes, plays, notes) uses it instead.' : mode === 'both' ? 'The others will play this copy\u2019s audio and use its rating; each keeps its own title and album.' : mode === 'pre' ? 'The others are tied to this track.' : 'Votes, thumbs and rating of the others are counted on this one; each keeps its own audio.'}</p>
+      <div className="text-xs font-semibold uppercase tracking-wider text-muted">{mode === 'one' ? 'Pick which song to keep' : 'Pick the primary track'}</div>
+      <p className="-mt-1 text-xs text-muted">{mode === 'one' ? 'The copy you pick keeps its title, artist and credits and takes everything the others have; whatever used the others (albums, playlists, eras, votes, plays, notes) uses it instead.' : 'The others are tied to this track and stand behind it.'}</p>
       <div className="divide-y divide-line/60 rounded-theme border border-line" role="radiogroup" aria-label="Track to keep">
         {tracks.map((t) => (
           <label key={t.id} className={cn('flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm hover:bg-raised/60', keepId === t.id && 'bg-raised/60')}>
@@ -143,7 +147,7 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
           </label>))}
       </div>
       {mode === 'one' && plan && <AfterMerging lib={lib} keepId={keepId} plan={plan} albumIds={albumIds} keepSingle={keepSingle && single > 0} />}
-      {mode === 'pre' && !!(share as { warning?: string | null } | null)?.warning && <p className="text-xs text-warn">{(share as { warning?: string | null } | null)?.warning}</p>}
+      {mode === 'pre' && !!share?.warning && <p className="text-xs text-warn">{share.warning}</p>}
       {(mode === 'one' ? plan : share) && <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted">{(mode === 'one' ? plan!.summary : share!.summary).map((s) => <li key={s}>{s}</li>)}</ul>}
     </Modal>
   );

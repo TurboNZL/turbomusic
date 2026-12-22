@@ -42,7 +42,7 @@ export function applyAppearance(saved: DeviceSettings) {
   document.documentElement.style.fontSize = s.uiScale && s.uiScale !== 1 ? `${Math.round(16 * Math.max(0.7, Math.min(1.6, s.uiScale)) * 100) / 100}px` : '';
   document.documentElement.dataset.wfSide = s.windowButtons && s.windowButtons !== 'auto' ? s.windowButtons : 'auto';
   if (s.kitPopups) document.documentElement.dataset.popup = 'kit'; else delete document.documentElement.dataset.popup;
-  document.documentElement.dataset.layout = isMobileClient() ? 'dock' : isLayout(s.layout) ? s.layout : 'side'; // layouts are this app's, not the themes'
+  document.documentElement.dataset.layout = isMobileClient() ? 'dock' : isLayout(s.layout) ? s.layout : 'dock'; // layouts are this app's, not the themes'
 }
 
 /** The running engine (start-up, update checks). Only valid after applyAppearance ran once. */

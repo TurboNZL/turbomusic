@@ -47,8 +47,8 @@ export function SearchPage() {
         const shown = found.filter((a) => !(a as { hidden?: boolean }).hidden);
         return byDate(shown.length ? shown : found);
       })() : null,
-      singles: ok('singles') ? byDate(lib.singles.filter((t) => has(`${t.title} ${t.artistName}`) && matchesAll(chips, trackSubject(lib, t)))) : null,
-      tracks: ok('tracks') ? lib.tracks.filter((t) => has(`${t.title} ${t.artistName} ${t.albumTitle ?? ''}`) && matchesAll(chips, trackSubject(lib, t))).sort((a, b) => b.effectiveRating - a.effectiveRating) : null,
+      singles: ok('singles') ? byDate(lib.singles.filter((t) => has(`${t.title} ${t.aliases.join(' ')} ${t.artistName}`) && matchesAll(chips, trackSubject(lib, t)))) : null,
+      tracks: ok('tracks') ? lib.tracks.filter((t) => has(`${t.title} ${t.aliases.join(' ')} ${t.artistName} ${t.albumTitle ?? ''}`) && matchesAll(chips, trackSubject(lib, t))).sort((a, b) => b.effectiveRating - a.effectiveRating) : null,
       eras: ok('eras') ? lib.eras.filter((e) => has(e.name) && matchesAll(chips, eraSubject(lib, e))).sort((a, b) => a.name.localeCompare(b.name)) : null,
     };
   }, [lib, q, chips]);

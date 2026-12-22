@@ -23,18 +23,18 @@ export interface MergePlan {
   facts: { lists: number; spotifyLinks: number; keptRating: number; keptComparisons: number; addedComparisons: number; playsMoved: number; playsTotal: number };
 }
 
-/** Pre-release versions (a leak, a demo): the others are tied to the released track, keep their own info and stats and drop out of every list until untied. */
+/** Loose link (what was called pre-release): the others are tied to the primary track, keep their own info and stats and drop out of every list until untied. */
 export interface PreReleasePlan { keepId: string; patches: { id: string; patch: Partial<TrackData> }[]; summary: string[]; warning: string | null }
 export function planPreRelease(lib: Library, keepId: string, otherIds: string[]): PreReleasePlan | null {
   const keep = lib.trackById.get(keepId);
   const others = uniq(otherIds).filter((id) => id !== keepId).flatMap((id) => lib.trackById.get(id) ?? []);
   if (!keep || !others.length) return null;
-  const warning = keep.preReleaseOf ? `“${keep.title}” is itself a pre-release, so this does nothing until you pick the released track.` : null;
+  const warning = keep.preReleaseOf ? `“${keep.title}” is itself loosely linked to another track, so this does nothing until you pick the primary one.` : null;
   return {
     keepId, warning,
     patches: others.map((t) => ({ id: t.id, patch: { preReleaseOf: keepId } as Partial<TrackData> })),
-    summary: [`${others.map((t) => `“${t.title}”`).join(', ')} ${others.length === 1 ? 'is' : 'are'} tied to “${keep.title}” as ${others.length === 1 ? 'its pre-release version' : 'pre-release versions'}`,
-      'they keep their own info, audio and stats, but are left out of lists, shuffle and ranking until you untie them (in the released track\u2019s editor)'],
+    summary: [`${others.map((t) => `“${t.title}”`).join(', ')} ${others.length === 1 ? 'is' : 'are'} loosely linked to “${keep.title}”: ${others.length === 1 ? 'a secondary version' : 'secondary versions'} of it`,
+      'they keep their own info, audio and stats and show a [U], but are left out of lists, shuffle and ranking (the primary stands in for them) until you untie them in the primary track\u2019s editor'],
   };
 }
 
@@ -71,7 +71,7 @@ export function suggestKeeper(tracks: Track[]): Track {
 }
 
 /** `raw` returns a track as stored (a derived track's `cover` may be its album's, which must not become the track's own). */
-export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: (id: string) => Partial<TrackData> | undefined = () => undefined, opts: { keepSingle?: boolean; /** the albums the surviving track stays on (default: every album any of the copies was on) */ albumIds?: string[] } = {}): MergePlan | null {
+export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: (id: string) => Partial<TrackData> | undefined = () => undefined, opts: { keepSingle?: boolean; /** each copy's title stays on the album entries it came from (and becomes an alias) */ entryTitles?: boolean; /** the albums the surviving track stays on (default: every album any of the copies was on) */ albumIds?: string[] } = {}): MergePlan | null {
   const keep = lib.trackById.get(keepId);
   const drops = uniq(dropIds).filter((id) => id !== keepId).flatMap((id) => lib.trackById.get(id) ?? []);
   if (!keep || !drops.length) return null;
@@ -94,7 +94,11 @@ export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: 
   };
   if (!keep.file && withFile) Object.assign(fields, { file: withFile.file, bitrate: withFile.bitrate, audioCheck: withFile.audioCheck ?? null });
   const albums = [...(keep.albums ?? [])];
-  for (const d of drops) for (const l of d.albums ?? []) if (!albums.some((a) => a.albumId === l.albumId)) albums.push({ ...l });
+  const otherTitles = uniq(drops.map((d) => d.title).filter((t) => t && t !== keep.title));
+  for (const d of drops) for (const l of d.albums ?? []) if (!albums.some((a) => a.albumId === l.albumId)) albums.push({ ...l, ...(opts.entryTitles && d.title !== keep.title ? { title: d.title } : {}) });
+  if (otherTitles.length) fields.aliases = uniq([...(keep.aliases ?? []), ...drops.flatMap((d) => d.aliases ?? []), ...otherTitles]);
+  if (opts.entryTitles && otherTitles.length) summary.push(`${otherTitles.map((t) => `“${t}”`).join(', ')} stay${otherTitles.length === 1 ? 's' : ''} the title on ${otherTitles.length === 1 ? 'its' : 'their'} own album entr${otherTitles.length === 1 ? 'y' : 'ies'}; every other place shows “${keep.title}”`);
+  else if (otherTitles.length) summary.push(`${otherTitles.map((t) => `“${t}”`).join(', ')} ${otherTitles.length === 1 ? 'is' : 'are'} kept as another name of the song (search and imports still find ${otherTitles.length === 1 ? 'it' : 'them'}), but it is shown as “${keep.title}” everywhere`);
   // the albums the track is NOT kept on: it leaves their tracklists too, instead of being pointed at
   const leave = new Set<string>();
   if (opts.albumIds) { const keepAlbums = new Set(opts.albumIds); for (const a of albums) if (!keepAlbums.has(a.albumId)) leave.add(a.albumId); }
@@ -181,4 +185,16 @@ export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: 
     + lib.playlists.filter((p) => holds(p.trackIds ?? [])).length + lib.eras.filter((e) => holds(e.trackIds)).length;
   const facts = { lists: tracklists, spotifyLinks: links.spotifyUrls.length + (links.spotifyUrl ? 1 : 0), keptRating: keep.effectiveRating, keptComparisons: keep.comparisons, addedComparisons: comps, playsMoved: logs.length, playsTotal: keepLogs + logs.length };
   return { keepId, removeIds: drops.map((d) => d.id), keep: fields, patches, deletes, newReleases, summary, facts };
+}
+
+/** What a title is when only its "feat."/"ft."/"with" part is ignored; two titles that still differ (capitals, spelling, another name) call for a decision. */
+const stripFeat = (t: string) => t.replace(/[\s]*[\(\[](?:feat\.?|ft\.?|featuring|with)\b[^\)\]]*[\)\]]/gi, '').replace(/\s+(?:feat\.?|ft\.?|featuring)\s.*$/i, '').replace(/\s+/g, ' ').trim();
+export const titlesDiffer = (titles: string[]): boolean => new Set(titles.map(stripFeat)).size > 1;
+
+/** The lengths (seconds) their sources report, when they differ by more than 3 s: "3:12 / 3:40". Unknown lengths say nothing. */
+export function lengthsDiffer(seconds: (number | null)[]): string | null {
+  const known = seconds.filter((x): x is number => typeof x === 'number' && x > 0);
+  if (known.length < 2 || Math.max(...known) - Math.min(...known) <= 3) return null;
+  const fmt = (n: number) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`;
+  return known.map(fmt).join(' / ');
 }

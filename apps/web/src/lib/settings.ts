@@ -151,7 +151,7 @@ export function loadSettings(): DeviceSettings {
   let saved: Partial<DeviceSettings> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
   const s: DeviceSettings = {
-    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'side', themeUpdates: true, themesToken: '', packsToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, appearanceAuto: false, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqSoft: 0, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, playlistSync: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
+    deviceId: newId(), deviceName: '', serverUrl: '', token: '', cfAccessId: '', cfAccessSecret: '', theme: 'purple', ui: 'liquid', layout: 'dock', themeUpdates: true, themesToken: '', packsToken: '', glass: 'clear', neck: false, wallpaper: false, wallpaperDarkness: 0.45, appearanceAuto: false, wallpaperCustom: false, storageLimitOn: false, storageLimitMb: 2048, evictOldest: false, hideVault: true, eqOn: false, eqBass: 4, eqSoft: 0, eqBands: cleanBands([]), eqPreamp: 0, crossfade: 0, haptics: true, spotifyDeviceId: '', spotifyDeviceName: '', spotifyAuto: true, spotifySdk: false, spotifyBeam: true, spotifyMirror: false, offlineKbps: 0, preferLocalCopy: true, searchPlaysAll: false, playReplacesLineup: false, rankWithAudio: true, rankThumb: 'right', windowButtons: 'auto', kitMenus: false, kitPopups: false, searchAutoClear: false, playlistSync: false, uiScale: 1, nowLyrics: true, nowControls: 'bar', nowRemember: false, ...saved,
   };
   moveFeedbackSettings(s as DeviceSettings & Record<string, unknown>);
   s.eqBands = cleanBands(s.eqBands);
@@ -161,7 +161,7 @@ export function loadSettings(): DeviceSettings {
   if (s.ui === 'dyad') s.ui = 'toolbar';
   // before layouts existed, the first-version look also meant its toolbar arrangement
   if (!saved.layout && s.ui === 'toolbar') s.layout = 'toolbar';
-  if (typeof s.layout !== 'string' || !s.layout) s.layout = 'side'; // an id the themes no longer have falls back to the default layout when applied
+  if (typeof s.layout !== 'string' || !s.layout) s.layout = 'dock'; // an id the themes no longer have falls back to the default layout when applied
   if (s.theme === 'dyad') s.theme = 'zinc';
   // "Match this device" is gone: old installs that had it get the dark default
   if (s.theme === 'auto') s.theme = 'purple';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SyncRecord } from '@turbomusic/core';
 import { buildLibrary } from '../src/lib/library.ts';
-import { planMerge, suggestKeeper } from '../src/lib/mergeTracks.ts';
+import { lengthsDiffer, planMerge, suggestKeeper, titlesDiffer } from '../src/lib/mergeTracks.ts';
 import { allSpotifyUrls, linkFields, withLink } from '../src/lib/spotifyLinks.ts';
 import { trackMatcher } from '../src/lib/listens.ts';
 
@@ -88,5 +88,54 @@ describe('finding duplicates', () => {
     expect(d.mergeGroups).toBe(true);
     expect(d.items.map((i) => i.id).sort()).toEqual(['album', 'single']);
     expect(new Set(d.items.map((i) => i.group)).size).toBe(1);
+  });
+});
+
+describe('permanent merge that keeps each entry\u2019s own title', () => {
+  const two = () => rows(
+    rec('artists', 'a', { name: 'Travis', image: null }),
+    rec('albums', 'jb', { title: 'JACKBOYS', credits: lead, genres: [], cover: null, trackOrder: ['caps'] }),
+    rec('albums', 'ut', { title: 'Utopia', credits: lead, genres: [], cover: null, trackOrder: ['plain'] }),
+    rec('tracks', 'caps', track('HEAVEN OR HELL', { albums: [{ albumId: 'jb', order: 1 }], file: 'h1' })),
+    rec('tracks', 'plain', track('Heaven or Hell', { albums: [{ albumId: 'ut', order: 1 }], file: 'h2' })),
+  );
+  it('puts the dropped copy\u2019s title on its album entry and keeps it as an alias; the track keeps one title', () => {
+    const lib = buildLibrary(two() as never);
+    const plan = planMerge(lib, 'plain', ['caps', 'plain'], () => undefined, { entryTitles: true })!;
+    expect(plan.keep.aliases).toEqual(['HEAVEN OR HELL']);
+    expect(plan.keep.albums).toEqual([{ albumId: 'ut', order: 1 }, { albumId: 'jb', order: 1, title: 'HEAVEN OR HELL' }]);
+    expect(plan.summary.join(' ')).toContain('stays the title on its own album entry');
+  });
+  it('without the option only the alias is kept, so search and imports still find the old title', () => {
+    const lib = buildLibrary(two() as never);
+    const plan = planMerge(lib, 'plain', ['caps', 'plain'])!;
+    expect(plan.keep.aliases).toEqual(['HEAVEN OR HELL']);
+    expect(plan.keep.albums).toEqual([{ albumId: 'ut', order: 1 }, { albumId: 'jb', order: 1 }]);
+  });
+  it('the derived track carries entry titles and aliases, and imports match an alias', () => {
+    const r = two();
+    const lib0 = buildLibrary(r as never);
+    const plan = planMerge(lib0, 'plain', ['caps', 'plain'], () => undefined, { entryTitles: true })!;
+    const t = r.tracks.get('plain')!; r.tracks.set('plain', { ...t, data: { ...t.data, ...plan.keep } as never });
+    r.tracks.delete('caps');
+    const lib = buildLibrary(r as never);
+    const merged = lib.trackById.get('plain')!;
+    expect(merged.entryTitles).toEqual({ jb: 'HEAVEN OR HELL' });
+    expect(merged.aliases).toEqual(['HEAVEN OR HELL']);
+    expect(trackMatcher(lib)(null, 'Heaven or hell', 'Travis')).toBe('plain');
+    expect(trackMatcher(lib)(null, 'HEAVEN OR HELL', 'Travis')).toBe('plain');
+  });
+  it('the hint: capitals or spelling differ, a feat. part alone does not', () => {
+    expect(titlesDiffer(['JACKBOYS', 'Jackboys'])).toBe(true);
+    expect(titlesDiffer(['Solar Eclipse', 'Solar Eclipse (feat. Kid Cudi)'])).toBe(false);
+    expect(titlesDiffer(['Solar Eclipse', 'Solar Eclipse [ft. X]'])).toBe(false);
+    expect(titlesDiffer(['Solar Eclipse', 'Solar Eclipse feat. X'])).toBe(false);
+    expect(titlesDiffer(['Heaven or Hell', 'HEAVEN OR HELL'])).toBe(true);
+    expect(titlesDiffer(['Same', 'Same'])).toBe(false);
+  });
+  it('the length hint only speaks when two sources really differ', () => {
+    expect(lengthsDiffer([192, 193, null])).toBeNull();
+    expect(lengthsDiffer([192, null])).toBeNull();
+    expect(lengthsDiffer([192, 260])).toBe('3:12 / 4:20');
   });
 });
