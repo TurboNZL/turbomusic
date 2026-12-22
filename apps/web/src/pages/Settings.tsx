@@ -31,6 +31,7 @@ import { GuidesTab } from '../components/GuidesTab.tsx';
 import { ServerUpdateCard } from '../components/ServerUpdate.tsx';
 import { replayOnboarding } from '../components/Onboarding.tsx';
 import { RelayCard } from '../components/RelayCard.tsx';
+import { isEmbedded } from '../plugins/embed.ts';
 import { PluginsTab } from '../components/PluginsTab.tsx';
 import { ConnectionTokens, PairDevice, ServerHealthCard } from '../components/ServerHealthCard.tsx';
 import { AppUpdatesCard, DiscordCard, GraphicsLine, MigrateCard } from '../components/AppSettings.tsx';
@@ -185,7 +186,7 @@ export function SettingsPage() {
       <MigrateCard />
       <Section title="Welcome tour"><p className="mb-2 text-sm text-muted">Shows the first-run setup again (it does not change anything until you finish a step).</p><button className="btn" onClick={replayOnboarding}>Replay the welcome tour</button></Section>
       <ServerAppCard />
-      <Section title="Relay: follow another server"><RelayCard /></Section>
+      {!isEmbedded() && <Section title="Relay: follow another server"><RelayCard /></Section>}
       <DiscordCard />
       </>}
 

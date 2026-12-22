@@ -4,7 +4,7 @@ import { ListRow, CoverPlay } from './ListRow.tsx';
 import { useSelection } from '../lib/useSelection.ts';
 import { EntitySelectionBar } from './SelectionBar.tsx';
 
-export interface EntityRow { id: string; to: string; cover: string | null | undefined; seed: string; title: string; sub?: ReactNode; meta?: ReactNode; kind?: 'artist'; menu?: (e: React.MouseEvent) => void }
+export interface EntityRow { id: string; to: string; cover: string | null | undefined; seed: string; title: string; sub?: ReactNode; meta?: ReactNode; kind?: 'artist'; /** drawn in place of the cover picture (a playlist's mosaic) */ art?: ReactNode; menu?: (e: React.MouseEvent) => void }
 /** `play`: the row's position number turns into a Play button on hover (it plays the row's songs) */
 
 /**
@@ -23,7 +23,7 @@ export function EntityList({ rows, allIds, trackIdsOf, hide, play }: { play?: (i
         <ListRow key={r.id} to={r.to} selected={sel.has(r.id)} onContextMenu={r.menu}
           onMouseDown={(e) => { if (selectable && e.shiftKey) e.preventDefault(); }}
           onClick={(e) => { if (selectable && (e.shiftKey || e.ctrlKey || e.metaKey || sel.size > 0)) { e.preventDefault(); sel.click(r.id, e); } }}
-          lead={<CoverPlay kind={r.kind} hash={r.cover} seed={r.seed} label={r.title} onPlay={play ? () => play(r.id) : undefined} />}
+          lead={<CoverPlay art={r.art} kind={r.kind} hash={r.cover} seed={r.seed} label={r.title} onPlay={play ? () => play(r.id) : undefined} />}
           cols={r.meta && <div className="shrink-0 text-right text-xs tabular-nums text-muted">{r.meta}</div>}
           actions={r.menu && <button type="button" data-keepsel aria-label={`More for ${r.title}`} className="btn btn-ghost !px-1.5 !py-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); r.menu!(e); }}><MoreHorizontal size={16} /></button>}>
           <div className="truncate text-sm font-medium">{r.title}</div>{r.sub && <div className="truncate text-xs text-muted">{r.sub}</div>}

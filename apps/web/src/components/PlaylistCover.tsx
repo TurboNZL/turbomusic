@@ -18,7 +18,7 @@ export function PlaylistCover({ playlist, className }: { playlist: Library['play
   const plan = coverPlan(playlist.cover, playlistCovers(lib, playlist));
   if (plan.mode === 'mosaic') {
     return (
-      <div data-kind="playlist" className={cn('bt-cover relative aspect-square overflow-hidden rounded-theme bg-raised', className)}>
+      <div data-kind="playlist" className={cn('bt-cover relative aspect-square overflow-hidden bg-raised', className)} style={{ borderRadius: 'var(--cover-r)' }}>
         <div className="grid h-full w-full grid-cols-2 grid-rows-2">{plan.hashes.map((h) => <div key={h} className="min-h-0 min-w-0 overflow-hidden"><Tile hash={h} /></div>)}</div>
       </div>);
   }

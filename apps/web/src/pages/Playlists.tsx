@@ -1,4 +1,6 @@
 import { PlainToolbar } from '../components/ListToolbar.tsx';
+import { EntityList } from '../components/EntityList.tsx';
+import type { ViewMode } from '../lib/pageState.ts';
 import { PLAYLIST_SORTS, readPlaylistSort, sortPlaylists, writePlaylistSort, type PlaylistSort } from '../lib/playlistSort.ts';
 import type { SortDir } from '../lib/trackSort.ts';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
@@ -44,6 +46,8 @@ export function PlaylistsPage() {
   const [find, setFind] = useState('');
   const saved = useMemo(readPlaylistSort, []);
   const [sort, setSortState] = useState<PlaylistSort>(saved.sort);
+  const [view, setViewState] = useState<ViewMode>(() => { try { return localStorage.getItem('turbomusic.page.playlists.view') === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } });
+  const setView = (v: ViewMode) => { setViewState(v); try { localStorage.setItem('turbomusic.page.playlists.view', v); } catch { /* not remembered */ } };
   const [dir, setDirState] = useState<SortDir>(saved.dir);
   const setSort = (k: PlaylistSort) => { setSortState(k); };
   const setDir = (d: SortDir) => { setDirState(d); };
@@ -106,17 +110,19 @@ export function PlaylistsPage() {
   return (
     <div className="space-y-5">
       {!open && <><h1 className="text-2xl font-bold">Playlists</h1>
-      <PlainToolbar text={find} onText={setFind} placeholder="Search playlists, or a track or artist in them…" sorts={PLAYLIST_SORTS} sort={sort} dir={dir} onSort={(k) => { setSort(k); setDir(PLAYLIST_SORTS.find((o) => o.value === k)!.dir); }} onFlip={() => setDir(dir === 'asc' ? 'desc' : 'asc')}
+      <PlainToolbar text={find} onText={setFind} placeholder="Search playlists, or a track or artist in them…" sorts={PLAYLIST_SORTS} sort={sort} dir={dir} onSort={(k) => { setSort(k); setDir(PLAYLIST_SORTS.find((o) => o.value === k)!.dir); }} onFlip={() => setDir(dir === 'asc' ? 'desc' : 'asc')} view={view} onView={setView}
  />
       {find.trim() && !listed.length && <p className="text-sm text-muted">No playlist matches.</p>}
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), 9rem), 1fr))' }}>{listed.slice(0, cards.shown).map((p) => { const c = playlistCount(lib, p); return (
+      {view === 'list'
+        ? <EntityList rows={listed.slice(0, cards.shown).map((p) => { const c = playlistCount(lib, p); return { id: p.id, to: `/playlists/${p.id}`, cover: null, seed: p.name, title: p.name, art: <PlaylistCover playlist={p} />, sub: `${isQuickPlaylist(p.id) ? 'Automatic · ' : isAlbumList(p) ? 'Albums · ' : ''}${plural(c.n, c.noun)}${p.spotify ? ' · Synced' : ''}`, menu: menu.onContextMenu(menuItems(p), `Actions for ${p.name}`, p.id) }; })} />
+        : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), 9rem), 1fr))' }}>{listed.slice(0, cards.shown).map((p) => { const c = playlistCount(lib, p); return (
         <Link key={p.id} to={`/playlists/${p.id}`} className="bt-tile group block text-left" onContextMenu={(e) => menu.onContextMenu(menuItems(p), `Actions for ${p.name}`, p.id)(e)}>
           <div className="relative"><PlaylistCover playlist={p} className="transition-transform group-hover:scale-[1.02]" />
             {isQuickPlaylist(p.id) && <AutoBadge className="absolute left-2 top-2" />}
             {p.spotify && <span title="Synced with a Spotify playlist" className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur"><RefreshCw size={11} />Synced</span>}</div>
           <div className="bt-cap-t mt-2 truncate text-sm font-medium">{p.name}</div>
           <div className="bt-cap text-xs text-muted">{isQuickPlaylist(p.id) ? 'Automatic · ' : isAlbumList(p) ? 'Albums · ' : ''}{plural(c.n, c.noun)}</div>
-        </Link>); })}</div>
+        </Link>); })}</div>}
       {cards.left > 0 && <div ref={cards.sentinel} className="text-center"><button className="btn" onClick={cards.more}>Show more ({cards.left} left)</button></div>}</>}
       {openId && !open && <div className="space-y-3"><Link to="/playlists" className="btn btn-ghost"><ArrowLeft size={15} />Playlists</Link><p className="text-sm text-muted">This playlist was not found (it may have been deleted, or the library is still loading).</p></div>}
       {open && (

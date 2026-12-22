@@ -30,15 +30,14 @@ export function ListRow({ to, covers = true, current, selected, lead, children, 
 }
 
 /** The cover as the play button: the Play glyph shows over it on hover or focus (a tap on a phone plays). */
-export function CoverPlay({ hash, seed, kind, label, onPlay, disabled, framed = true }: { hash: string | null | undefined; seed: string; kind?: 'artist'; label: string; onPlay?: () => void; disabled?: boolean; framed?: boolean }) {
+export function CoverPlay({ hash, seed, kind, label, onPlay, disabled, framed = true, art }: { art?: ReactNode; hash: string | null | undefined; seed: string; kind?: 'artist'; label: string; onPlay?: () => void; disabled?: boolean; framed?: boolean }) {
   const can = !!onPlay && !disabled;
   return (
     <button type="button" data-keepsel className="relative block w-11 shrink-0 overflow-hidden leading-none disabled:cursor-not-allowed" style={{ borderRadius: kind === 'artist' ? '9999px' : 'var(--cover-r)' }}
       disabled={!onPlay ? undefined : disabled} tabIndex={onPlay ? 0 : -1} aria-label={can ? `Play ${label}` : label} title={can ? 'Play' : disabled ? 'No audio file yet' : undefined}
       onClick={(e) => { if (!onPlay) return; e.preventDefault(); e.stopPropagation(); onPlay(); }}>
-      <Cover kind={kind} hash={hash} seed={seed} className="w-full" framed={framed}>
-        {can && <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"><Play size={16} fill="currentColor" /></span>}
-      </Cover>
+      {art ?? <Cover kind={kind} hash={hash} seed={seed} className="w-full" framed={framed} />}
+      {can && <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"><Play size={16} fill="currentColor" /></span>}
     </button>
   );
 }

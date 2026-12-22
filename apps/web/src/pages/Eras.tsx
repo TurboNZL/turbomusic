@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ListToolbar } from '../components/ListToolbar.tsx';
 import { EntityList } from '../components/EntityList.tsx';
+import { AvgChip } from '../components/AvgChip.tsx';
 import { albumSubject, eraSubject, matchesAll, splitTyped, trackSubject, type Chip } from '../lib/filters.ts';
 import { ERA_ITEM_SORTS, ERA_SORTS, eraRows, sortEraItems, sortEras, type EraItem } from '../lib/listSort.ts';
 import { usePageState } from '../lib/pageState.ts';
@@ -28,6 +29,12 @@ import { plural } from '../lib/cn.ts';
 import { useAlbumMenuItems } from '../components/entityMenus.tsx';
 
 /** An era is a collection of albums, singles and playlists (they can overlap); notes can be tied to it. */
+/** An era's average: the ratings of its albums and the effective ratings of its singles, rated ones only; null when none is rated. */
+function eraRating(albums: { rating?: number | null }[], singles: { effectiveRating: number }[]): number | null {
+  const xs = [...albums.map((a) => a.rating ?? 0), ...singles.map((t) => t.effectiveRating)].filter((x) => x > 0);
+  return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
+}
+
 export function ErasPage() {
   const lib = useLibrary();
   const edit = useEditor((s) => s.open);
@@ -59,7 +66,7 @@ export function ErasPage() {
       {!all.length && <p className="max-w-xl text-sm text-muted">An era groups albums and singles that belong to the same period (a phase of an artist, a scene). Make one here and fill it, or choose it in an album’s or single’s editor. Eras can overlap, and notes and playlists can belong to them.</p>}
       {all.length > 0 && !rows.length && <p className="text-sm text-muted">No eras match.</p>}
       {page.view === 'list'
-        ? <EntityList play={(id) => { const r = rows.find((x) => x.era.id === id); if (!r) return; const ids = [...r.albums.flatMap((a) => a.trackIds), ...r.singles.map((t) => t.id)].filter((t) => canPlay(lib.trackById.get(t))); if (ids.length) usePlayer.getState().play(ids[0], ids, { type: 'search', id: `Era: ${r.era.name}` }); }} rows={rows.map(({ era, albums, singles, cover }) => ({ id: era.id, to: `/eras/${era.id}`, cover, seed: era.name, title: era.name, sub: `${plural(albums.length, 'album')} · ${plural(singles.length, 'single')}`, menu: menu.onContextMenu(eraItems({ era, albums, singles }), `Actions for ${era.name}`, era.id) }))} />
+        ? <EntityList play={(id) => { const r = rows.find((x) => x.era.id === id); if (!r) return; const ids = [...r.albums.flatMap((a) => a.trackIds), ...r.singles.map((t) => t.id)].filter((t) => canPlay(lib.trackById.get(t))); if (ids.length) usePlayer.getState().play(ids[0], ids, { type: 'search', id: `Era: ${r.era.name}` }); }} rows={rows.map(({ era, albums, singles, cover }) => ({ id: era.id, to: `/eras/${era.id}`, cover, seed: era.name, title: era.name, sub: `${plural(albums.length, 'album')} · ${plural(singles.length, 'single')}`, meta: <AvgChip value={eraRating(albums, singles)} size="sm" />, menu: menu.onContextMenu(eraItems({ era, albums, singles }), `Actions for ${era.name}`, era.id) }))} />
         : <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(var(--grid-min), calc(50% - 0.75rem)), 1fr))' }}>
             {rows.map(({ era, albums, singles, cover }) => (
               <Link key={era.id} to={`/eras/${era.id}`} className="bt-tile group block" onContextMenu={(e) => menu.onContextMenu(eraItems({ era, albums, singles }), `Actions for ${era.name}`, era.id)(e)}>

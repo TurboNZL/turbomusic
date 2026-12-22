@@ -52,8 +52,24 @@ export function BackupCard() {
     finally { setBusy(null); if (fileInput.current) fileInput.current.value = ''; }
   }
 
+  // a fresh install: pick the database (.db or .json) and the data files (.tar) together; the database goes first, then the files it points at
+  const bothInput = useRef<HTMLInputElement>(null);
+  async function importTogether(list: FileList | null) {
+    const files = [...(list ?? [])];
+    if (bothInput.current) bothInput.current.value = '';
+    const db = files.find((f) => /\.(db|sqlite|json)$/i.test(f.name)), tar = files.find((f) => /\.tar$/i.test(f.name));
+    if (!db && !tar) { setDbMsg('Pick a database (.db or .json) and/or the data files (.tar).'); return; }
+    if (db) await importDb(db);
+    if (tar) await importFiles(tar);
+  }
+
   return (
     <div className="space-y-5">
+      <div className="space-y-1 rounded-theme border border-line p-3">
+        <input ref={bothInput} type="file" accept=".db,.sqlite,.json,.tar" multiple hidden onChange={(e) => void importTogether(e.target.files)} />
+        <button className="btn" disabled={!configured || busy !== null} onClick={() => bothInput.current?.click()}><Upload size={15} />Restore a backup: database and files together</button>
+        <p className="text-xs text-muted">On a fresh install, select the database (.db or .json) and the data files (.tar) in one go. The database is read first and then the files it refers to, so everything pairs up; the options below do the same one at a time.</p>
+      </div>
       <div className="space-y-2">
         <h3 className="flex items-center gap-2 font-medium"><Database size={16} />TurboMusic database</h3>
         <p className="text-sm text-muted">Your library without the audio: tracks, albums, artists, votes, bios, playlists. Small, so back it up often.</p>

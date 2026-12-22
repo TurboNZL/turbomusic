@@ -31,9 +31,11 @@ export function RelayCard() {
   const dk = desktop();
   const ownDesktop = !phoneServer && !!dk?.serverModule && !!dk.token;
   const hasLocal = phoneServer || ownDesktop;
+  // the desktop app without its server module has no server of its own to turn into a relay: everything below waits for it
+  const waiting = !!dk && !dk.serverModule && !phoneServer;
   const where = phoneServer ? 'this phone' : 'this computer';
   const local = phoneServer ? (up && status ? new Api({ serverUrl: serverAppUrl(status.port), token: status.token }) : null) : ownDesktop ? new Api({ serverUrl: `http://127.0.0.1:${dk!.port}`, token: dk!.token }) : null;
-  const target: Api | null = hasLocal ? local : configured ? api() : null;
+  const target: Api | null = hasLocal ? local : waiting ? null : configured ? api() : null;
   const isSelf = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(s.serverUrl);
   const main = !!s.serverUrl && !!s.token && !isSelf;
   const [useConnected, setUseConnected] = useState(() => { try { return localStorage.getItem('turbomusic.relayUseConnected') !== '0'; } catch { return true; } });
@@ -82,6 +84,15 @@ export function RelayCard() {
   };
 
   if (phoneServer && !local) return <p className="text-sm text-muted">Start the server app first (above): the relay is this phone's own server.</p>;
+  if (waiting) return (
+    <div className="space-y-3 text-sm" aria-disabled="true">
+      <p className="text-muted">A relay is a server of its own on this device that follows your main one. This app has no server module yet, so there is nothing to turn into a relay: install it under Settings, This app, Desktop app, and these settings come alive.</p>
+      <fieldset disabled className="space-y-3 opacity-50">
+        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 shrink-0" defaultChecked /><span><b className="block">Use the server this app is connected to</b><span className="text-xs text-muted">Nothing to paste once the server module is installed.</span></span></label>
+        <label className="block"><span className="text-xs text-muted">Music kept on this server</span><input type="range" className="bt-range bt-hit w-full" min={1} max={9} defaultValue={4} /></label>
+        <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 shrink-0" defaultChecked /><span>{TOP_LABEL}</span></label>
+      </fieldset>
+    </div>);
   if (!target) return <p className="text-sm text-muted">Connect to your server first (above).</p>;
   if (!st) return <p className="text-sm text-muted">This server does not offer relay mode (update it first).</p>;
   const canStart = reuse ? main : !!upstream.trim() && (st.hasToken || !!token);

@@ -3,7 +3,7 @@ import { sourceLabel } from '../lib/sourceLabel.ts';
 import { Fragment, useEffect, type ReactNode } from 'react';
 import { canPlay } from '../lib/spotifyPlayer.ts';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, Info, ListEnd, ListStart, MoreHorizontal, Pencil, Play } from 'lucide-react';
+import { ArrowDownToLine, MoreHorizontal, Play } from 'lucide-react';
 import type { Track } from '../lib/derive.ts';
 import { usePlayer } from '../lib/player.ts';
 import { useStore } from '../lib/store.ts';
@@ -108,21 +108,13 @@ export function TrackTable({ tracks, queue, source, sourceId = null, numbered = 
             <div className="hidden w-24 text-right text-xs tabular-nums text-muted [@container(min-width:56rem)]:block" title="Release date">{t.releaseDate ? fmtDate(t.releaseDate) : ''}</div>
             <div className="hidden w-14 text-right text-xs tabular-nums text-muted [@container(min-width:46rem)]:block">{qualityTier(t.bitrate)}</div>
           </>}
-          actions={<>
-            <div className="hidden w-28 justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@container(min-width:42rem)]:flex">
-              <button className="p-1 text-muted hover:text-fg" title="Details" onClick={() => edit({ kind: 'track-details', id: t.id })}><Info size={15} /></button>
-              <button className="p-1 text-muted hover:text-fg" title="Edit" onClick={() => edit({ kind: 'track', id: t.id })}><Pencil size={15} /></button>
-              <button className="p-1 text-muted hover:text-fg" title="Play next" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'next', fromLabel)}><ListStart size={15} /></button>
-              <button className="p-1 text-muted hover:text-fg" title="Play last" disabled={!canPlay(t)} onClick={() => enqueue(t.id, 'last', fromLabel)}><ListEnd size={15} /></button>
-            </div>
-            <button data-menu-trigger className="p-1 text-muted hover:text-fg" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id && !!menu.at.btn} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
-          </>}
           trailing={<>
             <div className="flex w-[3.8rem] shrink-0 justify-end sm:w-20">{selectable
               ? <button type="button" data-keepsel aria-pressed={sel.has(t.id)} title="Click to select this song (Shift for a range, Ctrl for several)" onClick={(e) => sel.click(t.id, e)} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
                   className={cn('inline-flex rounded-full p-0 leading-none', sel.has(t.id) && 'outline outline-2 -outline-offset-1 outline-accent')}><Rating track={t} size="sm" /></button>
               : <Rating track={t} size="sm" />}</div>
             {extra?.(t, i)}
+            <button data-menu-trigger className="btn btn-ghost !px-1.5 !py-1" aria-label={`More actions for ${t.title}`} aria-haspopup="menu" aria-expanded={menu.at?.key === t.id && !!menu.at.btn} onClick={(e) => menu.toggle(e.currentTarget, t.id, itemsFor(t, () => playRow(t.id), fromLabel), `Actions for ${t.title}`)}><MoreHorizontal size={16} /></button>
           </>}>
           <div className={cn('truncate text-sm font-medium', !t.file && 'text-fg/70')}>{t.albumId && !linkTitles ? t.title : <Link to={statsPath('track', t.id)} className="hover:underline" title="Open this single (its stats: it has no album page)">{t.title}</Link>}</div>
           <div className="truncate text-xs text-muted">

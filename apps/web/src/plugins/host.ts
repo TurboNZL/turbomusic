@@ -8,6 +8,7 @@ import { Section } from '../components/Section.tsx';
 import { Select } from '../components/Select.tsx';
 import { useStore } from '../lib/store.ts';
 import { isLayout } from '../lib/layout.ts';
+import { appVersion } from '../lib/native.ts';
 import type { HostApp, PluginHost, TurboPlugin } from './api.ts';
 import { embedUrl, isEmbedded, type EmbedLook } from './embed.ts';
 
@@ -28,7 +29,7 @@ const lookNow = (): Record<string, string> => {
   return { look: String(s.ui), colours: String(s.theme), glass: String(s.glass ?? ''), layout: String(s.layout ?? ''), 'ui scale': String(s.uiScale ?? 1) };
 };
 
-export const APP: HostApp = {
+export const APP: HostApp & { version?: string } = {
   name: 'TurboMusic',
   slug: 'turbomusic',
   appearance: lookNow,
@@ -45,6 +46,8 @@ export const APP: HostApp = {
     return { url: embedUrl(location.origin, path, o), notes };
   },
   embedded: isEmbedded(),
+  // the release the owner is looking at (the apps carry it; a plain browser tab has no stamp), written next to the owner's marks
+  get version() { return appVersion() ?? undefined; },
 };
 
 export const UI: PluginHost['ui'] = { Section, Select };
