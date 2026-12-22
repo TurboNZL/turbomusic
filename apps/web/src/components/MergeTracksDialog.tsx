@@ -80,6 +80,7 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
   const titleHint = useMemo(() => titlesDiffer(tracks.map((t) => t.title)), [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
   const [entryTitlesPick, setEntryTitlesPick] = useState<boolean | null>(null);
   const entryTitles = entryTitlesPick ?? titleHint;
+  const [alias, setAlias] = useState(false); // off unless asked
   const lengthHint = useMemo(() => lengthsDiffer(tracks.map((t) => t.sourceSeconds ?? null)), [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
   // every album any of the copies is on, with its cover: tick the ones the merged song stays on
   const albumList = useMemo(() => {
@@ -90,7 +91,7 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
   const [leaveOut, setLeaveOut] = useState<Set<string>>(new Set());
   const albumIds = albumList.filter((a) => !leaveOut.has(a.id)).map((a) => a.id);
   const single = useMemo(() => planMerge(lib, keepId, ids, raw, { keepSingle: true })?.newReleases.length ?? 0, [lib, keepId, ids]); // eslint-disable-line react-hooks/exhaustive-deps
-  const plan = useMemo(() => planMerge(lib, keepId, ids, raw, { keepSingle: keepSingle && single > 0, albumIds, entryTitles }), [lib, keepId, ids, keepSingle, single, leaveOut, entryTitles]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => planMerge(lib, keepId, ids, raw, { keepSingle: keepSingle && single > 0, albumIds, entryTitles, alias }), [lib, keepId, ids, keepSingle, single, leaveOut, entryTitles, alias]); // eslint-disable-line react-hooks/exhaustive-deps
   const share = useMemo(() => planPreRelease(lib, keepId, ids), [lib, keepId, ids]);
   if (tracks.length < 2) return null;
 
@@ -131,7 +132,8 @@ function MergeOneDialog({ ids, onClose }: { ids: string[]; onClose: () => void }
           <label key={al.id} className={cn('flex cursor-pointer items-center gap-2 rounded-theme border p-1.5 text-xs', on ? 'border-accent bg-raised/60' : 'border-line opacity-70')}>
             <input type="checkbox" checked={on} onChange={() => setLeaveOut((cur) => { const n = new Set(cur); if (on) n.add(al.id); else n.delete(al.id); return n; })} />
             <Cover hash={al.cover} seed={al.title} className="w-9 shrink-0" /><span className="min-w-0 truncate font-medium">{al.title}</span></label>); })}</div></div>}
-      {mode === 'one' && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={entryTitles} onChange={(e) => setEntryTitlesPick(e.target.checked)} /><span><span className="font-medium">Keep each entry’s own title</span><span className="block text-xs text-muted">{titleHint ? `The titles differ (${tracks.map((t) => `“${t.title}”`).join(' / ')}). ` : 'The titles are the same apart from feat./ft., so this is off. '}Each album entry that comes from another copy keeps the title it had, and the other titles stay findable in search and imports. Everywhere else the track shows the kept copy’s title.</span></span></label>}
+      {mode === 'one' && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={entryTitles} onChange={(e) => setEntryTitlesPick(e.target.checked)} /><span><span className="font-medium">Keep each entry’s own title</span><span className="block text-xs text-muted">{titleHint ? `The titles differ (${tracks.map((t) => `“${t.title}”`).join(' / ')}). ` : 'The titles are the same apart from feat./ft., so this is off. '}Each album entry that comes from another copy keeps the title it had. Everywhere else the track shows the kept copy’s title.</span></span></label>}
+      {mode === 'one' && titleHint && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={alias} onChange={(e) => setAlias(e.target.checked)} /><span><span className="font-medium">Keep the other title as an alias</span><span className="block text-xs text-muted">Search and imports (Spotify, play history) still find the song under the other title. Off by default: without it the other title is not kept except on the album entries above.</span></span></label>}
       {mode === 'one' && lengthHint && <p className="text-xs text-warn">These copies come from sources of different lengths ({lengthHint}). That often means a different recording (a live take, a remix, an edit): a permanent merge keeps ONE audio file, so consider a Loose link instead.</p>}
       {mode === 'one' && single > 0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={keepSingle} onChange={(e) => setKeepSingle(e.target.checked)} /><span><span className="font-medium">Keep the single as a release</span><span className="block text-xs text-muted">Adds a release marked single to the album with the single’s cover and date, so the single stays on the Singles page and keeps its own stats page.</span></span></label>}
       <div className="text-xs font-semibold uppercase tracking-wider text-muted">{mode === 'one' ? 'Pick which song to keep' : 'Pick the primary track'}</div>

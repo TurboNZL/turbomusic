@@ -18,6 +18,7 @@ import { AliasesManager, DefaultImages, PlaybackRules, ReleaseNamesManager, Voca
 import { AppearanceLayout } from '../components/AppearanceCard.tsx';
 import { Section } from '../components/Section.tsx';
 import { ServerAppCard } from '../components/ServerAppCard.tsx';
+import { DesktopServerAppCard } from '../components/DesktopServerAppCard.tsx';
 import { SpotifyCard } from '../components/SpotifyCard.tsx';
 import { BackupCard } from '../components/BackupCard.tsx';
 import { MenuDefaultsCard } from '../components/MenuDefaultsCard.tsx';
@@ -170,9 +171,8 @@ export function SettingsPage() {
       </Section>
       {desktop() && <Section title="Desktop app">
         {!desktop()!.serverModule
-          ? <><p className="text-sm text-muted">The server module is not installed: this app has no library of its own. Enter your server's address and token under Server to see your music; until then it works as a local copy in this window. Install the module to run a server on this computer (a library folder, YouTube downloads, other devices connecting to it).</p>
-            {desktop()!.findLocalServer && <LocalServerLine />}
-            {desktop()!.setServerModule && <div><button className="btn btn-accent" onClick={() => void desktop()!.setServerModule!(true)}>Install the server module…</button></div>}</>
+          ? <><p className="text-sm text-muted">This app is a client: it has no library of its own. It uses a server: the TurboMusic Server app on this computer (install it below), or one you choose under Server (a home server, a Raspberry Pi). Until then it works as a local copy in this window.</p>
+            {desktop()!.serverApp ? <DesktopServerAppCard /> : desktop()!.findLocalServer && <LocalServerLine />}</>
           : <>
             <p className="text-sm text-muted">This app runs its own server and keeps your library in a folder. Put it on a big drive: audio you keep offline lives there too. To use your home server instead, fill in its address and token under Server.</p>
             <div className="flex flex-wrap items-center gap-2 text-sm"><code className="rounded-theme bg-raised px-2 py-1">{desktop()!.dataDir}</code>

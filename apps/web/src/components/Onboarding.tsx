@@ -30,7 +30,8 @@ export function Onboarding() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { const h = () => { setReplay(true); setDone(false); setStep('start'); setError(null); }; window.addEventListener(REPLAY_EVENT, h); return () => window.removeEventListener(REPLAY_EVENT, h); }, []);
   const desk = desktop();
-  const deskOffer = !!desk?.setServerModule && !desk.serverModule;
+  // the server is its own app on a computer (Settings > This app installs it); the in-app module is only kept for installs that already have it
+  const deskOffer = !!desk?.serverApp && !desk.serverModule;
   if (!replay && (done || !(isAndroidApp() || deskOffer) || settings.serverUrl)) return null;
   if (replay && done) return null;
   const finish = () => { markSeen(); setDone(true); setReplay(false); };
@@ -81,8 +82,8 @@ export function Onboarding() {
           </div>
           {phoneServer && <button className="card ob-rise ob-pick flex w-full items-start gap-3 p-4 text-left" style={{ '--i': 1 } as React.CSSProperties} onClick={() => setStep('phone')}>
             <Smartphone className="mt-0.5 shrink-0 text-accent" size={22} /><span><b className="block">On this phone</b><span className="text-sm text-muted">Installs the small TurboMusic server app. Good for trying it; the music stops being reachable when the phone is off Wi-Fi.</span></span></button>}
-          {deskOffer && <button className="card ob-rise ob-pick flex w-full items-start gap-3 p-4 text-left" style={{ '--i': 1 } as React.CSSProperties} onClick={() => { markSeen(); void desk!.setServerModule!(true); }}>
-            <Monitor className="mt-0.5 shrink-0 text-accent" size={22} /><span><b className="block">On this computer</b><span className="text-sm text-muted">Adds the server half to this app, so it also serves your phones and other computers on the same Wi-Fi. The app restarts once.</span></span></button>}
+          {deskOffer && <button className="card ob-rise ob-pick flex w-full items-start gap-3 p-4 text-left" style={{ '--i': 1 } as React.CSSProperties} onClick={() => { markSeen(); window.history.pushState(null, '', '/settings?tab=app'); window.dispatchEvent(new PopStateEvent('popstate')); setDone(true); }}>
+            <Monitor className="mt-0.5 shrink-0 text-accent" size={22} /><span><b className="block">On this computer</b><span className="text-sm text-muted">Installs the TurboMusic Server app next to this one (it asks for your password once), so it also serves your phones and other computers on the same Wi-Fi. This window stays a plain client and connects by itself.</span></span></button>}
           <div className="card ob-rise space-y-2 p-4 text-sm" style={{ '--i': 2 } as React.CSSProperties}>
             <div className="flex items-center gap-2 font-semibold"><Monitor className="text-accent" size={20} />On a computer at home (best)</div>
             <ol className="ml-4 list-decimal space-y-1 text-muted">

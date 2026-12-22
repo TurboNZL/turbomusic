@@ -112,6 +112,16 @@ export interface TurboMusicDesktop {
   /** a server edition installed on this computer (the app edition connects to it by itself); token '' = it is there but its token is private */
   localServer?: { url: string; token: string } | null;
   findLocalServer?(askAdmin?: boolean): Promise<{ url: string; token: string } | null>;
+  /** TurboMusic Server as its own app: get it from the release, install it (the system asks for the password), start, stop, update */
+  serverApp?: {
+    info(): Promise<{ supported: boolean; kind: 'deb' | 'exe' | 'appimage' | null; installed: string; running: boolean; latest: string; canControl: boolean }>;
+    state(): Promise<{ phase: 'idle' | 'checking' | 'downloading' | 'ready' | 'installing' | 'done' | 'error'; version?: string; percent?: number; message?: string; command?: string; file?: string }>;
+    check(): Promise<{ supported: boolean; kind: 'deb' | 'exe' | 'appimage' | null; installed: string; running: boolean; latest: string; canControl: boolean }>;
+    fetch(): Promise<void>;
+    install(): Promise<void>;
+    control(action: 'start' | 'stop' | 'restart'): Promise<{ ok: boolean; message: string }>;
+    onState(cb: (s: { phase: 'idle' | 'checking' | 'downloading' | 'ready' | 'installing' | 'done' | 'error'; version?: string; percent?: number; message?: string; command?: string; file?: string }) => void): () => void;
+  };
   /** the window's title bar is drawn by the page (a setting of the app, applied at start) */
   customFrame?: boolean;
   windowControl?(action: 'minimize' | 'maximize' | 'close'): void;

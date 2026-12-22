@@ -71,7 +71,7 @@ export function suggestKeeper(tracks: Track[]): Track {
 }
 
 /** `raw` returns a track as stored (a derived track's `cover` may be its album's, which must not become the track's own). */
-export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: (id: string) => Partial<TrackData> | undefined = () => undefined, opts: { keepSingle?: boolean; /** each copy's title stays on the album entries it came from (and becomes an alias) */ entryTitles?: boolean; /** the albums the surviving track stays on (default: every album any of the copies was on) */ albumIds?: string[] } = {}): MergePlan | null {
+export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: (id: string) => Partial<TrackData> | undefined = () => undefined, opts: { keepSingle?: boolean; /** each copy's title stays on the album entries it came from (and becomes an alias) */ entryTitles?: boolean; /** keep the other titles as aliases, so search and imports still find them (off unless asked) */ alias?: boolean; /** the albums the surviving track stays on (default: every album any of the copies was on) */ albumIds?: string[] } = {}): MergePlan | null {
   const keep = lib.trackById.get(keepId);
   const drops = uniq(dropIds).filter((id) => id !== keepId).flatMap((id) => lib.trackById.get(id) ?? []);
   if (!keep || !drops.length) return null;
@@ -96,9 +96,12 @@ export function planMerge(lib: Library, keepId: string, dropIds: string[], raw: 
   const albums = [...(keep.albums ?? [])];
   const otherTitles = uniq(drops.map((d) => d.title).filter((t) => t && t !== keep.title));
   for (const d of drops) for (const l of d.albums ?? []) if (!albums.some((a) => a.albumId === l.albumId)) albums.push({ ...l, ...(opts.entryTitles && d.title !== keep.title ? { title: d.title } : {}) });
-  if (otherTitles.length) fields.aliases = uniq([...(keep.aliases ?? []), ...drops.flatMap((d) => d.aliases ?? []), ...otherTitles]);
+  // aliases the copies already had always come along; the titles of the merged copies only when asked
+  const carried = uniq([...(keep.aliases ?? []), ...drops.flatMap((d) => d.aliases ?? [])]);
+  if (opts.alias && otherTitles.length) fields.aliases = uniq([...carried, ...otherTitles]); else if (carried.length) fields.aliases = carried;
   if (opts.entryTitles && otherTitles.length) summary.push(`${otherTitles.map((t) => `“${t}”`).join(', ')} stay${otherTitles.length === 1 ? 's' : ''} the title on ${otherTitles.length === 1 ? 'its' : 'their'} own album entr${otherTitles.length === 1 ? 'y' : 'ies'}; every other place shows “${keep.title}”`);
-  else if (otherTitles.length) summary.push(`${otherTitles.map((t) => `“${t}”`).join(', ')} ${otherTitles.length === 1 ? 'is' : 'are'} kept as another name of the song (search and imports still find ${otherTitles.length === 1 ? 'it' : 'them'}), but it is shown as “${keep.title}” everywhere`);
+  else if (otherTitles.length && !opts.alias) summary.push(`${otherTitles.map((t) => `“${t}”`).join(', ')} ${otherTitles.length === 1 ? 'is' : 'are'} not kept anywhere: the song is “${keep.title}” and search will not find the other title`);
+  if (opts.alias && otherTitles.length) summary.push(`${otherTitles.map((t) => `“${t}”`).join(', ')} ${otherTitles.length === 1 ? 'is' : 'are'} kept as ${otherTitles.length === 1 ? 'an alias' : 'aliases'}: search and imports still find ${otherTitles.length === 1 ? 'it' : 'them'}`);
   // the albums the track is NOT kept on: it leaves their tracklists too, instead of being pointed at
   const leave = new Set<string>();
   if (opts.albumIds) { const keepAlbums = new Set(opts.albumIds); for (const a of albums) if (!keepAlbums.has(a.albumId)) leave.add(a.albumId); }

@@ -102,20 +102,21 @@ describe('permanent merge that keeps each entry\u2019s own title', () => {
   it('puts the dropped copy\u2019s title on its album entry and keeps it as an alias; the track keeps one title', () => {
     const lib = buildLibrary(two() as never);
     const plan = planMerge(lib, 'plain', ['caps', 'plain'], () => undefined, { entryTitles: true })!;
-    expect(plan.keep.aliases).toEqual(['HEAVEN OR HELL']);
+    expect(plan.keep.aliases).toBeUndefined(); // an alias is only kept when asked
     expect(plan.keep.albums).toEqual([{ albumId: 'ut', order: 1 }, { albumId: 'jb', order: 1, title: 'HEAVEN OR HELL' }]);
     expect(plan.summary.join(' ')).toContain('stays the title on its own album entry');
   });
-  it('without the option only the alias is kept, so search and imports still find the old title', () => {
+  it('the alias option keeps the old title for search and imports; without it nothing is kept', () => {
     const lib = buildLibrary(two() as never);
-    const plan = planMerge(lib, 'plain', ['caps', 'plain'])!;
+    expect(planMerge(lib, 'plain', ['caps', 'plain'])!.keep.aliases).toBeUndefined();
+    const plan = planMerge(lib, 'plain', ['caps', 'plain'], () => undefined, { alias: true })!;
     expect(plan.keep.aliases).toEqual(['HEAVEN OR HELL']);
     expect(plan.keep.albums).toEqual([{ albumId: 'ut', order: 1 }, { albumId: 'jb', order: 1 }]);
   });
   it('the derived track carries entry titles and aliases, and imports match an alias', () => {
     const r = two();
     const lib0 = buildLibrary(r as never);
-    const plan = planMerge(lib0, 'plain', ['caps', 'plain'], () => undefined, { entryTitles: true })!;
+    const plan = planMerge(lib0, 'plain', ['caps', 'plain'], () => undefined, { entryTitles: true, alias: true })!;
     const t = r.tracks.get('plain')!; r.tracks.set('plain', { ...t, data: { ...t.data, ...plan.keep } as never });
     r.tracks.delete('caps');
     const lib = buildLibrary(r as never);

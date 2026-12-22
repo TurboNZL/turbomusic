@@ -12,6 +12,7 @@ import { findLocalServer, readJsonFile, readText, realProbe, tokenFiles, type Lo
 import { BUILT_IN_DISCORD_CLIENT_ID, findWebDir, loadDesktopConfig, loadDiscordConfig, loadUpdateToken, saveUpdateToken, saveDesktopConfig, saveDiscordConfig } from './desktopConfig.ts';
 import { DiscordPresence, findSockets, type Presence } from './discord.ts';
 import { Updates } from './updater.ts';
+import { ServerApp } from './serverApp.ts';
 import { describeGraphics, type Graphics } from './graphics.ts';
 import { activeMode, GPU_MODES, nextAutoStep } from './gpuModes.ts';
 import { bootUserData, migrationInfo, askForMigration, dismissMigrationNote } from './userDataBoot.ts';
@@ -227,6 +228,14 @@ ipcMain.handle('turbomusic:server-module', async (_e, on: unknown) => {
   app.relaunch(); app.exit(0);
   return true;
 });
+/** The server as its own app (Settings > This app > Desktop app): get it from the release, install it (system password prompt), start, stop, update. */
+const serverApp = new ServerApp((s) => win?.webContents.send('turbomusic:server-app', s), async () => { await detectLocalServer(); return !!localServer; }, (p) => shell.openPath(p));
+ipcMain.handle('turbomusic:server-app-info', () => serverApp.info());
+ipcMain.handle('turbomusic:server-app-state', () => serverApp.state);
+ipcMain.handle('turbomusic:server-app-check', () => serverApp.check());
+ipcMain.handle('turbomusic:server-app-fetch', () => serverApp.fetch());
+ipcMain.handle('turbomusic:server-app-install', () => serverApp.install());
+ipcMain.handle('turbomusic:server-app-control', (_e, a: unknown) => (a === 'start' || a === 'stop' || a === 'restart' ? serverApp.control(a) : { ok: false, message: 'Unknown action.' }));
 const discordInfo = () => ({ ...loadDiscordConfig(userData()), builtIn: !!BUILT_IN_DISCORD_CLIENT_ID, status: discord.status, detail: discord.detail, sockets: findSockets() });
 ipcMain.on('turbomusic:presence', (_e, p: Presence | null) => {
   if (p && (typeof p.title !== 'string' || typeof p.artist !== 'string')) return;
