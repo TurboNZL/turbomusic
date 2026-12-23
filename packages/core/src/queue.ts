@@ -57,7 +57,12 @@ export function crossfadeShapeFor(rules: PlaybackRule[], fromId: string, toId: s
 export type SourceType = 'album' | 'playlist' | 'track' | 'shuffle' | 'search';
 
 /** A lineup that was set aside when another list was started on top of it; it carries on once the lineup above it has run out. */
-export interface ParkedLineup { source: { type: SourceType; id: string | null }; ids: string[] }
+export interface ParkedLineup {
+  source: { type: SourceType; id: string | null };
+  ids: string[];
+  /** put there by hand with Play last: kept when "a new list replaces the lineup" clears the others */
+  queued?: boolean;
+}
 
 export interface QueueState {
   /** manually queued ("play next") */
@@ -105,6 +110,18 @@ export function advance(state: QueueState, rules: PlaybackRule[], source?: Sourc
   const rule = ruleFor(rules, next, source);
   if (rule && user[0] !== rule.trackBId && active[0] !== rule.trackBId) user = [rule.trackBId, ...user];
   return { currentId: next, user, active, ...keep };
+}
+
+/**
+ * Play last: after EVERYTHING that is waiting (your queue, the rest of the album or list, the lineups set aside), not just after what you queued by hand.
+ * Songs added one after another from the same place (`label`, "Artist: X") make one lineup.
+ */
+export function playLast(state: QueueState, trackId: string, label?: string): QueueState {
+  const parked = (state.parked ?? []).filter((g) => g.ids.length);
+  const id = label || 'Songs you added';
+  const end = parked[parked.length - 1];
+  if (end?.queued && end.source.id === id) return { ...state, parked: [...parked.slice(0, -1), { ...end, ids: [...end.ids, trackId] }] };
+  return { ...state, parked: [...parked, { source: { type: 'search', id }, ids: [trackId], queued: true }] };
 }
 
 /** Fisher-Yates (the old `sort(() => Math.random() - 0.5)` is biased). Honors playFirstOnShuffle rules. */

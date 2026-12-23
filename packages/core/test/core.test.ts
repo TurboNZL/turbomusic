@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newId, applyVote, replayVotes, balancedRatings, startTrack, advance, shuffleWithRules, wins, crossfadeFor, crossfadeShiftFor, crossfadeShapeFor } from '../src';
+import { newId, applyVote, replayVotes, balancedRatings, startTrack, advance, shuffleWithRules, playLast, wins, crossfadeFor, crossfadeShiftFor, crossfadeShapeFor, parseSnapshot } from '../src';
 
 describe('ids', () => {
   it('are unique and time-sortable', () => {
@@ -155,5 +155,30 @@ describe('parked lineups', () => {
   it('startTrack keeps what was parked', () => {
     const q = { currentId: null, user: [], active: [], parked: [{ source: { type: 'album' as const, id: 'x' }, ids: ['b1'] }] };
     expect(startTrack(q, 'c1', ['c1', 'c2'], []).parked).toHaveLength(1);
+  });
+});
+
+describe('Play last', () => {
+  const drain = (s: ReturnType<typeof playLast>) => { const out: string[] = []; for (let i = 0; i < 20; i++) { s = advance(s, []); if (!s.currentId) break; out.push(s.currentId); } return out; };
+  it('comes after your queue, the rest of the list and the lineups set aside', () => {
+    let s: ReturnType<typeof playLast> = { currentId: 'now', user: ['u1'], active: ['a1', 'a2'], parked: [{ source: { type: 'album', id: 'x' }, ids: ['p1'] }] };
+    s = playLast(s, 'z1', 'Artist: Z'); s = playLast(s, 'z2', 'Artist: Z');
+    expect(s.parked).toHaveLength(2); // one lineup for the artist, not one per song
+    expect(drain(s)).toEqual(['u1', 'a1', 'a2', 'p1', 'z1', 'z2']);
+  });
+  it('a different place starts its own lineup, still at the end', () => {
+    let s: ReturnType<typeof playLast> = { currentId: 'now', user: [], active: ['a1'] };
+    s = playLast(s, 'z1', 'Artist: Z'); s = playLast(s, 'y1'); s = playLast(s, 'z2', 'Artist: Z');
+    expect(s.parked!.map((g) => g.source.id)).toEqual(['Artist: Z', 'Songs you added', 'Artist: Z']);
+    expect(drain(s)).toEqual(['a1', 'z1', 'y1', 'z2']);
+  });
+  it('does not join a lineup that was only set aside', () => {
+    const s = playLast({ currentId: 'now', user: [], active: [], parked: [{ source: { type: 'search', id: 'Artist: Z' }, ids: ['p1'] }] }, 'z1', 'Artist: Z');
+    expect(s.parked).toHaveLength(2);
+  });
+  it('survives the move to another device, and rubbish does not', () => {
+    const q = playLast({ currentId: 'now', user: [], active: ['a1'] }, 'z1', 'Artist: Z');
+    expect(parseSnapshot(JSON.parse(JSON.stringify({ trackId: 'now', queue: q })))!.queue).toEqual(q);
+    expect(parseSnapshot({ queue: { parked: [null, 5, { ids: [] }, { ids: ['x', 3], source: { type: 'evil', id: 7 } }] } })!.queue.parked).toEqual([{ source: { type: 'search', id: null }, ids: ['x'] }]);
   });
 });

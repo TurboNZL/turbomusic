@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import { pushHistory, startTrack, type Command, type DeviceInfo, type DeviceKind, type PlaybackSnapshot, type ServerEvent, type SourceType } from '@turbomusic/core';
+import { playLast, pushHistory, startTrack, type Command, type DeviceInfo, type DeviceKind, type PlaybackSnapshot, type ServerEvent, type SourceType } from '@turbomusic/core';
 import { remoteHooks, usePlayer } from './player.ts';
 import { desktop } from './settings.ts';
 import { guessDeviceName as guess, positionNow } from './connectPure.ts';
@@ -185,7 +185,7 @@ remoteHooks.play = (trackId, list, source) => {
 remoteHooks.enqueue = (trackId, where, label) => {
   const r = remoteDevice();
   if (!r) return false;
-  predict(r.id, (s) => ({ ...s, queue: { ...s.queue, user: where === 'next' ? [trackId, ...s.queue.user] : [...s.queue.user, trackId] } }));
+  predict(r.id, (s) => ({ ...s, queue: where === 'last' ? playLast(s.queue, trackId, label) : { ...s.queue, user: [trackId, ...s.queue.user] } }));
   void send(r.id, { type: 'enqueue', trackId, where, ...(label ? { label } : {}) });
   return true;
 };
@@ -279,7 +279,7 @@ export function startConnect() {
   const soon = () => { clearTimeout(timer); timer = setTimeout(publish, 300); };
   usePlayer.subscribe((s, prev) => {
     if (s.queue.currentId !== prev.queue.currentId || s.playing !== prev.playing || s.volume !== prev.volume
-      || s.queue.user.length !== prev.queue.user.length || s.queue.active.length !== prev.queue.active.length) soon();
+      || s.queue.user.length !== prev.queue.user.length || s.queue.active.length !== prev.queue.active.length || s.queue.parked !== prev.queue.parked) soon();
     else if (s.time !== prev.time) { // a jump (seeking) is news; the normal ticking is not
       const expected = lastPub.t + (s.playing ? (Date.now() - lastPub.at) / 1000 : 0);
       if (Math.abs(s.time - expected) > 2) soon();

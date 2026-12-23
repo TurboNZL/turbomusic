@@ -1,8 +1,10 @@
 /* Connect (Spotify-Connect-style remote control). The wire types and validators are shared by the server and the clients. */
+import type { ParkedLineup, SourceType } from './queue.ts';
+
 export interface PlaybackSnapshot {
   trackId: string | null;
   /** the player's queue as the core library models it: what you queued, and what is left of the album or list */
-  queue: { user: string[]; active: string[]; currentId: string | null };
+  queue: { user: string[]; active: string[]; currentId: string | null; /** what plays after those: lineups set aside, and Play last; added by newer clients */ parked?: ParkedLineup[] };
   source: { type: string; id: string | null };
   history: string[];
   /** seconds into the track when the snapshot was taken */
@@ -39,14 +41,21 @@ const str = (v: unknown, max = 80) => (typeof v === 'string' ? v.slice(0, max) :
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 5000) : []);
 
+const SOURCES: SourceType[] = ['album', 'playlist', 'track', 'shuffle', 'search'];
+const lineups = (v: unknown): ParkedLineup[] => (Array.isArray(v) ? v : []).slice(0, 100).map((g) => ({
+  source: { type: SOURCES.includes(g?.source?.type) ? g.source.type as SourceType : 'search' as const, id: typeof g?.source?.id === 'string' ? g.source.id.slice(0, 300) : null },
+  ids: ids(g?.ids), ...(g?.queued === true ? { queued: true } : {}),
+})).filter((g) => g.ids.length);
+
 /** Validate untrusted JSON into a snapshot (null when it is not one). */
 export function parseSnapshot(raw: unknown): PlaybackSnapshot | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, any>;
   const q = o.queue ?? {};
+  const parked = lineups(q.parked);
   return {
     trackId: typeof o.trackId === 'string' ? o.trackId : null,
-    queue: { user: ids(q.user), active: ids(q.active), currentId: typeof q.currentId === 'string' ? q.currentId : null },
+    queue: { user: ids(q.user), active: ids(q.active), currentId: typeof q.currentId === 'string' ? q.currentId : null, ...(parked.length ? { parked } : {}) },
     source: { type: str(o.source?.type, 20) || 'track', id: typeof o.source?.id === 'string' ? o.source.id : null },
     history: ids(o.history).slice(-50),
     position: Math.max(0, num(o.position)), duration: Math.max(0, num(o.duration)),

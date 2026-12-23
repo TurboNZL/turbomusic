@@ -1,7 +1,7 @@
 import { PlayLog } from './playLog.ts';
 import { playLogged, startSessionSaving } from './session.ts';
 import { create } from 'zustand';
-import { advance, ruleFor, crossfadeFor, crossfadeShapeFor, crossfadeShiftFor, newId, pushHistory, type PlaybackRule, type PlaybackSnapshot, shuffleWithRules, startTrack, type PlaybackLogData, type QueueState, type SourceType } from '@turbomusic/core';
+import { advance, ruleFor, crossfadeFor, crossfadeShapeFor, crossfadeShiftFor, newId, playLast, pushHistory, type PlaybackRule, type PlaybackSnapshot, shuffleWithRules, startTrack, type PlaybackLogData, type QueueState, type SourceType } from '@turbomusic/core';
 import { moveTrack } from './defaults.ts';
 import { audioSource, cancelPrefetch, imageSource, prefetchAudio, streamUrl } from './files.ts';
 import { nativeAudio, nativeAudioAvailable, type NativeEvent, type NativeItem } from './nativeAudio.ts';
@@ -545,7 +545,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const replace = useStore.getState().settings.playReplacesLineup;
       const sameList = oldSource.type === source.type && oldSource.id === source.id;
       const park = !replace && !sameList && !!prev && q0.active.length > 0;
-      const parked = replace ? [] : [...(park ? [{ source: oldSource, ids: q0.active }] : []), ...(q0.parked ?? [])];
+      const parked = replace ? (q0.parked ?? []).filter((g) => g.queued) : [...(park ? [{ source: oldSource, ids: q0.active }] : []), ...(q0.parked ?? [])];
       const { parked: _drop, ...bare } = started; void _drop;
       go(parked.length ? { ...bare, parked } : bare);
     },
@@ -598,8 +598,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
     enqueue(trackId, where = 'last', label) {
       if (remoteHooks.enqueue?.(trackId, where, label)) return;
       const q = get().queue;
+      if (where === 'last') { set({ queue: playLast(q, trackId, label) }); return; }
       const labels = { ...get().queueLabels }; if (label) labels[trackId] = label; else delete labels[trackId];
-      set({ queueLabels: labels, queue: { ...q, user: where === 'next' ? [trackId, ...q.user] : [...q.user, trackId] } });
+      set({ queueLabels: labels, queue: { ...q, user: [trackId, ...q.user] } });
     },
     dequeue(index) {
       const q = get().queue;
