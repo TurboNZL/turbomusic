@@ -77,6 +77,8 @@ const CARD = { tint: 0.6, darkTint: 0.6, dark: [0, 0, 0] as Rgb, blur: 10.25, fr
 /** Under a control painted in its own colour, the surface's tint covers this much. */
 const FILLED = 0.92
 /** The surface has no light of its own: this 0.3 px line draws its edge (black at 8% on light glass, white at 79% on dark), a soft CSS shadow lifts it. */
+/** TurboMusic: how strong that line is on see-through coloured glass, where it takes the glass's own colour, lightened. */
+const LIVE_LINE = 0.6
 const LINE = { alpha: 0.08, darkAlpha: 0.79, width: 0.3 }
 /**
  * The same glass as a GlassCard's props, for a card that belongs to a surface and lies beside it
@@ -333,7 +335,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** And how much covers the surface: the card's, or nearly all of it under a painted control, so the list keeps its colour. */
   let cardCover = CARD.tint
   /** TurboMusic: a control may ask for the dock's thinner frost (`data-glass-blur` px, `data-glass-sat`); unset it is the kit's own card glass. */
-  /** TurboMusic: `data-glass-live` on the control: the surface is a live CSS glass box (the dock's) that follows the blob's geometry on every frame, and the WebGL panel draws nothing. */
+  /** TurboMusic: `data-glass-live` on the control: the kit's shader draws the control, the neck and the surface as ever, but see-through (`refraction.live`), so the page behind is the real one. `liveEl` lies under the canvas and only blurs and bends the page (the dock's backdrop-filter), cut to the glass on every frame. */
   let liveOn = false
   let liveEl: HTMLElement | null = null
   let cardBlur = CARD.blur
@@ -536,12 +538,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   }
 
   /** The surface's glass, whichever way it comes out: Card's tint, frost, colour and bend, and the hairline at its edge. */
-  const surfaceGlass = () => liveOn ? { frost: 0, blur: 0, bendCurve: CARD.bendCurve, bendDepth: 0, borderAlpha: 0, borderWidth: LINE.width, color: cardTint, saturation: 1, borderShade: 0 } : ({
+  const surfaceGlass = () => ({
     frost: cardCover,
     blur: cardBlur,
     bendCurve: CARD.bendCurve,
     bendDepth: CARD.bendDepth,
-    borderAlpha: lightTone ? LINE.alpha : LINE.darkAlpha,
+    borderAlpha: liveOn ? LIVE_LINE : lightTone ? LINE.alpha : LINE.darkAlpha,
     borderWidth: LINE.width,
     color: cardTint,
     saturation: cardSat,
@@ -768,14 +770,18 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       else if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
     }
     if (liveEl) {
-      if (liveOn && s.blob && s.c) {
-        const b = s.blob
-        const cx = s.body.cx + b.x, cy = s.body.cy + b.y
-        const st = liveEl.style
-        st.left = `${(cx - b.hx - s.c.left - s.edge.left).toFixed(2)}px`; st.top = `${(cy - b.hy - s.c.top - s.edge.top).toFixed(2)}px`
-        st.width = `${(b.hx * 2).toFixed(2)}px`; st.height = `${(b.hy * 2).toFixed(2)}px`; st.borderRadius = `${Math.min(b.r, b.hx, b.hy).toFixed(2)}px`
-        st.opacity = String(clamp(s.out * 4)); st.display = 'block'
-      } else liveEl.style.display = 'none'
+      // The box is the surface's final one and never changes size (its lens is made once); only its cut follows the glass.
+      const on = liveOn && !!s.blob && !!s.c && s.out > 0
+      set(liveEl, 'visibility', on ? 'visible' : 'hidden', '')
+      // the rim light runs along the box's own edge, so it comes as the glass settles into it
+      set(liveEl, '--live-rim', smooth(0.6, 1, s.card).toFixed(2), '')
+      if (on && s.blob && s.c) {
+        const g = s.blob
+        const cx = s.body.cx + g.x
+        const cy = s.body.cy + g.y
+        const cut = [cy - g.hy - s.c.top, s.c.right - (cx + g.hx), s.c.bottom - (cy + g.hy), cx - g.hx - s.c.left]
+        set(liveEl, 'clip-path', `inset(${cut.map((v) => `${Math.max(v, 0).toFixed(1)}px`).join(' ')} round ${Math.min(g.r, g.hx, g.hy).toFixed(1)}px)`, '')
+      }
     }
     const list = listOf()
     set(host, '--glass-sway-y', `${s.sway.y.toFixed(2)}px`, '0.00px')
@@ -871,8 +877,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
       tune: { bendCurve: lerp(1.6, CARD.bendCurve, card), bendDepth: lerp(1, CARD.bendDepth, card), saturation: lerp(1, CARD.saturation, card), frostEdge: CARD.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
-      border: card > 0 ? (lightTone ? [0, 0, 0] : [1, 1, 1]) : undefined,
-      borderAlpha: card > 0 ? card * (lightTone ? LINE.alpha : LINE.darkAlpha) : undefined,
+      border: card > 0 ? (liveOn ? mixRgb(cardTint, [1, 1, 1], 0.45) : lightTone ? [0, 0, 0] : [1, 1, 1]) : undefined,
+      borderAlpha: card > 0 ? card * (liveOn ? LIVE_LINE : lightTone ? LINE.alpha : LINE.darkAlpha) : undefined,
       borderWidth: card > 0 ? LINE.width : undefined,
       surface,
       edgeClear: 0.2,
@@ -886,6 +892,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           page.fill = fill
           back.fillStyle = fill
           back.fillRect(0, 0, box.W, box.H)
+          // See-through glass needs no picture of the page.
+          if (liveOn) return recoloured
           const target = back.canvas
           const key = `${target.width}:${target.height}:${box.L}:${box.T}:${Math.round(scrollX)}:${Math.round(scrollY)}`
           const now = performance.now()
@@ -963,7 +971,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // opening uploads the page once and not on every frame.
           return again || recoloured
         },
-        refract: liveOn ? lerp(44, 0, card) : 44,
+        refract: 44,
         magnify: 0,
         dispersion: lerp(0.12, 0, card),
         blurCenter: 0.35,
@@ -971,6 +979,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         frost: lerp(cover, cardCover, card),
         blur: cardBlur * card,
         blurMix: CARD.frostMix,
+        live: liveOn,
       },
       screenX: s.body.cx,
       screenY: s.body.cy,
@@ -1038,8 +1047,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.5
       }
     }
-    // (a live surface draws the glass itself: what the lens would tint, blur or bend is left clear)
-    if (liveOn) { cardCover = 0; cardBlur = 0 }
+    if (liveOn) cardBlur = 0
     lightTone = light
     const tone = light ? 'light' : 'dark'
     if (host.dataset.glassTone !== tone) host.dataset.glassTone = tone
@@ -1313,7 +1321,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         // hair past it (SEAM_OVERLAP), under the popup's canvas: two edges cut at the same line are
         // each half drawn where they meet (this canvas is scaled with its swollen control, so its
         // edge seldom lies on whole pixels), and the page showed through between them as a dark line.
-        const o = SEAM_OVERLAP
+        const o = liveOn ? 0 : SEAM_OVERLAP
         write(
           canvas,
           'clip-path',
@@ -1703,7 +1711,7 @@ export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
       <canvas ref={canvasRef} aria-hidden style={canvasStyle} />
       <span ref={holdRef} aria-hidden data-glass-hold="" />
       <span ref={shadowRef} aria-hidden data-glass-card-shadow="" />
-      <span ref={liveRef} aria-hidden className="bt-glasspanel bt-shell bt-kit-live" style={{ position: 'absolute', zIndex: -1, display: 'none', pointerEvents: 'none' }} />
+      <span ref={liveRef} aria-hidden className="bt-kit-live" style={{ position: 'absolute', inset: 0, zIndex: -2, visibility: 'hidden', pointerEvents: 'none' }} />
     </>
   )
 }
