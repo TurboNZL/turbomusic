@@ -141,6 +141,9 @@ object NativeAudio {
 
     fun play() = withController { it.play() }
     fun pause() = withController { it.pause() }
+    /** for voice (TurboDroid Auto): skip with the player itself, so it works with no page showing */
+    fun next() = withController { if (it.hasNextMediaItem()) it.seekToNext() else requestNext() }
+    fun previous() = withController { if (it.currentPosition > 3000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPrevious() }
     fun seek(ms: Long) = withController { it.seekTo(ms.coerceAtLeast(0)) }
     fun stop() = withController { it.pause(); it.clearMediaItems() }
     fun setVolume(v: Float) { volume = v.coerceIn(0f, 1f); controller?.let { c -> main.post { c.volume = volume } } }

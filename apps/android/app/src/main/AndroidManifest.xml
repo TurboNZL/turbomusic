@@ -53,6 +53,13 @@
             </intent-filter>
         </service>
 
+        <!-- voice commands for TurboDroid Auto (the caller's package and signing certificate are checked in the service) -->
+        <service android:name=".MusicHooks" android:exported="true">
+            <intent-filter>
+                <action android:name="turbonzl.droidauto.HOOK" />
+            </intent-filter>
+        </service>
+
         <!-- covers for Android Auto: it only reads artwork from content:// URIs (see ArtProvider) -->
         <provider android:name=".ArtProvider" android:authorities="app.turbomusic.android.art" android:exported="true" />
 
