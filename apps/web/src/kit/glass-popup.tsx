@@ -79,6 +79,8 @@ const FILLED = 0.92
 /** The surface has no light of its own: this 0.3 px line draws its edge (black at 8% on light glass, white at 79% on dark), a soft CSS shadow lifts it. */
 /** TurboMusic: how strong that line is on see-through coloured glass, where it takes the glass's own colour, lightened. */
 const LIVE_LINE = 0.6
+/** TurboMusic: the control's own bevel light (Button's bright rim, ring and top shine), turned down to sit beside that line. */
+const LIVE_EDGE = { rim: 0.3, inner: 0.35, reflection: 0.4, caustic: 0.3 }
 const LINE = { alpha: 0.08, darkAlpha: 0.79, width: 0.3 }
 /**
  * The same glass as a GlassCard's props, for a card that belongs to a surface and lies beside it
@@ -875,11 +877,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       shadowOffset: 22 * lerp(0.5, 1, s.t),
       strength: 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: lerp(1.6, CARD.bendCurve, card), bendDepth: lerp(1, CARD.bendDepth, card), saturation: lerp(1, CARD.saturation, card), frostEdge: CARD.frostEdge, fresnel: 1 - card },
+      tune: { bendCurve: lerp(1.6, CARD.bendCurve, card), bendDepth: lerp(1, CARD.bendDepth, card), saturation: lerp(1, CARD.saturation, card), frostEdge: CARD.frostEdge, fresnel: 1 - card, ...(liveOn ? LIVE_EDGE : null) },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
-      border: card > 0 ? (liveOn ? mixRgb(cardTint, [1, 1, 1], 0.45) : lightTone ? [0, 0, 0] : [1, 1, 1]) : undefined,
-      borderAlpha: card > 0 ? card * (liveOn ? LIVE_LINE : lightTone ? LINE.alpha : LINE.darkAlpha) : undefined,
-      borderWidth: card > 0 ? LINE.width : undefined,
+      // (Live, the control wears the surface's line from the start: the two are one glass, one solid, one thin. On solid red the line needs a little more to read the same.)
+      border: liveOn ? mixRgb(cardTint, [1, 1, 1], lerp(0.6, 0.45, card)) : card > 0 ? (lightTone ? [0, 0, 0] : [1, 1, 1]) : undefined,
+      borderAlpha: liveOn ? LIVE_LINE : card > 0 ? card * (lightTone ? LINE.alpha : LINE.darkAlpha) : undefined,
+      borderWidth: liveOn ? lerp(0.8, LINE.width, card) : card > 0 ? LINE.width : undefined,
       surface,
       edgeClear: 0.2,
       cursorLight: card < 0.5,

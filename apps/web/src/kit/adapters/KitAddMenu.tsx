@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+// the kit's own typeface and weights (its site sets everything in Geist: rows 500, buttons 600)
+import '@fontsource/geist/500.css';
+import '@fontsource/geist/600.css';
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger } from '../glass-dropdown-menu';
 
 export interface KitMenuEntry { label: string; icon?: ReactNode }
@@ -11,16 +14,15 @@ export interface KitMenuEntry { label: string; icon?: ReactNode }
 // the accent is a see-through tint (a solid fill hid the glass), and the kit's blue focus ring is off (it flashed when the menu closed and focus came back)
 // the colour is red, as the owner wants it (22 Dec): the same coloured glass the Health bars use, translucent so the page shows through (data-glass-cover below)
 const TRIGGER = '!h-9 !border-0 !bg-[hsl(356_80%_52%/0.55)] backdrop-blur-md !px-4 !text-sm !font-semibold !text-white focus-visible:!ring-0 focus-visible:!ring-offset-0';
-const LIST = '!text-sm';
 // the hover is the kit's own: 10% of the text colour. (Its class is Tailwind 4's `bg-current/10`, which Tailwind 3 does not make, so base.css's opaque menu highlight showed instead: a grey slab)
-const ITEM = '!h-9 !gap-3 !px-3 !text-sm !font-normal tracking-normal data-[highlighted]:!bg-white/10';
-const FONT = { fontFamily: 'var(--font, inherit)', letterSpacing: 'normal' } as const;
+const ITEM = '!h-9 !gap-3 !px-3 data-[highlighted]:!bg-white/10';
+const FONT = { fontFamily: 'Geist, var(--font, inherit)', WebkitFontSmoothing: 'antialiased' } as const;
 
 export default function KitAddMenu({ label, entries, onPick }: { label: ReactNode; entries: KitMenuEntry[]; onPick: (i: number) => void }) {
   return (
     <GlassDropdownMenu>
-      <GlassDropdownMenuTrigger className={TRIGGER} data-glass-fill="" data-glass-live="" data-glass-cover="0.3">{label}</GlassDropdownMenuTrigger>
-      <GlassDropdownMenuContent align="end" className={LIST} style={FONT}>
+      <GlassDropdownMenuTrigger className={TRIGGER} data-glass-fill="" data-glass-live="" data-glass-cover="0.3" style={FONT}>{label}</GlassDropdownMenuTrigger>
+      <GlassDropdownMenuContent align="end" style={FONT}>
         {entries.map((e, i) => <GlassDropdownMenuItem key={e.label} className={ITEM} onSelect={() => onPick(i)}>{e.icon}{e.label}</GlassDropdownMenuItem>)}
       </GlassDropdownMenuContent>
     </GlassDropdownMenu>
