@@ -18,7 +18,7 @@ const FONT = { fontFamily: 'var(--font, inherit)', letterSpacing: 'normal' } as 
 export default function KitAddMenu({ label, entries, onPick }: { label: ReactNode; entries: KitMenuEntry[]; onPick: (i: number) => void }) {
   return (
     <GlassDropdownMenu>
-      <GlassDropdownMenuTrigger className={TRIGGER} data-glass-fill="" data-glass-cover="0.5">{label}</GlassDropdownMenuTrigger>
+      <GlassDropdownMenuTrigger className={TRIGGER} data-glass-fill="" data-glass-cover="0.16" data-glass-blur="2" data-glass-sat="1.25">{label}</GlassDropdownMenuTrigger>
       <GlassDropdownMenuContent align="end" className={LIST} style={FONT}>
         {entries.map((e, i) => <GlassDropdownMenuItem key={e.label} className={ITEM} onSelect={() => onPick(i)}>{e.icon}{e.label}</GlassDropdownMenuItem>)}
       </GlassDropdownMenuContent>

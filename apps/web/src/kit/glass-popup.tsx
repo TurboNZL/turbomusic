@@ -332,6 +332,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let cover = TINT
   /** And how much covers the surface: the card's, or nearly all of it under a painted control, so the list keeps its colour. */
   let cardCover = CARD.tint
+  /** TurboMusic: a control may ask for the dock's thinner frost (`data-glass-blur` px, `data-glass-sat`); unset it is the kit's own card glass. */
+  let cardBlur = CARD.blur
+  let cardSat = CARD.saturation
   /** The surface's own tint colour: Card's, or the control's on a control painted in its own colour. */
   let cardTint: Rgb = [1, 1, 1]
   /** The glass reads as light (dark text on it, a black hairline) or dark. */
@@ -532,13 +535,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** The surface's glass, whichever way it comes out: Card's tint, frost, colour and bend, and the hairline at its edge. */
   const surfaceGlass = () => ({
     frost: cardCover,
-    blur: CARD.blur,
+    blur: cardBlur,
     bendCurve: CARD.bendCurve,
     bendDepth: CARD.bendDepth,
     borderAlpha: lightTone ? LINE.alpha : LINE.darkAlpha,
     borderWidth: LINE.width,
     color: cardTint,
-    saturation: CARD.saturation,
+    saturation: cardSat,
     borderShade: lightTone ? 0 : 1,
   })
 
@@ -953,7 +956,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         blurCenter: 0.35,
         blurEdge: 2.2,
         frost: lerp(cover, cardCover, card),
-        blur: CARD.blur * card,
+        blur: cardBlur * card,
         blurMix: CARD.frostMix,
       },
       screenX: s.body.cx,
@@ -997,6 +1000,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     tint = light ? [1, 1, 1] : [0, 0, 0]
     cover = TINT
     cardCover = light ? CARD.tint : CARD.darkTint
+    cardBlur = CARD.blur
+    cardSat = CARD.saturation
     cardTint = light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted
@@ -1013,6 +1018,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const want = parseFloat(host.dataset.glassCover ?? '')
         cardCover = Number.isFinite(want) ? clamp(want, 0.05, 1) : FILLED
         cardTint = tint
+        const wantBlur = parseFloat(host.dataset.glassBlur ?? ''), wantSat = parseFloat(host.dataset.glassSat ?? '')
+        if (Number.isFinite(wantBlur)) cardBlur = clamp(wantBlur, 0, 24)
+        if (Number.isFinite(wantSat)) cardSat = clamp(wantSat, 0.5, 3)
         light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.5
       }
     }
