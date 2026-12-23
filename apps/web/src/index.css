@@ -231,3 +231,16 @@ html[data-sync="error"] .bt-brand img { border-radius: 50%; outline: 2px solid h
 
 /* a selection bar is floating over the bottom of the page: leave room under the last row to scroll it clear */
 html[data-selecting] .bt-content { padding-bottom: 9rem !important; }
+
+/* The Add menu's surface (kit popup, `data-glass-live` on its trigger): the dock's own live glass, red in itself, with the dock's travelling rim light. glass-popup.tsx sizes this box on every frame of the swell, so it IS the surface from the first frame (no swap at rest). */
+html:is([data-ui="liquid"]) .bt-glasspanel.bt-kit-live.bt-shell { background: var(--lg-spec, none) center / 100% 100% no-repeat, var(--lg-sheen), hsl(356 88% 50% / 0.58); box-shadow: var(--lg-shadow), var(--lg-rim), inset 0 0 0 0.5px rgb(255 190 190 / 0.5), inset 0 0 0 999px var(--lg-dim); }
+:is(html, div)[data-ui="liquid"] .bt-kit-live::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 2px;
+  --beltA: linear-gradient(105deg, transparent 0 80px, rgb(255 255 255 / 0.9) 112px, rgb(255 255 255 / 0.12) 168px, transparent 236px 520px, rgb(255 255 255 / 0.5) 566px, transparent 628px 790px, rgb(255 255 255 / 0.8) 836px, rgb(255 255 255 / 0.1) 906px, transparent 970px);
+  --beltB: linear-gradient(105deg, transparent 0 140px, rgb(255 255 255 / 0.55) 176px, rgb(255 255 255 / 0.08) 224px, transparent 280px 470px, rgb(255 255 255 / 0.7) 500px, transparent 560px);
+  background: var(--beltA) 0 0 / 1130px 8px repeat-x, var(--beltB) 0 0 / 770px 8px repeat-x, var(--beltA) 0 100% / 1130px 8px repeat-x, var(--beltB) 0 100% / 770px 8px repeat-x;
+  --fade: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  -webkit-mask: var(--fade), linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: destination-in, xor;
+  mask: var(--fade), linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: intersect, exclude;
+  animation: lg-belt 56s linear infinite;
+}

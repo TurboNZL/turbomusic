@@ -333,6 +333,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** And how much covers the surface: the card's, or nearly all of it under a painted control, so the list keeps its colour. */
   let cardCover = CARD.tint
   /** TurboMusic: a control may ask for the dock's thinner frost (`data-glass-blur` px, `data-glass-sat`); unset it is the kit's own card glass. */
+  /** TurboMusic: `data-glass-live` on the control: the surface is a live CSS glass box (the dock's) that follows the blob's geometry on every frame, and the WebGL panel draws nothing. */
+  let liveOn = false
+  let liveEl: HTMLElement | null = null
   let cardBlur = CARD.blur
   let cardSat = CARD.saturation
   /** The surface's own tint colour: Card's, or the control's on a control painted in its own colour. */
@@ -533,7 +536,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   }
 
   /** The surface's glass, whichever way it comes out: Card's tint, frost, colour and bend, and the hairline at its edge. */
-  const surfaceGlass = () => ({
+  const surfaceGlass = () => liveOn ? { frost: 0, blur: 0, bendCurve: CARD.bendCurve, bendDepth: 0, borderAlpha: 0, borderWidth: LINE.width, color: cardTint, saturation: 1, borderShade: 0 } : ({
     frost: cardCover,
     blur: cardBlur,
     bendCurve: CARD.bendCurve,
@@ -764,6 +767,16 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       if (value === rest) el.style.removeProperty(name)
       else if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
     }
+    if (liveEl) {
+      if (liveOn && s.blob && s.c) {
+        const b = s.blob
+        const cx = s.body.cx + b.x, cy = s.body.cy + b.y
+        const st = liveEl.style
+        st.left = `${(cx - b.hx - s.c.left - s.edge.left).toFixed(2)}px`; st.top = `${(cy - b.hy - s.c.top - s.edge.top).toFixed(2)}px`
+        st.width = `${(b.hx * 2).toFixed(2)}px`; st.height = `${(b.hy * 2).toFixed(2)}px`; st.borderRadius = `${Math.min(b.r, b.hx, b.hy).toFixed(2)}px`
+        st.opacity = String(clamp(s.out * 4)); st.display = 'block'
+      } else liveEl.style.display = 'none'
+    }
     const list = listOf()
     set(host, '--glass-sway-y', `${s.sway.y.toFixed(2)}px`, '0.00px')
     set(host, '--glass-sway-sx', s.sway.sx.toFixed(4), '1.0000')
@@ -950,7 +963,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // opening uploads the page once and not on every frame.
           return again || recoloured
         },
-        refract: 44,
+        refract: liveOn ? lerp(44, 0, card) : 44,
         magnify: 0,
         dispersion: lerp(0.12, 0, card),
         blurCenter: 0.35,
@@ -1003,6 +1016,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     cardBlur = CARD.blur
     cardSat = CARD.saturation
     cardTint = light ? [1, 1, 1] : CARD.dark
+    liveOn = 'glassLive' in host.dataset
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted
       // GlassButtonGroup is): the glass takes that colour whole, and the surface follows it.
@@ -1024,6 +1038,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.5
       }
     }
+    // (a live surface draws the glass itself: what the lens would tint, blur or bend is left clear)
+    if (liveOn) { cardCover = 0; cardBlur = 0 }
     lightTone = light
     const tone = light ? 'light' : 'dark'
     if (host.dataset.glassTone !== tone) host.dataset.glassTone = tone
@@ -1467,7 +1483,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   }
 
   let panelPage: Page | null = null
-  const setPanel = (canvas: HTMLCanvasElement | null, hold: HTMLElement | null, cardShadow: HTMLElement | null) => {
+  const setPanel = (canvas: HTMLCanvasElement | null, hold: HTMLElement | null, cardShadow: HTMLElement | null, live: HTMLElement | null = null) => {
+    liveEl = live
     const el = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
     if (!canvas || !el || !ctx) return () => {}
@@ -1620,6 +1637,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       panelDrawn = false
       content = null
       holdEl = null
+      liveEl = null
       dirty()
     }
   }
@@ -1678,12 +1696,14 @@ export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const holdRef = useRef<HTMLSpanElement>(null)
   const shadowRef = useRef<HTMLSpanElement>(null)
-  useEffect(() => morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current), [morph])
+  const liveRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current, liveRef.current), [morph])
   return (
     <>
       <canvas ref={canvasRef} aria-hidden style={canvasStyle} />
       <span ref={holdRef} aria-hidden data-glass-hold="" />
       <span ref={shadowRef} aria-hidden data-glass-card-shadow="" />
+      <span ref={liveRef} aria-hidden className="bt-glasspanel bt-shell bt-kit-live" style={{ position: 'absolute', zIndex: -1, display: 'none', pointerEvents: 'none' }} />
     </>
   )
 }
