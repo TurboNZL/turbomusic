@@ -31,18 +31,22 @@ export function DesktopServerAppCard() {
   if (!info.supported) return <div className="rounded-theme border border-line p-3 text-sm"><div className="font-medium">TurboMusic Server</div><p className="text-muted">There is no server package for this system. Run the server on another computer (or a Raspberry Pi) and connect to it under Server.</p></div>;
 
   const installed = !!info.installed || info.running;
+  // for a .deb the service's own state is the truth; a server that answers while the service is stopped is another one
+  const svcStopped = info.canControl && !!info.service && info.service !== 'active' && info.service !== 'activating';
+  const running = svcStopped ? false : info.running;
+  const stray = svcStopped && info.running;
   const update = !!info.installed && !!info.latest && isNewer(info.latest, info.installed);
   const busy = state.phase === 'checking' || state.phase === 'downloading' || state.phase === 'installing';
   const control = async (a: 'start' | 'stop' | 'restart') => { setActing(a); setNote(null); const r = await api.control(a); if (!r.ok) setNote(r.message); setActing(null); window.setTimeout(refresh, 1200); };
   const what = update ? `Update to ${info.latest}` : 'Get the server app';
   return (
     <div className="space-y-2 rounded-theme border border-line p-3 text-sm">
-      <div className="font-medium">TurboMusic Server on this computer</div>
+      <div className="font-medium">TurboMusic Server</div>
       <p className="text-muted">The server is its own small app, so this window stays a plain client. Install it here and this app connects to it by itself (no address or token to type); your phones and other computers on the same Wi-Fi can use it too.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={info.running ? 'chip !text-good' : 'chip !text-warn'}>{info.running ? 'Running' : installed ? 'Stopped' : 'Not installed'}</span>
+        <span className={running ? 'chip !text-good' : 'chip !text-warn'}>{running ? 'Running' : info.service === 'failed' ? 'Failed' : installed ? 'Stopped' : 'Not installed'}</span>
         {info.installed && <span className="text-xs text-muted">server app {info.installed}{info.latest && !update ? ' (up to date)' : ''}</span>}
-        {info.canControl && (info.running
+        {info.canControl && (running
           ? <><button className="btn" disabled={acting !== null} onClick={() => void control('stop')}>{acting === 'stop' ? 'Waiting…' : 'Stop'}</button><button className="btn btn-ghost" disabled={acting !== null} onClick={() => void control('restart')}>{acting === 'restart' ? 'Waiting…' : 'Restart'}</button></>
           : installed && <button className="btn btn-accent" disabled={acting !== null} onClick={() => void control('start')}>{acting === 'start' ? 'Waiting…' : 'Start'}</button>)}
       </div>
@@ -54,7 +58,8 @@ export function DesktopServerAppCard() {
       {state.phase === 'done' && <p className="text-good">{state.message}</p>}
       {state.phase === 'error' && <div role="alert" className="space-y-1 rounded-theme bg-bad/15 p-3 text-bad"><p>{state.message}</p>{state.command && <code className="block select-all break-all rounded-theme bg-raised px-2 py-1 text-fg">{state.command}</code>}</div>}
       {note && <div role="alert" className="rounded-theme bg-bad/15 p-3 text-bad">{note}</div>}
-      {info.installed && info.running && <p className="text-xs text-muted">The service keeps running in the background and starts with the computer. Stopping it here stops it until you start it again or restart the computer.</p>}
+      {stray && <p className="text-xs text-warn">The service is stopped, but another TurboMusic server still answers on this computer, so this app stays connected to that one.</p>}
+      {info.installed && running && <p className="text-xs text-muted">The service keeps running in the background and starts with the computer. Stopping it here stops it until you start it again or restart the computer.</p>}
     </div>
   );
 }

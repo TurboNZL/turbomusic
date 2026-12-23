@@ -114,9 +114,9 @@ export interface TurboMusicDesktop {
   findLocalServer?(askAdmin?: boolean): Promise<{ url: string; token: string } | null>;
   /** TurboMusic Server as its own app: get it from the release, install it (the system asks for the password), start, stop, update */
   serverApp?: {
-    info(): Promise<{ supported: boolean; kind: 'deb' | 'exe' | 'appimage' | null; installed: string; running: boolean; latest: string; canControl: boolean }>;
+    info(): Promise<{ supported: boolean; kind: 'deb' | 'exe' | 'appimage' | null; installed: string; running: boolean; latest: string; canControl: boolean; service: string }>;
     state(): Promise<{ phase: 'idle' | 'checking' | 'downloading' | 'ready' | 'installing' | 'done' | 'error'; version?: string; percent?: number; message?: string; command?: string; file?: string }>;
-    check(): Promise<{ supported: boolean; kind: 'deb' | 'exe' | 'appimage' | null; installed: string; running: boolean; latest: string; canControl: boolean }>;
+    check(): Promise<{ supported: boolean; kind: 'deb' | 'exe' | 'appimage' | null; installed: string; running: boolean; latest: string; canControl: boolean; service: string }>;
     fetch(): Promise<void>;
     install(): Promise<void>;
     control(action: 'start' | 'stop' | 'restart'): Promise<{ ok: boolean; message: string }>;

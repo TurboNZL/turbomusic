@@ -69,6 +69,8 @@ export interface ServerAppInfo {
   latest: string;
   /** the service can be started and stopped from here (Linux .deb) */
   canControl: boolean;
+  /** what systemd says about the service ('active', 'inactive', 'failed', ...), '' when it cannot be asked */
+  service: string;
 }
 
 const has = (bin: string) => { try { execFileSync('sh', ['-c', `command -v ${bin}`], { stdio: 'ignore' }); return true; } catch { return false; } };
@@ -91,9 +93,16 @@ export class ServerApp {
     try { return execFileSync('dpkg-query', ['-W', '-f=${Version}', 'turbomusic-server'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
   }
 
+  /** `systemctl is-active` needs no password. It prints the state and exits non-zero for anything but active. */
+  serviceState(): string {
+    if (this.kind() !== 'deb' || !this.installedVersion()) return '';
+    try { return execFileSync('systemctl', ['is-active', SERVICE], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+    catch (e) { return String((e as { stdout?: string }).stdout ?? '').trim() || 'unknown'; }
+  }
+
   async info(): Promise<ServerAppInfo> {
     const kind = this.kind();
-    return { supported: kind !== null, kind, installed: this.installedVersion(), running: await this.isRunning(), latest: this.latest, canControl: kind === 'deb' && !!this.installedVersion() };
+    return { supported: kind !== null, kind, installed: this.installedVersion(), running: await this.isRunning(), latest: this.latest, canControl: kind === 'deb' && !!this.installedVersion(), service: this.serviceState() };
   }
 
   /** The newest release that has this computer's server package. */
@@ -168,6 +177,19 @@ export class ServerApp {
     this.set(now === version || now.startsWith(version) ? { phase: 'done', version, message: 'Installed. The server runs as a service; this app connects to it by itself.' } : { phase: 'error', version, message: `dpkg finished, but the installed version is ${now || 'not shown'} rather than ${version}.` });
   }
 
+  /** systemctl returns before a service has finished stopping: wait until systemd and the port agree with what was asked (up to 20 s). */
+  private async settle(action: 'start' | 'stop' | 'restart'): Promise<{ ok: boolean; message: string }> {
+    const wantUp = action !== 'stop';
+    for (let i = 0; i < 40; i++) {
+      const svc = this.serviceState(), up = await this.isRunning();
+      if (wantUp ? svc === 'active' && up : svc !== 'active' && svc !== 'activating' && !up) return { ok: true, message: '' };
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    const svc = this.serviceState(), up = await this.isRunning();
+    if (!wantUp && svc !== 'active' && up) return { ok: false, message: `The service is stopped (systemd says ${svc || 'inactive'}), but a server still answers on this computer: it is another TurboMusic server, not this service.` };
+    return { ok: false, message: `Asked to ${action}, but the service is ${svc || 'in an unknown state'} and the server ${up ? 'still answers' : 'does not answer'}. See: journalctl -u ${SERVICE} -n 30` };
+  }
+
   /** Start or stop the service (Linux .deb), with the system's password prompt. */
   async control(action: 'start' | 'stop' | 'restart'): Promise<{ ok: boolean; message: string }> {
     if (this.kind() !== 'deb' || !this.installedVersion()) return { ok: false, message: 'The server app is not installed from a .deb, so it is started and stopped the way it was installed.' };
@@ -177,7 +199,7 @@ export class ServerApp {
       child.stderr.on('data', (d) => { err += String(d); });
       child.on('error', (e) => resolve({ ok: false, message: `pkexec could not be started (${e.message}). Run: sudo systemctl ${action} ${SERVICE}` }));
       child.on('close', (code) => {
-        if (code === 0) return resolve({ ok: true, message: '' });
+        if (code === 0) return void this.settle(action).then(resolve);
         const d = describePkexec(code, err);
         resolve({ ok: false, message: d.ok ? '' : `${d.message} sudo systemctl ${action} ${SERVICE}` });
       });

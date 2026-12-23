@@ -172,7 +172,7 @@ export function SettingsPage() {
       {desktop() && <Section title="Desktop app">
         {!desktop()!.serverModule
           ? <><p className="text-sm text-muted">This app is a client: it has no library of its own. It uses a server: the TurboMusic Server app on this computer (install it below), or one you choose under Server (a home server, a Raspberry Pi). Until then it works as a local copy in this window.</p>
-            {desktop()!.serverApp ? <DesktopServerAppCard /> : desktop()!.findLocalServer && <LocalServerLine />}</>
+            {!desktop()!.serverApp && desktop()!.findLocalServer && <LocalServerLine />}</>
           : <>
             <p className="text-sm text-muted">This app runs its own server and keeps your library in a folder. Put it on a big drive: audio you keep offline lives there too. To use your home server instead, fill in its address and token under Server.</p>
             <div className="flex flex-wrap items-center gap-2 text-sm"><code className="rounded-theme bg-raised px-2 py-1">{desktop()!.dataDir}</code>
@@ -183,6 +183,7 @@ export function SettingsPage() {
         <GraphicsLine />
         <p className="text-xs text-muted">Version {desktop()!.version}. {!desktop()!.serverModule ? '' : "Changing the folder restarts the app and starts with an empty library there, unless you copy the old folder's contents over first."}</p>
       </Section>}
+      {desktop()?.serverApp && !desktop()!.serverModule && <Section title="Server on this desktop"><DesktopServerAppCard /></Section>}
       <MigrateCard />
       <Section title="Welcome tour"><p className="mb-2 text-sm text-muted">Shows the first-run setup again (it does not change anything until you finish a step).</p><button className="btn" onClick={replayOnboarding}>Replay the welcome tour</button></Section>
       <ServerAppCard />
