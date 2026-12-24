@@ -183,20 +183,15 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
   // a typed-in rating is no longer a floor under the vote rating: it only stands in (fading out) while a song has fewer than three comparisons (see `eff` below)
   const noInitials = new Map<string, number>();
   const ratings = useElo ? balancedRatings(ranked, noInitials) : preferenceRatings(ranked as ReturnType<typeof fitPreferences>, noInitials);
-  // "Stretched rating" (Settings > Library, off by default): a curve on top of the ordinary rating so more than one song can read 10. The top
-  // `stretchTop` percent of your compared songs (default 5) rate 10 and everyone below is scaled up in proportion. Votes and the stored
+  // "Stretched rating" (Settings > Library, off by default): a curve on top of the ordinary rating so more than one song can read 10. The
+  // lowest-rated song you called a 10/10 in Rank > "Is it a 10?" reads exactly 10 and everyone else is scaled up in proportion; with no calls there is nothing to scale to. Votes and the stored
   // ratings are untouched; switching it off gives the ordinary rating back.
   const stretchOn = profile?.settings?.ratingView === 'stretched';
-  const stretchPct = typeof profile?.settings?.stretchTop === 'number' ? Math.min(100, Math.max(1, profile.settings.stretchTop)) : 5;
   let stretchK = 1;
   if (stretchOn) {
-    const compared = rawTracks.filter((t) => (ranked.get(root(t.id))?.comparisons ?? 0) > 0).map((t) => ratings.get(root(t.id)) ?? 0).sort((a, b) => b - a);
-    const edge = compared[Math.min(compared.length - 1, Math.max(0, Math.ceil(compared.length * stretchPct / 100) - 1))];
-    // songs you called a 10/10 in the "Is it a 10?" game set the edge themselves: the lowest-rated one reads exactly 10; with none, the percentile decides
     const calls = (profile?.settings?.tenCalls ?? {}) as Record<string, boolean>;
     const called = rawTracks.filter((t) => calls[t.id] === true && (ranked.get(root(t.id))?.comparisons ?? 0) > 0).map((t) => ratings.get(root(t.id)) ?? 0).filter((r) => r > 1);
-    const useEdge = called.length ? Math.min(...called) : edge;
-    if (useEdge && useEdge > 1) stretchK = 10 / useEdge;
+    if (called.length) stretchK = 10 / Math.min(...called);
   }
   const bend = (r: number) => (stretchK > 1 ? Math.min(10, r * stretchK) : r);
 

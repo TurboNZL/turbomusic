@@ -67,7 +67,8 @@ export function PlayerBar() {
     <div ref={barRef} className="bt-player bt-shell" data-leaving={leaving || undefined} onWheel={(e) => { if (e.deltaY < -24 && !(e.target as Element).closest('input, [role="slider"]')) usePopups.getState().setNow(true); }} onTouchStart={(e) => { swipeY.current = e.touches[0].clientY; }} onTouchEnd={(e) => { const y0 = swipeY.current; swipeY.current = null; if (y0 != null && y0 - e.changedTouches[0].clientY > 60 && !(e.target as Element).closest('input')) usePopups.getState().setNow(true); }}>
       {p.error && <div className="bg-bad/15 px-4 py-1 text-center text-xs text-bad">{p.error}</div>}
       <div className="bt-pbar flex items-center gap-3 px-3 py-2 md:gap-6 md:px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-3 md:w-1/3 md:flex-none" onContextMenu={track ? menu.onContextMenu(itemsFor(track, () => { if (!v.playing) v.toggle(); }), `Actions for ${track.title}`, 'playing') : undefined}>
+        {/* how much shows here goes by the room this side really has (a scaled-down interface has more), not by the window: thumbs and memories were missing on a 1360 px window with a third of the bar empty */}
+        <div className="flex min-w-0 flex-1 items-center gap-3 [container-type:inline-size] md:w-1/3 md:flex-none" onContextMenu={track ? menu.onContextMenu(itemsFor(track, () => { if (!v.playing) v.toggle(); }), `Actions for ${track.title}`, 'playing') : undefined}>
           {track && <>
             <button ref={setCoverBtn} type="button" data-popover-trigger aria-expanded={coverOpen} aria-label="Show a larger cover" title="Larger cover" className="bt-cover-btn shrink-0 rounded-theme" style={coverR ? { borderRadius: coverR } : undefined} onClick={toggleCover}>
               <Cover hash={track.cover} seed={track.albumTitle ?? track.title} className="h-12 w-12" radius={coverR} />
@@ -79,8 +80,8 @@ export function PlayerBar() {
               {v.remote && <div className="flex items-center gap-1 truncate text-[11px] font-medium text-accent"><Cast size={11} />Playing on {v.remote.name}</div>}
             </div>
             <button type="button" className="btn btn-ghost !p-1.5 shrink-0 max-md:hidden" title="Track info" aria-label="Track info" onClick={() => edit({ kind: 'track-details', id: track.id })}><Info size={16} /></button>
-            <div className="hidden 2xl:block"><Rating track={track} size="sm" /></div>
-            <RateBlock track={track} className="hidden 2xl:grid" />
+            <div className="hidden [@container(min-width:30rem)]:block"><Rating track={track} size="sm" /></div>
+            <RateBlock track={track} className="hidden [@container(min-width:21rem)]:grid" />
           </>}
         </div>
         <div className="flex shrink-0 flex-col items-center gap-1 md:flex-1">

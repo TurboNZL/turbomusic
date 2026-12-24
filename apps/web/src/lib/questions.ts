@@ -61,8 +61,9 @@ export function makeQuestion(tracks: Q[], kind: Question['kind'], rnd: () => num
     return t ? { kind, id: t.id, ref: ref.id, why: `Which is better? The track on the left sits at your top-10% line (${ref.rating.toFixed(1)}); picking the challenger says it belongs up there too.` } : null;
   }
   if (kind === 'love') {
-    const t = least.find((x, i) => x.comparisons <= 1 && i >= Math.floor(rnd() * 10)) ?? least[0];
-    return { kind, id: t.id, why: t.comparisons === 0 ? 'Never compared yet, so any answer teaches the ranking something.' : 'Only one vote so far.' };
+    // once every song has been compared a few times there is no "never compared" left: any of the ten with the fewest votes (always the first one asked about the same song for ever)
+    const t = least.find((x, i) => x.comparisons <= 1 && i >= Math.floor(rnd() * 10)) ?? least[Math.floor(rnd() * Math.min(10, least.length))];
+    return { kind, id: t.id, why: t.comparisons === 0 ? 'Never compared yet, so any answer teaches the ranking something.' : t.comparisons === 1 ? 'Only one vote so far.' : 'One of the songs with the fewest votes.' };
   }
   return makeQuestion(tracks, 'duel', rnd);
 }

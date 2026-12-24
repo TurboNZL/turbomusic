@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useLibrary } from '../lib/derive.ts';
 import { updateProfile } from '../lib/profile.ts';
 
@@ -23,23 +24,23 @@ export function RatingModelCard() {
 }
 
 /**
- * "Stretched rating": a second way of reading the same ratings. The top few percent of your compared songs read 10 and the rest are scaled
- * up with them (see `bend` in lib/library.ts). Saved with the library; off by default; the ordinary rating comes back when it is off.
+ * "Stretched rating": a second way of reading the same ratings. The lowest-rated song called a 10/10 in Rank > "Is it a 10?" reads exactly 10 and the
+ * rest are scaled up with it (see `bend` in lib/library.ts). It means nothing before a song has been called a 10, so it cannot be switched on until then.
  */
 export function StretchedRatingCard() {
   const lib = useLibrary(true);
+  const navigate = useNavigate();
   const on = lib.profile?.settings?.ratingView === 'stretched';
-  const top = typeof lib.profile?.settings?.stretchTop === 'number' ? lib.profile.settings.stretchTop : 5;
+  const tens = Object.entries((lib.profile?.settings?.tenCalls ?? {}) as Record<string, boolean>).filter(([id, v]) => v && (lib.trackById.get(id)?.comparisons ?? 0) > 0).length;
   const save = (patch: Record<string, unknown>) => updateProfile(lib, (p) => ({ ...p, settings: { ...p.settings, ...patch } }));
+  const play = () => { try { localStorage.setItem('turbomusic.rankMode', 'tens'); } catch { /* private mode */ } navigate('/vote'); };
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-muted">The ordinary rating keeps one 10 and lets the rest follow your votes, which can leave favourites in the eights. The <b>stretched rating</b> is a curve on top of it: everything is scaled up so the lowest song you called a 10/10 in Rank › “Is it a 10?” reads exactly 10 (until you have called any, the best few percent do). Your votes and the ordinary rating are not changed; turn this off and they are back.</p>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={on} onChange={(e) => save({ ratingView: e.target.checked ? 'stretched' : 'standard' })} />Show the stretched rating everywhere</label>
-      <label className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${on ? '' : 'opacity-50'}`}>
-        <span className="min-w-0">Before any calls: top songs that read 10</span>
-        <input type="range" min={1} max={20} step={1} disabled={!on} value={top} onChange={(e) => save({ stretchTop: Number(e.target.value) })} className="w-48 max-w-full" />
-        <span className="tabular-nums">{top}%</span>
-      </label>
+      <p className="text-muted">The ordinary rating keeps one 10 and lets the rest follow your votes, which can leave favourites in the eights. The <b>stretched rating</b> scales everything up so that the lowest song you called a 10/10 reads exactly 10. Your votes and the ordinary rating are not changed; turn this off and they are back.</p>
+      <label className={`flex items-center gap-2 ${tens || on ? '' : 'opacity-50'}`}><input type="checkbox" checked={on} disabled={!tens && !on} onChange={(e) => save({ ratingView: e.target.checked ? 'stretched' : 'standard' })} />Show the stretched rating everywhere</label>
+      {tens
+        ? <p className="text-muted">Set by {tens === 1 ? 'the one song' : `the ${tens} songs`} you called a 10. <button type="button" className="text-accent underline" onClick={play}>Call more</button></p>
+        : <p>First vote in <button type="button" className="font-medium text-accent underline" onClick={play}>Is it a 10?</button> and call at least one song a 10{on ? ': until then the ratings are the ordinary ones' : ''}.</p>}
     </div>
   );
 }

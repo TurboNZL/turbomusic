@@ -1,22 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Crosshair, Equal, RotateCcw, Search as SearchIcon, SkipForward, ThumbsUp, Undo2 } from 'lucide-react';
+import { Crosshair, RotateCcw, Search as SearchIcon, ThumbsUp, Undo2 } from 'lucide-react';
 import { newId, type VoteData } from '@turbomusic/core';
 import { useLibraryLive, type Track } from '../lib/derive.ts';
 import { buildListens } from '../lib/listens.ts';
 import { heardTrackIds } from '../lib/heard.ts';
 import { useStore } from '../lib/store.ts';
-import { usePreviews } from '../lib/usePreviews.ts';
 import { answerPlacement, isPlaced, placedEqual, placedRank, placementCandidates, probeAt, questionsLeft, startPlacement, type Placement } from '../lib/placement.ts';
-import { cssMs } from '../lib/presence.ts';
-import { haptic } from '../lib/haptics.ts';
-import { RankCard } from './RankCard.tsx';
+import { RankBoard, RankTop } from './RankBoard.tsx';
 import { Cover } from './Cover.tsx';
-import { Rating } from './Rating.tsx';
-import { useEditor } from '../lib/editor.ts';
-import { useCompact, useFitHeight } from '../lib/useFitHeight.ts';
 import { addPendingThumb, clearPendingThumb } from '../lib/pendingThumbs.ts';
 import { flushRefresh, scheduleRefresh } from '../lib/deferredRefresh.ts';
-import { cn } from '../lib/cn.ts';
 
 /** a placement answer is a deliberate "this one is better", a little more than an ordinary vote */
 const PLACE_WEIGHT = 1.5;
@@ -29,14 +22,11 @@ const PLACE_WEIGHT = 1.5;
 /** A song's score as a label: its place in the 10/10 list when it is a 10, else its rating out of 10 (a place like #673 means little on a 7.2). */
 export const ratingBadge = (t: { effectiveRating: number; tenStarRank: number | null }) => (t.tenStarRank ? `#${t.tenStarRank}` : t.effectiveRating > 0.001 ? `${t.effectiveRating.toFixed(1)}/10` : 'Unrated');
 
-export function PlaceRank({ initialId }: { initialId?: string }) {
+export function PlaceRank({ initialId, slot }: { initialId?: string; slot: HTMLElement | null }) {
   const lib = useLibraryLive();
-  const edit = useEditor((s) => s.open);
   const [subjectId, setSubjectId] = useState<string | undefined>(initialId);
   const [p, setP] = useState<Placement | null>(null);
-  const [settle, setSettle] = useState<'win' | 'lose' | 'equal' | null>(null);
   const [q, setQ] = useState('');
-  const lastArrow = useRef<string | null>(null);
   const heard = useMemo(() => heardTrackIds(buildListens(lib)), [lib]);
   // the songs it is measured against: ones with enough votes to have a trustworthy place, best first (frozen when the placement starts)
   const [ranked, setRanked] = useState<Track[]>([]);
@@ -51,15 +41,13 @@ export function PlaceRank({ initialId }: { initialId?: string }) {
 
   function begin(id: string) {
     const list = lib.tracks.filter((t) => t.id !== id && !t.versionOf && t.comparisons >= 3).sort((a, b) => b.elo - a.elo);
-    setSubjectId(id); setRanked(list); setP(list.length ? startPlacement(list.length) : null); setSettle(null); setLast(null);
+    setSubjectId(id); setRanked(list); setP(list.length ? startPlacement(list.length) : null); setLast(null);
   }
   // opened from a track's menu: start straight away (once the library is there)
   useEffect(() => { if (initialId && !p && lib.trackById.has(initialId)) begin(initialId); }, [initialId, lib.trackById.size]); // eslint-disable-line react-hooks/exhaustive-deps
   const opponent = p && !isPlaced(p) ? ranked[probeAt(p)] : undefined;
-  const tracks = [subject, opponent].filter((t): t is Track => !!t);
-  const preview = usePreviews(tracks, !!subject && !!opponent && !settle);
-  const fit = useFitHeight();
-  const compact = useCompact(fit.height);
+  /** where the placement goes once the answer's animation has played */
+  const after = useRef<Placement | null>(null);
   /** the last answer, so a slip can be taken back: the vote goes and the question comes back */
   const [last, setLast] = useState<{ id: string; before: Placement; ids: [string, string] } | null>(null);
 
@@ -67,53 +55,31 @@ export function PlaceRank({ initialId }: { initialId?: string }) {
   useEffect(() => () => flushRefresh(), []);
 
   function answer(kind: 'better' | 'worse' | 'equal') {
-    if (!subject || !opponent || !p || settle) return;
+    if (!subject || !opponent || !p) return;
     const data: VoteData = { trackAId: subject.id, trackBId: opponent.id, winnerId: kind === 'equal' ? null : kind === 'better' ? subject.id : opponent.id, isEqual: kind === 'equal', timestamp: Date.now(), ...(kind === 'equal' ? {} : { weight: PLACE_WEIGHT }) };
     // saved now, announced later (see deferredRefresh): the question after this one never waits for the ratings to be worked out again
     const id = useStore.getState().put('votes', data, newId(), { quiet: true });
     const ids: [string, string] = [subject.id, opponent.id];
     for (const t of ids) addPendingThumb(t);
-    haptic('confirm');
-    preview.stop();
-    lastArrow.current = null;
     const at = probeAt(p);
     const nextP = kind === 'equal' ? placedEqual(p, at) : answerPlacement(p, at, kind === 'better');
     setLast({ id, before: p, ids });
     const finished = isPlaced(nextP);
     if (finished) flushRefresh(); else scheduleRefresh(2200, () => { for (const t of ids) clearPendingThumb(t); }, 12_000);
-    const wait = cssMs('--vote-ms', 440);
-    setSettle(kind === 'better' ? 'win' : kind === 'worse' ? 'lose' : 'equal');
-    setTimeout(() => { setSettle(null); setP(nextP); if (finished) for (const t of ids) clearPendingThumb(t); }, wait);
+    after.current = nextP;
+    return kind === 'equal' ? 'Marked equal' : `Voted for ${kind === 'better' ? subject.title : opponent.title}`;
   }
+  const next = () => { const to = after.current; after.current = null; if (!to) return; setP(to); if (isPlaced(to) && last) for (const t of last.ids) clearPendingThumb(t); };
   const undo = () => {
-    if (!last || settle) return;
+    if (!last) return false;
     useStore.getState().remove('votes', last.id, { quiet: true });
     for (const t of last.ids) clearPendingThumb(t);
     scheduleRefresh(2200);
-    preview.stop(); setP(last.before); setLast(null);
+    setP(last.before); setLast(null);
+    return true;
   };
   /** "I can't decide": ask about a neighbour instead (the same song twice would learn nothing) */
-  const skip = () => { if (p && !isPlaced(p) && !settle) { const at = probeAt(p); preview.stop(); setP(p.hi - p.lo <= 1 ? { ...p, lo: p.hi } : at + 1 < p.hi ? { ...p, lo: at + 1 } : { ...p, hi: at }); } };
-
-  // the same keys as head to head: ← or → once previews that side, the same arrow again picks it; ↓ is equal, ↑ asks about another song, Z takes it back
-  useEffect(() => {
-    if (!subject || !opponent) return;
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      const held = document.activeElement; if (held instanceof HTMLElement && held.closest('.vote-card')) held.blur();
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        const t = e.key === 'ArrowLeft' ? subject : opponent;
-        if (lastArrow.current === `${e.key}|${opponent.id}`) answer(e.key === 'ArrowLeft' ? 'better' : 'worse');
-        else { lastArrow.current = `${e.key}|${opponent.id}`; if (preview.playing !== t.id) preview.toggle(t); }
-      } else if (e.key === 'ArrowDown') { e.preventDefault(); answer('equal'); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); skip(); }
-      else if (e.key.toLowerCase() === 'z' && last) undo();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }); // every render: the handlers close over the current question
+  const skip = () => { if (p && !isPlaced(p)) { const at = probeAt(p); setP(p.hi - p.lo <= 1 ? { ...p, lo: p.hi } : at + 1 < p.hi ? { ...p, lo: at + 1 } : { ...p, hi: at }); } };
 
   // the Rank page stops the page from scrolling while you answer; the song picker is a long list, so it alone may scroll
   const picking = !subject || !p;
@@ -179,33 +145,15 @@ export function PlaceRank({ initialId }: { initialId?: string }) {
       </div>
     </div>
   );
-  // the same board as head to head: two cards filling the room, one row of buttons under them
-  return (
-    <div ref={fit.ref} className="mx-auto flex w-full max-w-6xl flex-col" style={{ height: fit.height ?? 'calc(100dvh - 16rem)' }}>
-      {!compact && <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-x-3 text-sm">
-        <span className="min-w-0 truncate font-medium">Placing “{subject.title}”</span>
-        <span className="text-xs text-muted">about {questionsLeft(p)} more · between #{p.lo + 1} and #{Math.min(total, p.hi + 1)} of {total}</span>
-        <button className="btn btn-ghost ml-auto !py-0.5 text-xs" onClick={() => { setP(null); setSubjectId(undefined); preview.stop(); }}><RotateCcw size={13} />Another song</button>
-      </div>}
-      <div className="rk-stage"><div className={cn('rk-pair', compact && 'rk-pair-tight')}>
-        {[subject, opponent!].map((t, i) => (
-          <RankCard key={t.id} t={t} compact={compact} playing={preview.playing === t.id} onPreview={() => { if (!settle) preview.toggle(t); }} accent={i === 0}
-            fx={settle === (i === 0 ? 'win' : 'lose') ? 'win' : settle === (i === 0 ? 'lose' : 'win') ? 'lose' : settle === 'equal' ? 'equal' : null}
-            swipe={{ dirs: 'both', right: 'Pick', onSwipe: () => answer(i === 0 ? 'better' : 'worse') }}
-            badge={<Rating track={t} size="sm" />} onStats={() => edit({ kind: 'track-details', id: t.id })}
-            action={<button className="btn btn-accent shrink-0 !px-2.5 !py-1 text-xs" onClick={(e) => { e.stopPropagation(); answer(i === 0 ? 'better' : 'worse'); }}>{i === 0 ? '← ' : ''}This one{i === 1 ? ' →' : ''}</button>} />
-        ))}
-      </div></div>
-      <div className={cn('flex shrink-0 flex-col items-center gap-1', compact ? 'mt-1' : 'mt-2 sm:mt-3')}>
-        <div className="flex flex-wrap justify-center gap-1.5">
-          <button className="btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs" onClick={() => answer('equal')} title="About as good: it goes right here"><Equal size={14} />Equal<Key k="↓" /></button>
-          <button className="btn btn-ghost shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs" onClick={skip} title="Cannot decide: ask about a different song"><SkipForward size={14} />Skip<Key k="↑" /></button>
-          {last && <button className="btn btn-ghost shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs" onClick={undo} title="Take back your last answer (Z)"><Undo2 size={14} />Undo<Key k="Z" /></button>}
-        </div>
-        <div className={cn('h-4 w-full truncate text-center text-[11px] leading-4 text-muted', compact && 'sr-only')}><span className="hidden sm:inline">← or → once previews, twice picks that song. </span><span className="sm:hidden">Tap to preview, swipe to pick.</span></div>
-      </div>
-    </div>
-  );
+  // the two questions that can come after this one, so their previews are loaded either way
+  const ahead = [true, false].map((better) => answerPlacement(p, probeAt(p), better)).filter((x) => !isPlaced(x)).map((x) => ranked[probeAt(x)]).filter((t): t is Track => !!t);
+  return <>
+    <RankTop slot={slot}>
+      <span className="order-2 min-w-0 truncate font-medium">{subject.title}</span>
+      <span className="order-3 text-xs text-muted">about {questionsLeft(p)} more · between #{p.lo + 1} and #{Math.min(total, p.hi + 1)} of {total}</span>
+      <button type="button" className="btn btn-ghost order-4 !py-1 text-xs sm:ml-auto" onClick={() => { setP(null); setSubjectId(undefined); }}><RotateCcw size={13} />Another song</button>
+    </RankTop>
+    <RankBoard items={[{ id: subject.id, track: subject, accent: true }, { id: opponent!.id, track: opponent! }]} ahead={ahead}
+      onAnswer={(id) => answer(id === subject.id ? 'better' : 'worse')} onEqual={() => answer('equal')} onNext={next} onSkip={skip} onUndo={undo} />
+  </>;
 }
-
-function Key({ k }: { k: string }) { return <kbd className="ml-1 rounded bg-fg/10 px-1 font-sans text-[10px] leading-4 text-muted max-sm:hidden">{k}</kbd>; }

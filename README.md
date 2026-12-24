@@ -52,7 +52,7 @@ A short wizard asks where to put things, then installs everything (the program, 
 ## What it does
 
 **Ranking**
-- **Head-to-head votes.** "Which is better?" shows two tracks; you pick one, call them equal, or skip. By default only tracks that have audio are used (a checkbox turns that off; changing it keeps the pair on screen unless it holds a track without audio). Each card buffers a 15-second mid-track preview as soon as the pair appears and says "Loading preview…" until it can start at once. Keyboard: ← or → previews that side and the same arrow again picks it, ↑ skips, ↓ is equal. On a touch screen swipe a card right to pick it.
+- **Head-to-head votes.** "Which is better?" shows two tracks: tap (or press ← / →) to listen, swipe (or press the same key twice) to pick one, or skip. Every other way to rank works the same. By default only tracks that have audio are used (a checkbox turns that off; changing it keeps the pair on screen unless it holds a track without audio). Each card buffers a 15-second mid-track preview as soon as the pair appears and says "Loading preview…" until it can start at once. Keyboard: ← or → previews that side and the same arrow again picks it, ↑ skips, ↓ is equal. On a touch screen swipe a card right to pick it.
 - **Questions on the home page** (*Sharpen your ranking*): head-to-head duels between near-equal tracks, “best of three”, “does this clear your top 10%?” and a love-it/not-really gut check, each chosen to move the ranking as much as possible and recorded as ordinary votes.
 - **Thumbs up/down** in the player is a half-weight vote for the playing track. Votes are an append-only log; Elo, comparison counts and the 0–10 rating are *derived* by replaying it, so voting from several devices merges cleanly.
 

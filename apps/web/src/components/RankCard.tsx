@@ -23,7 +23,7 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
   t: Pick<Track, 'cover' | 'title' | 'file'> & Partial<Pick<Track, 'albumTitle' | 'leads' | 'featured'>>; sub?: ReactNode; playing: boolean; onPreview: () => void; badge?: ReactNode; fx?: CardFx; swipe?: SwipeSpec | null; action?: ReactNode;
   onMenu?: (e: React.MouseEvent) => void; onStats?: () => void; compact?: boolean; accent?: boolean; className?: string;
   /** a tap while the card is playing its picked animation: the page can remember it and start that preview on the next pair */
-  onBusyTap?: () => void;
+  onBusyTap?: (at: { x: number; y: number }) => void;
 }) {
   const [flung, setFlung] = useState(false); // a card that flew off has its own motion: the win animation must not fight it
   const sw = useSwipe({ dirs: swipe?.dirs ?? 'right', onCommit: (d) => { setFlung(true); swipe?.onSwipe(d); } });
@@ -33,18 +33,18 @@ export function RankCard({ t, sub, playing, onPreview, badge, fx, swipe, action,
   // The browser sometimes never turns a finger tap into a click (a recording from a phone showed pointerdown/up with no click right after a
   // swipe), so a touch tap is read from the pointer itself and the click that may follow it is ignored.
   const tapped = useRef(0);
-  const tap = () => { if (fx) onBusyTap?.(); else onPreview(); };
+  const tap = (e: { clientX: number; clientY: number }) => { if (fx) onBusyTap?.({ x: e.clientX, y: e.clientY }); else onPreview(); };
   const bad = swipe?.tone === 'bad';
   return (
     <div role="button" tabIndex={0} aria-pressed={playing} aria-label={`${playing ? 'Stop preview of' : 'Preview'} ${t.title}`} onContextMenu={onMenu}
-      onClick={(e) => { if (sw.swallowClick() || (e.target as Element).closest('a, button, input')) return; if (performance.now() - tapped.current < 700) return; tap(); }}
+      onClick={(e) => { if (sw.swallowClick() || (e.target as Element).closest('a, button, input')) return; if (performance.now() - tapped.current < 700) return; tap(e); }}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!fx) onPreview(); } }}
       {...(swipe ? sw.bind : {})}
       onPointerDownCapture={(e) => { down.current = { x: e.clientX, y: e.clientY, t: performance.now() }; }}
       onPointerUp={(e) => {
         if (swipe) sw.bind.onPointerUp(e);
         const d = down.current; down.current = null;
-        if (d && e.pointerType !== 'mouse' && performance.now() - d.t < 700 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && !(e.target as Element).closest('a, button, input')) { tapped.current = performance.now(); dbg('rank:pointerTap', { fx: !!fx }); tap(); }
+        if (d && e.pointerType !== 'mouse' && performance.now() - d.t < 700 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && !(e.target as Element).closest('a, button, input')) { tapped.current = performance.now(); dbg('rank:pointerTap', { fx: !!fx }); tap(e); }
       }}
       style={{ touchAction: swipe ? 'none' : undefined, transformOrigin: '50% 115%', willChange: swipe ? 'transform' : undefined, ['--band' as string]: compact ? '2.1rem' : '3rem' }}
       data-debug-watch="rank-card"
