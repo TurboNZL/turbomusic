@@ -18,6 +18,9 @@ const TRIGGER = '!h-9 !border-0 !bg-[hsl(356_80%_52%/0.55)] backdrop-blur-md !px
 const ITEM = '!h-9 !gap-3 !px-3 data-[highlighted]:!bg-white/10';
 const FONT = { fontFamily: 'Geist, var(--font, inherit)', WebkitFontSmoothing: 'antialiased' } as const;
 
+// Fetched now, not when the menu first opens: the late font changed the menu's width in mid-swell and the glass jumped.
+if (typeof document !== 'undefined' && document.fonts) void Promise.all(['500 15px Geist', '600 14px Geist'].map((f) => document.fonts.load(f))).catch(() => undefined);
+
 export default function KitAddMenu({ label, entries, onPick }: { label: ReactNode; entries: KitMenuEntry[]; onPick: (i: number) => void }) {
   return (
     <GlassDropdownMenu>

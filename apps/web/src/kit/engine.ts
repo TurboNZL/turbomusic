@@ -87,6 +87,12 @@ export type GlassLens = {
   shadowFlush?: boolean
   /** 0 = flat liquid (no light or shadow), 1 = full glass lighting. */
   strength: number
+  /**
+   * TurboMusic: this canvas draws one shape together with another one. `'glass'`: only the glass itself, no shadow and no halo.
+   * A box (CSS px on this canvas): inside it the other one draws the glass, and this one only the shadow and halo around it.
+   * So all that is dark and soft comes from ONE canvas: cut in two, it showed the cut as a thin dark box round the control.
+   */
+  share?: 'glass' | { left: number; top: number; right: number; bottom: number }
   color: Rgb
   surface: Rgb
   /** How much the rim thins towards the surface colour (tinted glass). */
@@ -971,6 +977,9 @@ uniform vec4 uBlobLine;
 uniform vec4 uBlobLook;
 // TurboMusic: 1 = live glass. The page is not drawn from the picture; the glass is see-through there and the real page shows (refraction.live).
 uniform float uLive;
+// TurboMusic: two canvases that draw one shape between them (see GlassLens.share). uShadowless: 1 = this one leaves out all that lies outside the glass; uHole: the box (device px, from the top left) where this one draws only that.
+uniform float uShadowless;
+uniform vec4 uHole;
 // The frost of large glass, worked out beforehand at a fraction of the size (FROST_PASS in the
 // engine). uFrostPass.x: 0 = no such picture, the frost is worked out here as ever; 1 = this draw
 // is that picture; 2 = this draw reads it. Then how many pixels one of its texels covers each
@@ -1342,10 +1351,15 @@ void main() {
     }
   }
 
+  if (uShadowless > 0.5) outsideCol = vec4(0.0);
   // Outside the glass the shadow (and the halo) is the whole pixel: about half of every canvas
   // stops here, before the bevel, the bend and the light are worked out.
   float aa = max(fwidth(dist), 1e-4);
   float mask = 1.0 - smoothstep(-aa, aa, dist);
+  if (!pre && uHole.z > uHole.x && px.x > uHole.x && px.y > uHole.y && px.x < uHole.z && px.y < uHole.w) {
+    outColor = outsideCol * (1.0 - mask);
+    return;
+  }
   // Past the line, the neighbour's own canvas draws the body: here only this glass's share of the
   // shadow the two cast together. Along the line the two canvases cross-fade over a few px: the
   // one beneath draws its glass a little past the line, and the one above fades in over it, so
@@ -2859,6 +2873,9 @@ function createEngine(): GlassEngine | null {
     set('uBlurShift', Math.log2(Math.max((unit * dpr) / 2.27, 1e-3)))
     set('uFrost', r?.frost ?? 0)
     set('uLive', r?.live ? 1 : 0)
+    set('uShadowless', m.share === 'glass' ? 1 : 0)
+    const hole = typeof m.share === 'object' ? m.share : undefined
+    set('uHole', (hole?.left ?? 0) * dpr, (hole?.top ?? 0) * dpr, (hole?.right ?? 0) * dpr, (hole?.bottom ?? 0) * dpr)
     set('uBackSkip', skip)
     set('uFrostBlur', Math.max(0, r?.blur ?? 0) / unit)
     set('uFrostMix', clamp(r?.blurMix ?? 1))

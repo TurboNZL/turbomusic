@@ -1324,11 +1324,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         // hair past it (SEAM_OVERLAP), under the popup's canvas: two edges cut at the same line are
         // each half drawn where they meet (this canvas is scaled with its swollen control, so its
         // edge seldom lies on whole pixels), and the page showed through between them as a dark line.
-        const o = liveOn ? 0 : SEAM_OVERLAP
+        const o = SEAM_OVERLAP
+        const split = !!s.c && panelDrawn && !s.parted
         write(
           canvas,
           'clip-path',
-          s.c && panelDrawn && !s.parted
+          split
             ? `inset(${s.seam.top - box.T - o}px ${box.L + box.W - s.seam.right - o}px ${box.T + box.H - s.seam.bottom - o}px ${s.seam.left - box.L - o}px)`
             : '',
         )
@@ -1338,6 +1339,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           reflection: mirrorOf(box, a.height),
           blob: s.parted ? undefined : s.blob,
           ...single(s, box),
+          share: split ? ('glass' as const) : undefined,
           left: box.L - a.left - s.edge.hostLeft,
           top: box.T - a.top - s.edge.hostTop,
         }
@@ -1535,7 +1537,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const x0 = s.seam.left - L
         const y0 = s.seam.top - T
         // (A morphing surface lies over the control and draws it too: nothing is cut out.)
-        write(canvas, 'clip-path', s.parted || s.morph ? '' : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`)
+        // (Cut in the shader, not with a clip: there this canvas still draws the shadow round the control, and only leaves out its glass.)
+        const share = s.parted || s.morph ? undefined : { left: x0, top: y0, right: s.seam.right - L, bottom: s.seam.bottom - T }
         // The surface's drop shadow is CSS, the card's own from the start: it follows the surface
         // as it swells out of the control.
         if (cardShadow && s.blob) {
@@ -1575,8 +1578,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         // While the two canvases draw one shape, this one takes the control's light of a press
         // (LIGHT) rather than none of its own: lit on one side of the seam only, the control's box showed as a lighter square.
         const lightOf = !s.parted && !s.morph && triggerView ? triggerView : undefined
-        if (s.grow) return { ...lensFor(box, s, page, dirty, s.card), ...single(s, box), reflection: s.parted ? undefined : mirrorOf(box, a.height), lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
-        return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), ...alone, lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
+        if (s.grow) return { ...lensFor(box, s, page, dirty, s.card), ...single(s, box), share, reflection: s.parted ? undefined : mirrorOf(box, a.height), lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
+        return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), ...alone, share, lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
       },
       drawn: () => {
         if (panelDrawn) return
