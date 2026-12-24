@@ -18,5 +18,6 @@ describe('the keys of every Rank mode', () => {
   });
   it('says what a swipe means', () => {
     expect(rankHint(1, true, { yes: 'A 10', no: 'Not a 10' })).toContain('right for A 10, left for Not a 10'); expect(rankHint(3, true, undefined, true)).toContain('cut');
+    for (const n of [2, 3, 4]) expect(rankHint(n, true)).not.toMatch(/left|right/); // with several cards it is which one, not which way
   });
 });

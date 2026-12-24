@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { SkipForward } from 'lucide-react';
+import { SkipForward, Undo2 } from 'lucide-react';
 import { dbg } from '../plugins/debug.ts';
 import type { Track } from '../lib/derive.ts';
 import { cn } from '../lib/cn.ts';
@@ -44,7 +44,7 @@ export interface BoardProps {
   onSkip: () => void;
   /** two cards, ↓ on a keyboard: a draw */
   onEqual?: () => string | void;
-  /** Z on a keyboard: take the last answer back (false = there is none) */
+  /** take the last answer back (false = there is none): Z on a keyboard, a button beside Skip on a touch screen */
   onUndo?: () => boolean;
 }
 
@@ -101,7 +101,11 @@ export function RankBoard({ items, ahead = [], behind = [], ask = 'pick', onAnsw
     return () => clearTimeout(t);
   }, [qkey]);
 
+  /** there is an answer to take back (one step: the last one) */
+  const [canUndo, setCanUndo] = useState(false);
+  const undo = () => { if (settle) return; if (onUndo?.()) { haptic('tick'); previews.stop(); say('Answer taken back'); } setCanUndo(false); };
   const play = (id: string | null, yes: boolean, words: string | void) => {
+    setCanUndo(true);
     haptic('confirm'); armed.current = null; say(words); previews.stop();
     const wait = cssMs('--vote-ms', 440); // 0 where the look has no motion
     dbg('rank:vote', { id, yes, wait });
@@ -135,7 +139,7 @@ export function RankBoard({ items, ahead = [], behind = [], ask = 'pick', onAnsw
       const held = document.activeElement; if (held instanceof HTMLElement && held.closest('.vote-card')) held.blur();
       e.preventDefault();
       if (k.do === 'skip') skip();
-      else if (k.do === 'undo') { if (!settle && onUndo?.()) { previews.stop(); say('Answer taken back'); } }
+      else if (k.do === 'undo') undo();
       else if (k.do === 'equal') { if (!settle && onEqual) play(null, true, onEqual()); }
       else if (armed.current === e.key) answer(k.index, k.yes ?? true);
       else { armed.current = e.key; if (!settle) listen(k.index, 'keep'); }
@@ -152,7 +156,7 @@ export function RankBoard({ items, ahead = [], behind = [], ask = 'pick', onAnsw
     return x.id === settle.id ? 'win' : 'lose';
   };
   const card = (x: BoardItem, i: number) => (
-    // swipe it either way to answer with it; with one card the way you swipe is the answer
+    // with several cards the one you swipe is the answer, whichever way it goes; left and right only mean something (no, yes) when there is one card
     <RankCard key={x.id} t={x.track ?? { cover: x.look?.cover ?? null, title: x.look?.title ?? '', albumTitle: x.look?.title ?? '', file: songsOf(x).length ? 'x' : null }}
       sub={x.sub} compact={compact} accent={x.accent} fx={fxOf(x)} badge={x.badge ?? (x.track ? <Rating track={x.track} size="sm" /> : undefined)}
       playing={on(x)} onPreview={() => { dbg('rank:preview', { id: x.id, settle: !!settle }); if (!settle) listen(i, 'stop'); }}
@@ -176,7 +180,11 @@ export function RankBoard({ items, ahead = [], behind = [], ask = 'pick', onAnsw
       </div>
       {menu.element}
       <div className={cn('flex shrink-0 flex-col items-center gap-1', n === 2 && thumb === 'right' && 'max-sm:items-end', n === 2 && thumb === 'left' && 'max-sm:items-start', compact ? 'mt-1' : 'mt-2 sm:mt-3')}>
-        <button type="button" className="btn shrink-0 whitespace-nowrap" onClick={skip} title="Not sure, or you don't want to answer this one. Nothing is saved."><SkipForward size={15} />Skip</button>
+        {/* Skip never moves: Undo comes and goes in the room beside it */}
+        <div className={cn('grid w-full items-center gap-2', n === 2 && thumb === 'right' ? 'grid-cols-[1fr_auto_1fr] max-sm:grid-cols-[1fr_auto]' : n === 2 && thumb === 'left' ? 'grid-cols-[1fr_auto_1fr] max-sm:grid-cols-[auto_1fr]' : 'grid-cols-[1fr_auto_1fr]')}>
+          <span className={cn('flex justify-end', n === 2 && thumb === 'left' && 'max-sm:order-2 max-sm:justify-start')}>{touch && canUndo && !settle && <button type="button" className="btn btn-ghost shrink-0 whitespace-nowrap" onClick={undo} title="Take back your last answer"><Undo2 size={15} />Undo</button>}</span>
+          <button type="button" className="btn shrink-0 whitespace-nowrap" onClick={skip} title="Not sure, or you don't want to answer this one. Nothing is saved."><SkipForward size={15} />Skip</button>
+        </div>
         {/* one fixed line, whatever it says: a long title must never change the height under the cards, or they move when the next question comes */}
         <div className={cn('h-4 w-full truncate text-center text-[11px] leading-4', flash ? 'text-good' : 'text-muted', compact && 'sr-only')} aria-live="polite">{flash ?? previews.note ?? rankHint(n, touch, yesNo, ask === 'cut')}</div>
       </div>

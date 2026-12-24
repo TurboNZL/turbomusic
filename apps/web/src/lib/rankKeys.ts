@@ -19,6 +19,7 @@ export function rankKey(key: string, n: number): RankKey {
 export const rankHint = (n: number, touch: boolean, yesNo?: { yes: string; no: string }, cut = false): string => {
   const pick = cut ? 'cut' : 'pick';
   if (yesNo) return touch ? `Tap to listen. Swipe right for ${yesNo.yes}, left for ${yesNo.no}.` : `Click or press ← → to listen. Swipe, or press → twice for ${yesNo.yes}, ← twice for ${yesNo.no}.`;
-  if (touch) return `Tap to listen, swipe to ${pick}.`;
-  return `Click or press ${n === 2 ? '← or →' : n === 3 ? '←, ↓ or →' : `1 to ${n}`} to listen. Swipe, or press twice, to ${pick}.`;
+  // (no left or right here: with several cards the answer is WHICH one you swipe, not where to)
+  if (touch) return `Tap to listen, flick a card away to ${pick} it.`;
+  return `Click or press ${n === 2 ? '← or →' : n === 3 ? '←, ↓ or →' : `1 to ${n}`} to listen. Flick a card away, or press twice, to ${pick} it.`;
 };
