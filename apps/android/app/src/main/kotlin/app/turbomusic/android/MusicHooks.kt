@@ -8,10 +8,10 @@ class MusicHooks : DroidAutoHookService() {
     override fun describe(): JSONObject = JSONObject()
         .put("v", 1).put("app", "turbomusic").put("name", "TurboMusic")
         .put("commands", JSONArray()
-            .put(cmd("play", "play (the)? music", "resume (the)? music", "resume playback", "unpause"))
-            .put(cmd("pause", "pause (the)? music", "pause playback", "stop (the)? music"))
-            .put(cmd("next", "(play)? next (song|track)", "skip (this)? (song|track)?", "skip"))
-            .put(cmd("previous", "previous (song|track)", "(play)? last (song|track)", "go back (a)? (song|track)?"))
+            .put(cmd("play", "play (the)? music", "resume (the)? music", "resume playback", "unpause", "resume", "play", "play music"))
+            .put(cmd("pause", "pause (the)? music", "pause playback", "stop (the)? music", "pause", "stop"))
+            .put(cmd("next", "(play)? next (song|track)", "skip (this)? (song|track)?", "skip", "next"))
+            .put(cmd("previous", "previous", "go back", "previous (song|track)", "(play)? last (song|track)", "go back (a)? (song|track)?"))
             .put(cmd("now_playing", "what is playing", "what's playing", "what song is this", "what's this song")))
 
     private fun cmd(id: String, vararg sentences: String) =
