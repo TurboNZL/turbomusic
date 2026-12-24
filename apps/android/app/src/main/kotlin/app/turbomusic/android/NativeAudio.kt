@@ -142,6 +142,11 @@ object NativeAudio {
     fun play() = withController { it.play() }
     fun pause() = withController { it.pause() }
     /** for voice (TurboDroid Auto): skip with the player itself, so it works with no page showing */
+    /** for voice: start an Android Auto style id ("t/<trackId>/<album/..|playlist/..|singles>"); the service queues the rest of that list */
+    fun playMediaId(id: String) = withController { c ->
+        c.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId(id).build())
+        c.prepare(); c.play()
+    }
     fun next() = withController { if (it.hasNextMediaItem()) it.seekToNext() else requestNext() }
     fun previous() = withController { if (it.currentPosition > 3000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPrevious() }
     fun seek(ms: Long) = withController { it.seekTo(ms.coerceAtLeast(0)) }
