@@ -273,6 +273,7 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Server settings: health, storage, relay, update | 3.3 | ☐ | ☐ | ☐ |
 | **One platform only** | | | | |
 | Car: Android Auto browsing, voice, TurboDroid Auto hooks | 3.1 | ☐ | n/a | n/a |
+| TurboDroid Auto hooks in detail: play/pause/next/previous, play a song, album, playlist or artist by name, what is playing, library summary for Gemini (opt-in there) | 3.1 | ☐ | n/a | n/a |
 | Vibration feedback | 3.1 | ☐ | n/a | n/a |
 | Discord, tray, window frame, GPU choice | 4 | n/a | ☐ | n/a |
 | OBS and KDE now-playing widgets (served by the node) | 5 | n/a | ☐ | ☐ |
