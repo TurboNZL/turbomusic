@@ -21,6 +21,7 @@ import { ServerAppCard } from '../components/ServerAppCard.tsx';
 import { CarPlayerCard } from '../components/CarPlayerCard.tsx';
 import { DesktopServerAppCard } from '../components/DesktopServerAppCard.tsx';
 import { SpotifyCard } from '../components/SpotifyCard.tsx';
+import { CheckRatingsCard } from '../components/CheckRatingsCard.tsx';
 import { BackupCard } from '../components/BackupCard.tsx';
 import { MenuDefaultsCard } from '../components/MenuDefaultsCard.tsx';
 import { RatingModelCard, StretchedRatingCard } from '../components/RatingModelCard.tsx';
@@ -155,6 +156,7 @@ export function SettingsPage() {
         <LibraryFilesCard />
       </Section>
       <Section title="Clean up loose singles"><p className="mb-2 text-sm text-muted">Songs that are on no album pile up when an album is removed. Pick a group (for example the ones that were never imported), check the list, and delete them together.</p><button className="btn" onClick={() => useEditor.getState().open({ kind: 'clean-singles', id: '' })}>Clean up singles…</button></Section>
+      <Section title="Check ratings"><CheckRatingsCard /></Section>
       </>}
 
       {tab === 'spotify' && <SpotifyCard />}

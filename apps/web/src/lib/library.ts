@@ -145,22 +145,14 @@ export function withLogs(lib: Library, rows: Record<string, Map<string, SyncReco
   return { ...lib, logs: all.filter((l) => !l.hidden), hiddenLogs: all.filter((l) => l.hidden) };
 }
 
-export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Library {
-  const artists = live<ArtistData>(rows.artists);
-  const artistById = by(artists);
-  const rawAlbums = live<AlbumData>(rows.albums);
-  const rawTracks = live<TrackData>(rows.tracks);
-  const votes = live<VoteData>(rows.votes);
-  const profile = live<ProfileData>(rows.profiles)[0] ?? null;
-  const allLogs = live<PlaybackLogData>(rows.playbackLogs);
-
+/** Everything the ratings are made from, worked out by `rater` (the shared core, or the TypeScript rules when it does not run). */
+export function rateLibrary(rawTracks: Pick<Row<TrackData>, 'id' | 'albums' | 'versionOf'>[], rawAlbums: { id: string }[], votes: Row<VoteData>[], useElo: boolean, rater: typeof rate = rate) {
   // votes between albums rank the albums; a ranked album lifts the starting Elo of its tracks (a little: the tracks' own votes decide the rest)
   const albumVotes = votes.filter((v) => v.album);
-  const albumRank = rate('elo', albumVotes, rawAlbums.map((a) => a.id)).ranked;
+  const albumRank = rater('elo', albumVotes, rawAlbums.map((a) => a.id)).ranked;
   const starts = new Map<string, number>();
   if (albumVotes.length) for (const t of rawTracks) { const al = (t.albums ?? [])[0]; const r = al ? albumRank.get(al.albumId) : undefined; if (r && r.comparisons > 0) starts.set(t.id, albumStartElo(r.elo)); }
   // the rating model is a library setting (it syncs): "preference" fits every vote at once (core/preference.ts), "elo" replays them one by one
-  const useElo = profile?.settings?.ratingModel === 'elo';
   // other recordings of a song share the main version's votes, rating and thumbs: every id in the votes is read as its main version
   const rawIds = new Set(rawTracks.map((t) => t.id));
   const versionRoot = new Map<string, string>();
@@ -178,7 +170,20 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
   const headToHead = new Map<string, number>();
   for (const v of trackVotes) if (!v.boost && !v.order) for (const id of [v.trackAId, v.trackBId]) headToHead.set(id, (headToHead.get(id) ?? 0) + 1);
   for (const v of trackVotes) if (v.order) v.weight = (v.weight ?? 1) / (1 + 0.35 * (((headToHead.get(v.trackAId) ?? 0) + (headToHead.get(v.trackBId) ?? 0)) / 2));
-  const { ranked, ratings } = rate(useElo ? 'elo' : 'preference', trackVotes, rawTracks.map((t) => t.id), starts);
+  const { ranked, ratings } = rater(useElo ? 'elo' : 'preference', trackVotes, rawTracks.map((t) => t.id), starts);
+  return { ranked, ratings, trackVotes, root, versionRoot, albumRank };
+}
+
+export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Library {
+  const artists = live<ArtistData>(rows.artists);
+  const artistById = by(artists);
+  const rawAlbums = live<AlbumData>(rows.albums);
+  const rawTracks = live<TrackData>(rows.tracks);
+  const votes = live<VoteData>(rows.votes);
+  const profile = live<ProfileData>(rows.profiles)[0] ?? null;
+  const allLogs = live<PlaybackLogData>(rows.playbackLogs);
+
+  const { ranked, ratings, trackVotes, root, versionRoot, albumRank } = rateLibrary(rawTracks, rawAlbums, votes, profile?.settings?.ratingModel === 'elo');
   const thumbNet = new Map<string, number>();
   for (const v of trackVotes) if (v.boost) thumbNet.set(v.trackAId, (thumbNet.get(v.trackAId) ?? 0) + v.boost);
   // "Stretched rating" (Settings > Library, off by default): a curve on top of the ordinary rating so more than one song can read 10. The

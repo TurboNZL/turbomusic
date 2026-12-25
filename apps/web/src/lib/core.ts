@@ -48,14 +48,17 @@ export function rateHere(model: RatingModel, votes: Vote[], ids: string[], start
   return { ranked, ratings: preferenceRatings(ranked) };
 }
 
+/** The same from the shared core, and only from it: throws where it does not run or fails. */
+export function rateCore(model: RatingModel, votes: Vote[], ids: string[], starts = NONE): Rated {
+  const only = votes.map((v) => ({ id: v.id, trackAId: v.trackAId, trackBId: v.trackBId, winnerId: v.winnerId, isEqual: v.isEqual, boost: v.boost, weight: v.weight, timestamp: v.timestamp }));
+  const a = askCore('ratings.rate', { model, ids, votes: only, starts: Object.fromEntries(starts) }) as { elo: number[]; comparisons: number[]; rating: number[] };
+  return { ranked: new Map(ids.map((id, i) => [id, { elo: a.elo[i], comparisons: a.comparisons[i] }])), ratings: new Map(ids.map((id, i) => [id, a.rating[i]])) };
+}
+
 /** Every track's strength and 0-10 rating, from all the votes. */
 export function rate(model: RatingModel, votes: Vote[], ids: string[], starts = NONE): Rated {
   if (!core || !ids.length) return rateHere(model, votes, ids, starts);
-  try {
-    const only = votes.map((v) => ({ id: v.id, trackAId: v.trackAId, trackBId: v.trackBId, winnerId: v.winnerId, isEqual: v.isEqual, boost: v.boost, weight: v.weight, timestamp: v.timestamp }));
-    const a = askCore('ratings.rate', { model, ids, votes: only, starts: Object.fromEntries(starts) }) as { elo: number[]; comparisons: number[]; rating: number[] };
-    return { ranked: new Map(ids.map((id, i) => [id, { elo: a.elo[i], comparisons: a.comparisons[i] }])), ratings: new Map(ids.map((id, i) => [id, a.rating[i]])) };
-  } catch (e) {
+  try { return rateCore(model, votes, ids, starts); } catch (e) {
     core = null; // after a crash its memory cannot be trusted
     console.warn('The shared core failed; using the built-in rules.', e);
     return rateHere(model, votes, ids, starts);

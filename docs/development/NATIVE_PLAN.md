@@ -90,6 +90,8 @@ Storage is something the core is handed: SQLite on phone, desktop and node; the 
 | Real library | `scripts/check-core.sh <backup.db>` on a **copy** (Settings > Backup). It asks both versions the same questions and deletes the answers afterwards |
 | CI | `native.yml` runs the answers and checks that the committed module matches the source. Changes to `native/` alone release nothing |
 
+**Check ratings (Settings > Data, 2026-12-25)** lets the owner make part of that last check on their own device, without sending a library anywhere: every rating is worked out by the TypeScript rules and by the core, from the votes on, and compared (`apps/web/src/lib/checkRatings.ts`). If the core does not run it says so and reports no match. **It covers ratings only.** The library, queue and sync pieces have still not been checked on real data, whatever it says. Tried in Chromium with 20,000 made-up songs and 40,000 votes. Remove it together with the TypeScript rating rules.
+
 Looked at in Chromium with 700 made-up songs and 5,600 votes, with and without the core: the same text on seven pages and the same start-up time. Not run on a phone or in the packaged desktop app.
 
 **Found on the way, for later steps:**
