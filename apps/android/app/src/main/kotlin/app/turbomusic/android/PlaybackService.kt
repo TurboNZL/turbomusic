@@ -50,7 +50,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        library = ServerLibrary(ServerPrefs(this))
+        library = ServerLibrary.of(this)
+        library.refreshAsync()
         resume = ResumeStore(this)
         // Everything played is kept on the phone (512 MB, oldest dropped first): replaying a track, or seeking back in it, does not download it again
         val simpleCache = SimpleCache(File(cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024), StandaloneDatabaseProvider(this))
@@ -217,7 +218,9 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class Callback : MediaLibrarySession.Callback {
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(folder("root", "TurboMusic"), params))
+            // with TurboDroid Auto installed the car shows that app's player instead (see CarHide); everything else (the phone, Bluetooth, the hooks) browses as before
+            if (CarHide.hides(this@PlaybackService, browser.packageName)) Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_NOT_SUPPORTED))
+            else Futures.immediateFuture(LibraryResult.ofItem(folder("root", "TurboMusic"), params))
 
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             background {

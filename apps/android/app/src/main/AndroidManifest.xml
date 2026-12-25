@@ -17,6 +17,7 @@
     <queries>
         <package android:name="com.termux" />
         <package android:name="app.turbomusic.server" />
+        <package android:name="turbonzl.turbodroidauto.android" />
     </queries>
 
     <application

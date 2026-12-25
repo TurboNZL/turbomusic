@@ -40,6 +40,11 @@ class ServerPrefs(context: Context) {
         get() = p.getLong("lastUpdateCheck", 0L)
         set(v) { p.edit().putLong("lastUpdateCheck", v).apply() }
 
+    /** hide this app's player from Android Auto while TurboDroid Auto (which then shows TurboMusic's player itself) is installed */
+    var hideFromCar: Boolean
+        get() = p.getBoolean("hideFromCar", true)
+        set(v) { p.edit().putBoolean("hideFromCar", v).apply() }
+
     /** the equaliser curve (JSON, see EqMap), kept so Android Auto playback has it too */
     var eq: String
         get() = p.getString("eq", "") ?: ""

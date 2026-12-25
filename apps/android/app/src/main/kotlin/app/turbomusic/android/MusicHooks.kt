@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** TurboMusic's voice commands for TurboDroid Auto: resume, pause, skip, go back, and say what is playing. */
 class MusicHooks : DroidAutoHookService() {
-    override fun describe(): JSONObject = JSONObject()
+    override fun describe(): JSONObject = JSONObject().also { app.turbomusic.android.library.ServerLibrary.of(applicationContext).refreshAsync() }
         .put("v", 1).put("app", "turbomusic").put("name", "TurboMusic")
         .put("commands", JSONArray()
             .put(cmd("play", "play (the)? music", "resume (the)? music", "resume playback", "unpause", "resume", "play", "play music"))
@@ -60,7 +60,7 @@ class MusicHooks : DroidAutoHookService() {
         if (query.isEmpty()) return Pair(false, "What should I play?")
         var artist = ""
         Regex("^(.+) by (.+)$").find(query)?.let { query = it.groupValues[1]; artist = it.groupValues[2] }
-        val lib = runCatching { app.turbomusic.android.library.ServerLibrary(ServerPrefs(applicationContext)).get() }.getOrNull()
+        val lib = runCatching { app.turbomusic.android.library.ServerLibrary.of(applicationContext).get() }.getOrNull()
             ?: return Pair(false, "I could not reach your TurboMusic server")
         class Hit(val score: Int, val id: String, val say: String)
         val hits = ArrayList<Hit>()

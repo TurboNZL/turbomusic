@@ -18,6 +18,7 @@ import { AliasesManager, DefaultImages, PlaybackRules, ReleaseNamesManager, Voca
 import { AppearanceLayout } from '../components/AppearanceCard.tsx';
 import { Section } from '../components/Section.tsx';
 import { ServerAppCard } from '../components/ServerAppCard.tsx';
+import { CarPlayerCard } from '../components/CarPlayerCard.tsx';
 import { DesktopServerAppCard } from '../components/DesktopServerAppCard.tsx';
 import { SpotifyCard } from '../components/SpotifyCard.tsx';
 import { BackupCard } from '../components/BackupCard.tsx';
@@ -187,6 +188,7 @@ export function SettingsPage() {
       <MigrateCard />
       <Section title="Welcome tour"><p className="mb-2 text-sm text-muted">Shows the first-run setup again (it does not change anything until you finish a step).</p><button className="btn" onClick={replayOnboarding}>Replay the welcome tour</button></Section>
       <ServerAppCard />
+      <CarPlayerCard />
       {!isEmbedded() && <Section title="Relay: follow another server"><RelayCard /></Section>}
       <DiscordCard />
       </>}

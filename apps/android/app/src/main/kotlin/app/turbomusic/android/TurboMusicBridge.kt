@@ -54,6 +54,11 @@ class TurboMusicBridge(private val context: Context, private val view: View) {
     @JavascriptInterface fun termuxSetOptions(autoStart: Boolean, wake: Boolean) { prefs.termuxAutoStart = autoStart; prefs.termuxWake = wake }
 
     // ---- the app's own player (notification, lock screen, Bluetooth and car controls): see NativeAudio
+    // the car: with TurboDroid Auto installed its player is the one Android Auto shows (CarHide.kt)
+    @JavascriptInterface fun carHandoffAvailable(): Boolean = CarHide.available(context)
+    @JavascriptInterface fun carHideFromCar(): Boolean = prefs.hideFromCar
+    @JavascriptInterface fun setCarHideFromCar(on: Boolean) { prefs.hideFromCar = on }
+
     @JavascriptInterface fun audioSync(json: String) = NativeAudio.sync(json)
     @JavascriptInterface fun audioPlay() = NativeAudio.play()
     @JavascriptInterface fun audioPause() = NativeAudio.pause()
