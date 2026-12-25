@@ -134,6 +134,19 @@ It should be much smaller than the 73 MB phone server app, most of which is Node
 
 **Downloading.** A computer node fetches yt-dlp and ffmpeg as separate downloads. Android does not let an app run programs it downloaded, so the phone node app has to ship them inside itself (`youtubedl-android` is the candidate, see `ANDROID_SERVER.md`; nobody has tried it here). That makes the phone node app bigger and unsuitable for Google Play, so it is offered from GitHub. The player stays small and free of all this.
 
+## The look
+**Keep it as clean as the trial.** The owner's verdict on the egui trial (2026-12-25): "Glass looks so much better. It's so clean looking", and features should come back without losing that. A new control goes in a menu or on the page it belongs to before it goes on the main screen.
+
+**Now playing, Liquid Glass.** The owner's reference is Apple Music's full-screen player on macOS. What to take from it:
+- **The background is the cover's own colours**, as large, very soft patches across the whole window. No cards or panels on top of it.
+- **Glass only on the few small controls at the edges:** close and mini player at the top left, volume at the top right, the lyrics/queue switch at the bottom right. Play controls, the seek bar and the text sit straight on the background.
+- **Two halves on a wide window:** cover, title, seek bar and controls on the left, lyrics on the right. The cover is large, with small corners and a soft shadow.
+- **Lyrics are the biggest text on the screen:** bold, left-aligned, the current line white and sharp, the others tinted by the background, fainter and blurred the further away they are, fading out at the top and bottom.
+- **A thin seek bar without a handle**, time passed on the left, time left on the right.
+- **One tint for everything**, taken from the background, not the app's accent colour.
+
+It is a reference for layout and restraint, with TurboMusic's own icons, fonts and features (thumbs, rating, memories). Our lyrics from LRCLIB are timed by line, so lines can light up but single words cannot. Blurred lines have to stay readable when somebody scrolls through them, and reduced motion and higher contrast need a version without the blur. The other five styles keep their own player.
+
 ## Reaching your music
 Every library has a short list of addresses. Apps try them and use the first that answers, preferring the local one:
 1. `turbomusic.local` at home
