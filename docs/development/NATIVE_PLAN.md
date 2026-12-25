@@ -110,11 +110,12 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 
 **Done when:** the owner has used it and said yes to egui. If not, stop and rethink before step 4.
 
-**State (2026-12-25): built, waiting for the owner's verdict.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-3` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
+**State (2026-12-25): built, waiting for the owner's verdict.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-4` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
 - Sound: all six formats, gapless, crossfade, the equaliser and jumps in a streamed song pass their tests. Opus goes through `symphonia-adapter-libopus`. M4A is AAC-LC only (no HE-AAC).
 - Typing, right-click and keyboard menus, dragging in the queue and media keys (MPRIS) worked in real X11 and Wayland windows or scripted runs. Every control has a name in the screen reader tree; no real screen reader was run.
 - Against Electron 2026.12.162, both drawn in software, 5,000 made-up songs: library on the screen 0.26 s against 0.72 s; memory with the album list open 239 MB against 554 MB. The trial does far less, so expect the gap to shrink.
 - The owner tried it on Kubuntu: the glass looks good and clean, the sound is right on a real sound card, and scrolling is smooth but was a little slow (a wheel step was too short; changed in test build 3). The verdict on egui itself is still open.
+- Test build 4 adds the glass dock (Albums, Songs, Queue) and the full-screen player with timed lyrics, both from "The look". Drawn in software here at 907x573 points and 1.5x: about 25 pictures a second in the player, 22 ms each, 0 when paused. Whether it is smooth on a graphics card is for the owner to see. The lyrics request makes the server write nothing; it asks LRCLIB and keeps the answer in memory.
 
 **What worked here and belongs in the phone and desktop apps (2026-12-25).** Measured with a made-up library of 464,297 records (400,000 of them plays) behind a 60 ms, 2.5 MB/s link; the owner is often on Tailscale. First start: albums after 1.0 s instead of 72.6 s. Later starts: 0.6 s instead of 5.9 s, and 546 MB of memory instead of 2.9 GB.
 - **Save every page as it arrives, in one transaction with its cursor** (SQLite). Closing half way loses nothing, and the next start goes on from there. Do not write one large file at the end.
@@ -147,7 +148,7 @@ It should be much smaller than the 73 MB phone server app, most of which is Node
 ## The look
 **Keep it as clean as the trial.** The owner's verdict on the egui trial (2026-12-25): "Glass looks so much better. It's so clean looking", and features should come back without losing that. A new control goes in a menu or on the page it belongs to before it goes on the main screen.
 
-**The bottom dock stays** (owner, 2026-12-25: "a definite want"). On the desktop and the phone, the pages sit in a floating glass dock at the bottom with the player bar above it, as in today's Bottom dock layout. It is the default. The kit already has the parts (`LiquidBottomTabs`). The egui trial shows no dock only because it has a single page. Keeping things clean never means dropping the dock.
+**The bottom dock stays** (owner, 2026-12-25: "a definite want"). On the desktop and the phone, the pages sit in a floating glass dock at the bottom with the player bar above it, as in today's Bottom dock layout. It is the default. The kit already has the parts (`LiquidBottomTabs`). The egui trial has it since test build 4. Keeping things clean never means dropping the dock.
 
 **Now playing, Liquid Glass.** The owner's reference is Apple Music's full-screen player on macOS. What to take from it:
 - **The background is the cover's own colours**, as large, very soft patches across the whole window. No cards or panels on top of it.
