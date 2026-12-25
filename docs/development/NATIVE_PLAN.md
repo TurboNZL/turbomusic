@@ -108,6 +108,12 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 
 **Done when:** the owner has used it and said yes to egui. If not, stop and rethink before step 4.
 
+**State (2026-12-25): built, waiting for the owner's verdict.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-2` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
+- Sound: all six formats, gapless, crossfade, the equaliser and jumps in a streamed song pass their tests. Opus goes through `symphonia-adapter-libopus`. M4A is AAC-LC only (no HE-AAC).
+- Typing, right-click and keyboard menus, dragging in the queue and media keys (MPRIS) worked in real X11 and Wayland windows or scripted runs. Every control has a name in the screen reader tree; no real screen reader was run.
+- Against Electron 2026.12.162, both drawn in software, 5,000 made-up songs: library on the screen 0.26 s against 0.72 s; memory with the album list open 239 MB against 554 MB. The trial does far less, so expect the gap to shrink.
+- Not known yet: how smooth the glass is on a real graphics card, how it sounds on a real sound card, and how it behaves on KDE.
+
 ### Step 3: the phone app
 The Compose kit is ready: turboengine module `compose-kit`, package `turbonzl.kit`, guide in its `MODULE.md` (landed 2026-12-25; checked in an emulator, not yet on a real phone). Its styles are data in `looks.json`, which the egui side should read too.
 1. **Listen:** library, album, artist and playlist pages, search, queue, playback, now playing with lyrics, offline copies, pairing. Keep the current playback service so the car, notification and Bluetooth carry on.
