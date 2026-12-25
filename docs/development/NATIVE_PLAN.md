@@ -110,6 +110,8 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 
 **Done when:** the owner has used it and said yes to egui. If not, stop and rethink before step 4.
 
+**Verdict (owner, 2026-12-25, test build 4): egui is approved.** "It feels so nice to use i love it." Glass, sound, scrolling, lyrics, the full-screen player and full motion were all fine on their own Kubuntu computer. Step 3 may start. Still to fix in the trial: a library that seems not to finish loading, panels that stay open under others, a stray line on a round button, glassier buttons and menus, and the volume button.
+
 **State (2026-12-25): built, waiting for the owner's verdict.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-4` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
 - Sound: all six formats, gapless, crossfade, the equaliser and jumps in a streamed song pass their tests. Opus goes through `symphonia-adapter-libopus`. M4A is AAC-LC only (no HE-AAC).
 - Typing, right-click and keyboard menus, dragging in the queue and media keys (MPRIS) worked in real X11 and Wayland windows or scripted runs. Every control has a name in the screen reader tree; no real screen reader was run.
@@ -149,6 +151,22 @@ It should be much smaller than the 73 MB phone server app, most of which is Node
 **Keep it as clean as the trial.** The owner's verdict on the egui trial (2026-12-25): "Glass looks so much better. It's so clean looking", and features should come back without losing that. A new control goes in a menu or on the page it belongs to before it goes on the main screen.
 
 **The bottom dock stays** (owner, 2026-12-25: "a definite want"). On the desktop and the phone, the pages sit in a floating glass dock at the bottom with the player bar above it, as in today's Bottom dock layout. It is the default. The kit already has the parts (`LiquidBottomTabs`). The egui trial has it since test build 4. Keeping things clean never means dropping the dock.
+
+### House rules
+Drawn from the owner's feedback notes (the private `turbofeedback` repository, `turbomusic/`) and the trial. Read the newest notes there before building a screen: they say what was asked for and what is still not right.
+
+1. **Same thing, same part.** One list row for every list, one menu, one slider, one filter bar, tweaked per page and never rebuilt. The same goes for Rank: Head to head is the best mode, and the others are variations of it. Differences between pages are the most common complaint in the notes.
+2. **No extra boxes.** No card around a cover or a picture that does not need one. Corners that sit next to each other must fit each other.
+3. **No extra words or buttons.** No explaining text where the control is clear, and never two buttons that do the same thing. Rarely used actions go in the right-click or long-press menu, which works on every item in every view.
+4. **Direct handling.** Drag, swipe, and tap to undo what a tap did. The volume button is the model: a click mutes, dragging it sideways turns it into a slider, and nothing pops out on hover or on a plain click.
+5. **Buttons do not move or change size when clicked**, and hover, press and open states work on every one of them. A second click closes what the first one opened.
+6. **Motion is wanted**, playful and quick, and closing plays the opening backwards. It never makes anybody wait and never gets in the way of playing. Reduced motion is respected when it is set.
+7. **One glass.** Menus, buttons and chips should look like the same glass as the dock, not a darker or flatter kind.
+8. **Everything themed:** scroll bars, dates, menus and pickers. No system widgets.
+9. **Numbers and icons sit exactly in the middle.** Dates read `12 Mar 2026`. Hide a count that is zero.
+10. **Pages remember where they were**, and long lists, votes and ratings never make the app stutter.
+11. **Colour is one accent over black or white**, not accent on accent. Light and dark never change the chosen colour.
+12. **Settings belong where people would look for them.** Settings gets its own place in the dock.
 
 **Now playing, Liquid Glass.** The owner's reference is Apple Music's full-screen player on macOS. What to take from it:
 - **The background is the cover's own colours**, as large, very soft patches across the whole window. No cards or panels on top of it.
