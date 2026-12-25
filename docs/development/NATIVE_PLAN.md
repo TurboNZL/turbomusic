@@ -137,9 +137,11 @@ It should be much smaller than the 73 MB phone server app, most of which is Node
 ## The look
 **Keep it as clean as the trial.** The owner's verdict on the egui trial (2026-12-25): "Glass looks so much better. It's so clean looking", and features should come back without losing that. A new control goes in a menu or on the page it belongs to before it goes on the main screen.
 
+**The bottom dock stays** (owner, 2026-12-25: "a definite want"). On the desktop and the phone, the pages sit in a floating glass dock at the bottom with the player bar above it, as in today's Bottom dock layout. It is the default. The kit already has the parts (`LiquidBottomTabs`). The egui trial shows no dock only because it has a single page. Keeping things clean never means dropping the dock.
+
 **Now playing, Liquid Glass.** The owner's reference is Apple Music's full-screen player on macOS. What to take from it:
 - **The background is the cover's own colours**, as large, very soft patches across the whole window. No cards or panels on top of it.
-- **Glass only on the few small controls at the edges:** close and mini player at the top left, volume at the top right, the lyrics/queue switch at the bottom right. Play controls, the seek bar and the text sit straight on the background.
+- **On this full-screen view only, glass is kept to the few small controls at the edges:** close and mini player at the top left, volume at the top right, the lyrics/queue switch at the bottom right. Play controls, the seek bar and the text sit straight on the background.
 - **Two halves on a wide window:** cover, title, seek bar and controls on the left, lyrics on the right. The cover is large, with small corners and a soft shadow.
 - **Lyrics are the biggest text on the screen:** bold, left-aligned, the current line white and sharp, the others tinted by the background, fainter and blurred the further away they are, fading out at the top and bottom.
 - **A thin seek bar without a handle**, time passed on the left, time left on the right.
