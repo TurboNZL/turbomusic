@@ -1,0 +1,70 @@
+// Checks the Blood rules against the answers of the app's own: `ratings <ratings.vectors.json>`.
+namespace ratings
+
+@derive(std.Json) struct FileVote { id: str, trackAId: str, trackBId: str, winnerId: str, isEqual: bool, boost: f64, weight: f64, timestamp: f64 }
+@derive(std.Json) struct FileGiven { id: str, value: f64 }
+@derive(std.Json) struct WantElo { id: str, elo: f64, comparisons: f64, rating: f64 }
+@derive(std.Json) struct WantFit { id: str, elo: f64, comparisons: f64, fitted: f64, thumbs: f64, sigma: f64, rating: f64 }
+@derive(std.Json) struct Case { name: str, ids: Vec<str>, starts: Vec<FileGiven>, floors: Vec<FileGiven>, votes: Vec<FileVote>, elo: Vec<WantElo>, preference: Vec<WantFit> }
+@derive(std.Json) struct AlbumStart { from: f64, to: f64 }
+@derive(std.Json) struct Vectors { albumStarts: Vec<AlbumStart>, cases: Vec<Case> }
+
+/// Counts what was compared and prints what differs.
+struct Tally { checked: u64 = 0, wrong: u64 = 0, worst: f64 = 0.0 }
+
+fn near(mut t: Tally, what: str, got: f64, want: f64) needs { std.sys.Stdio } {
+    let off = (got - want).abs()
+    t.checked = t.checked + 1
+    if off <= 0.0000001 { t.worst = std.f64.max(t.worst, off) } else {
+        t.wrong = t.wrong + 1
+        if t.wrong <= 20 { std.sys.Stdio.eprintln("$what: got $got, want $want") }
+    }
+}
+
+fn given(list: Vec<FileGiven>) -> Vec<Given> {
+    let out = Vec.new<Given>()
+    for g in list { out.push(Given { id: g.id.clone(), value: g.value }) }
+    out
+}
+
+fn check(mut t: Tally, c: Case) needs { std.sys.Stdio } {
+    let votes = Vec.new<Vote>()
+    for v in c.votes {
+        votes.push(Vote { id: v.id.clone(), a: v.trackAId.clone(), b: v.trackBId.clone(), winner: v.winnerId.clone(), equal: v.isEqual, boost: v.boost, weight: v.weight, at: v.timestamp })
+    }
+    let starts = given(c.starts)
+    let floors = given(c.floors)
+    let elo = replay_votes(votes, c.ids, starts)
+    let elo_rating = balanced_ratings(elo, c.ids, floors)
+    let fit = fit_preferences(votes, c.ids, starts, 80)
+    let fit_rating = preference_ratings(fit, c.ids, floors, 3.0)
+    for i in 0..c.ids.len() {
+        let e: view WantElo = c.elo[i]
+        let at = "${c.name}, ${c.ids[i]}"
+        near(mut t, "$at, elo", elo[i].elo, e.elo)
+        near(mut t, "$at, elo comparisons", elo[i].comparisons, e.comparisons)
+        near(mut t, "$at, elo rating", elo_rating[i], e.rating)
+        let p: view WantFit = c.preference[i]
+        near(mut t, "$at, preference", fit[i].elo, p.elo)
+        near(mut t, "$at, preference comparisons", fit[i].comparisons, p.comparisons)
+        near(mut t, "$at, preference strength", fit[i].fitted, p.fitted)
+        near(mut t, "$at, preference thumbs", fit[i].thumbs, p.thumbs)
+        near(mut t, "$at, preference sigma", fit[i].sigma, p.sigma)
+        near(mut t, "$at, preference rating", fit_rating[i], p.rating)
+    }
+}
+
+/// Ends the program with an error, for the build that runs it.
+pub struct Failed { why: str }
+
+pub fn main() needs { std.sys.Host } fails { Failed } {
+    let args = std.os.args()
+    if args.len() == 0 { fail Failed { why: "usage: ratings <ratings.vectors.json>" } }
+    let text = try { std.sys.Fs.read_text(args[0])? } catch { _ => fail Failed { why: "cannot read the vectors file" } }
+    let v = try { std.json.decode<Vectors>(text)? } catch { _ => fail Failed { why: "that is not a vectors file" } }
+    let t = Tally {}
+    for a in v.albumStarts { near(mut t, "album start", album_start_elo(a.from), a.to) }
+    for c in v.cases { check(mut t, c) }
+    std.sys.Stdio.eprintln("${v.cases.len()} libraries, ${t.checked} numbers compared, ${t.wrong} wrong, largest difference ${t.worst}")
+    if t.wrong > 0 || v.cases.len() == 0 { fail Failed { why: "the Blood rules and the app disagree" } }
+}

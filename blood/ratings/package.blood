@@ -1,0 +1,5 @@
+Package {
+    name: "ratings"
+    version: "0.1.0"
+    entry: "ratings.main"
+}

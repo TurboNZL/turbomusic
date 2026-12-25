@@ -1,0 +1,87 @@
+// The Elo model: packages/core/src/elo.ts, rule for rule.
+namespace ratings
+
+pub const ELO_START: f64 = 1000.0
+pub const ELO_K: f64 = 32.0
+
+/// One answer. `winner` is empty for a tie; `boost` is a thumb (+1 or -1) on `a`, 0 for a comparison.
+pub struct Vote { id: str, a: str, b: str, winner: str, equal: bool, boost: f64, weight: f64, at: f64 }
+
+/// What a track has before any vote: a starting score from its album, or the lowest rating it may get.
+pub struct Given { id: str, value: f64 }
+
+@derive(Copy)
+pub struct Ranked { elo: f64, comparisons: f64 }
+
+pub fn expected_score(a: f64, b: f64) -> f64 {
+    1.0 / (1.0 + exp((b - a) / 400.0 * LN10))
+}
+
+pub fn album_start_elo(album: f64) -> f64 {
+    ELO_START + std.f64.clamp((album - ELO_START) * 0.5, -150.0, 150.0)
+}
+
+/// Gives every id a number, in the order they are first seen.
+pub fn index_of(mut ids: Map<str, u64>, id: str) -> u64 {
+    if ids.lookup(id) is .Some(i) { return i }
+    let next = ids.len()
+    ids.insert(id.clone(), next)
+    next
+}
+
+/// Replays the votes in time order. The answer is in the order of `tracks`; votes against deleted tracks still count.
+pub fn replay_votes(votes: Vec<Vote>, tracks: Vec<str>, starts: Vec<Given>) -> Vec<Ranked> {
+    let ids = Map.new<str, u64>()
+    for t in tracks { let _ = index_of(mut ids, t) }
+    for v in votes {
+        let _ = index_of(mut ids, v.a)
+        if v.boost == 0.0 { let _ = index_of(mut ids, v.b) }
+    }
+    let all = Vec.new<Ranked>()
+    for _ in 0..ids.len() { all.push(Ranked { elo: ELO_START, comparisons: 0.0 }) }
+    for s in starts { if ids.lookup(s.id) is .Some(i) { all[i].elo = s.value } }
+
+    let order = Vec.new<u64>()
+    for i in 0..votes.len() { order.push(i) }
+    order.sort_by() { (x: u64, y: u64) -> Ordering =>
+        if votes[x].at < votes[y].at { .Less } else if votes[x].at > votes[y].at { .Greater } else { votes[x].id.cmp(votes[y].id) }
+    }
+    for n in order {
+        let v: view Vote = votes[n]
+        let a = index_of(mut ids, v.a)
+        if v.boost != 0.0 {
+            all[a].elo = all[a].elo + ELO_K * 0.5 * v.boost
+            all[a].comparisons = all[a].comparisons + 1.0
+        } else {
+            let b = index_of(mut ids, v.b)
+            let score = if v.equal { 0.5 } else if v.winner == v.a { 1.0 } else { 0.0 }
+            let ra = all[a].elo
+            let rb = all[b].elo
+            all[a].elo = ra + ELO_K * (score - expected_score(ra, rb))
+            all[b].elo = rb + ELO_K * (1.0 - score - expected_score(rb, ra))
+            all[a].comparisons = all[a].comparisons + 1.0
+            all[b].comparisons = all[b].comparisons + 1.0
+        }
+    }
+    all.truncate(tracks.len())
+    all
+}
+
+/// The floor a track's rating may not go under (0 when it has none).
+pub fn floor_of(floors: Vec<Given>, id: str) -> f64 {
+    for f in floors { if f.id == id { return f.value } }
+    0.0
+}
+
+/// Elo as a rating from 0 to 10, from the lowest score to the highest.
+pub fn balanced_ratings(ranked: Vec<Ranked>, tracks: Vec<str>, floors: Vec<Given>) -> Vec<f64> {
+    let low = std.f64.INFINITY
+    let high = std.f64.NEG_INFINITY
+    for r in ranked { low = std.f64.min(low, r.elo); high = std.f64.max(high, r.elo) }
+    let out = Vec.new<f64>()
+    for i in 0..ranked.len() {
+        let scaled = if high > low { (ranked[i].elo - low) / (high - low) * 10.0 } else { 5.0 }
+        out.push(std.f64.max(scaled, floor_of(floors, tracks[i])))
+    }
+    out
+}

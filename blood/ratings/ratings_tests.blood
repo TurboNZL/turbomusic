@@ -1,0 +1,28 @@
+namespace ratings
+
+fn close(a: f64, b: f64) -> bool { (a - b).abs() < 0.000000000001 }
+
+test "exp and ln" {
+    assert close(exp(0.0), 1.0)
+    assert close(exp(1.0), 2.718281828459045)
+    assert close(exp(-3.5), 0.0301973834223185)
+    assert close(ln(1.0), 0.0)
+    assert close(ln(10.0), LN10)
+    assert close(ln(0.001), -6.907755278982137)
+    for i in 1..40 { assert close(ln(exp(i.to_f64() / 4.0)), i.to_f64() / 4.0) }
+}
+
+test "an even win moves half of K" {
+    assert close(expected_score(1000.0, 1000.0), 0.5)
+    assert close(expected_score(1400.0, 1000.0), 0.9090909090909091)
+}
+
+test "an album lifts its tracks by at most 150" {
+    assert album_start_elo(1200.0) == 1100.0
+    assert album_start_elo(9000.0) == 1150.0
+}
+
+test "thumbs count less each time" {
+    assert close(thumb_bonus(1.0), THUMB_STEP)
+    assert close(thumb_bonus(-3.0), -2.0 * THUMB_STEP)
+}

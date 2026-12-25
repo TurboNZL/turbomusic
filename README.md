@@ -86,6 +86,7 @@ A short wizard asks where to put things, then installs everything (the program, 
 | **Android** (`apps/android`) | The web client in a WebView plus a native Media3 service so **Android Auto** can browse and play the library; updates itself from GitHub releases. Built by CI on every release. | [docs/development/ANDROID.md](docs/development/ANDROID.md) |
 | **Server** (`packages/server`) | Hono + `node:sqlite` (no native build), meant for a Raspberry Pi. Sync API, content-addressed audio and image storage with HTTP range, yt-dlp import and download, backup, Play-on-a-device relay. Token auth. | [docs/guides/DEPLOY_PI.md](docs/guides/DEPLOY_PI.md) |
 | **Core** (`packages/core`) | Pure TypeScript shared by all of them: ids (UUIDv7), Elo and vote replay, queue and playback rules, the sync record and its merge rule, entity shapes. | |
+| **Blood** (`blood`) | A trial: the rating rules written in [Blood](https://github.com/anomalyco/blood), checked against the app's own answers. No app uses it. | [blood/README.md](blood/README.md) |
 
 **Sync model.** Every row is a record `{table, id, updatedAt, deviceId, deleted, data}`. The server hands out an increasing sequence number; clients pull from their last cursor and push their outbox. The newest `updatedAt` wins (a tie goes to the higher `deviceId`); deletes are tombstones; votes, play logs and journal entries are append-only. Files are immutable and addressed by SHA-256, and records refer to files by hash, never by path.
 

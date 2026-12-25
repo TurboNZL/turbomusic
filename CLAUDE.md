@@ -1216,3 +1216,8 @@ Owner: the kit's shader is OUR shader; refer to the kit, do not invent looks bes
 - **Playbar**: thumbs and memories were `2xl` only (1536 px) since 8 Dec, so they were missing on the owner's 1360 px window; what shows on that side now goes by the room it really has (container query).
 - Driven in Chromium with mouse, keys and real touch events in every mode (115 checks of what is saved), at 1360x860 with the interface at 0.8 and the playbar open, and at 390x780. Not on a real phone.
 - **Add menu text** is `max(13.5px, 0.9375rem)`: the kit's fixed 15px ignored the interface size, so at the owner's 0.8 it stood beside an 11px button and looked like Tahoma to him. The font drawn is Geist (checked with CDP `getPlatformFontsForNode`).
+
+## Session addendum: the rating rules in Blood, and language-neutral rating tests (2026-12-25, owner's request)
+- `blood/ratings` is `elo.ts` and `preference.ts` in Blood 0.0.22, checked by `.github/workflows/blood.yml`. **No app uses it**, it is outside the release build, and a red run there does not stop releases (`blood/**` is in build.yml's `paths-ignore`). See `blood/README.md`.
+- `packages/core/test/ratings.vectors.json` holds made-up votes and the ratings they give, as plain data for any language; `ratings.vectors.test.ts` keeps the TypeScript to it. Change the rules on purpose: `UPDATE_VECTORS=1 pnpm --filter @turbomusic/core test`. The planned Rust core must pass the same file.
+- Checked: 9 libraries, 819 numbers, all equal within 1e-7 (largest difference 2e-13); a file with one wrong answer fails.

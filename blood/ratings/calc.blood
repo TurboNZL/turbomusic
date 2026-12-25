@@ -1,0 +1,40 @@
+// Blood 0.0.22 has no exp, ln or pow, so here they are for ordinary (normal, finite) numbers.
+namespace ratings
+
+pub const LN2: f64 = 0.6931471805599453
+pub const LN10: f64 = 2.302585092994046
+
+/// The natural logarithm of a positive number: x = m * 2^e with m near 1, then the series of 2 * atanh((m - 1) / (m + 1)).
+pub fn ln(x: f64) -> f64 requires x > 0.0 {
+    let bits = x.to_bits()
+    let e = (bits >> 52u64).to_i64() - 1023
+    let m = std.f64.from_bits((bits & 0xFFFFFFFFFFFFFu64) | 0x3FF0000000000000u64)
+    if m > 1.4142135623730951 { m = m / 2.0; e = e + 1 }
+    let s = (m - 1.0) / (m + 1.0)
+    let square = s * s
+    let sum = 0.0
+    let power = s
+    let odd = 1.0
+    for _ in 0..14 {
+        sum = sum + power / odd
+        power = power * square
+        odd = odd + 2.0
+    }
+    2.0 * sum + e.to_f64() * LN2
+}
+
+/// e to the power x, for x between about -700 and 700: x = k * ln 2 + r with r small, then the series of e^r.
+pub fn exp(x: f64) -> f64 requires x > -700.0 && x < 700.0 {
+    let half = if x < 0.0 { -0.5 } else { 0.5 }
+    let k = (x / LN2 + half).to_i64()
+    let r = x - k.to_f64() * LN2
+    let sum = 1.0
+    let term = 1.0
+    let n = 1.0
+    for _ in 0..18 {
+        term = term * r / n
+        sum = sum + term
+        n = n + 1.0
+    }
+    sum * std.f64.from_bits((k + 1023).to_u64() << 52u64)
+}

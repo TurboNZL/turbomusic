@@ -1,0 +1,40 @@
+# The rating rules written in Blood (blood/README.md) must give the app's answers. Nothing depends on this: a red run here never stops a release.
+name: Blood
+on:
+  push:
+    branches: [main]
+    paths: ['blood/**', 'packages/core/src/elo.ts', 'packages/core/src/preference.ts', 'packages/core/test/ratings.vectors.json', '.github/workflows/blood.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ratings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BLOOD_CPU: x86-64-v2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blood 0.0.22
+        env:
+          SHA: f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b
+        run: |
+          cd "$RUNNER_TEMP"
+          f=blood-0.0.22-linux-x86_64.tar.gz
+          curl -fsSLO --retry 3 "https://github.com/anomalyco/blood/releases/download/v0.0.22/$f"
+          echo "$SHA  $f" | sha256sum -c
+          curl -fsSLO --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.22/SHA256SUMS.txt
+          curl -fsSLO --retry 3 https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/tools/install/install.sh
+          echo "1ea6e84a721766502bac2cdcb22c96eb5157e161f321ef13d95f656d68ffc6cd  install.sh" | sha256sum -c
+          sh install.sh --version 0.0.22 --archive "$PWD/$f" --checksums "$PWD/SHA256SUMS.txt"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Test
+        working-directory: blood/ratings
+        run: |
+          blood check
+          blood test
+      - name: The same ratings as the app
+        working-directory: blood/ratings
+        run: |
+          blood build ratings.main -o "$RUNNER_TEMP/ratings"
+          "$RUNNER_TEMP/ratings" "$GITHUB_WORKSPACE/packages/core/test/ratings.vectors.json"

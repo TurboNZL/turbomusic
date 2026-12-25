@@ -1,0 +1,128 @@
+// The preference model, the one the app uses by default: packages/core/src/preference.ts, rule for rule.
+// Every vote is fitted at once (Bradley-Terry), so the order they were cast in does not matter.
+namespace ratings
+
+pub const PREF_SCALE: f64 = 173.71779276130073 // 400 / ln 10
+pub const PRIOR_GAMES: f64 = 1.5
+pub const THUMB_STEP: f64 = 0.3
+
+@derive(Copy)
+pub struct Fitted { elo: f64, comparisons: f64, fitted: f64, thumbs: f64, sigma: f64 }
+
+@derive(Copy)
+struct Game { i: u64, j: u64, won: f64, weight: f64 }
+
+pub fn thumb_bonus(net: f64) -> f64 {
+    if net == 0.0 { return 0.0 }
+    let size = THUMB_STEP * ln(1.0 + net.abs()) / LN2
+    if net < 0.0 { -size } else { size }
+}
+
+fn zeros(n: u64) -> Vec<f64> {
+    let v = Vec.with_capacity<f64>(n)
+    for _ in 0..n { v.push(0.0) }
+    v
+}
+
+/// The answer is in the order of `tracks`; votes against deleted tracks still count.
+pub fn fit_preferences(votes: Vec<Vote>, tracks: Vec<str>, starts: Vec<Given>, iterations: u64) -> Vec<Fitted> {
+    let ids = Map.new<str, u64>()
+    for t in tracks { let _ = index_of(mut ids, t) }
+    for v in votes {
+        let _ = index_of(mut ids, v.a)
+        if v.boost == 0.0 { let _ = index_of(mut ids, v.b) }
+    }
+    let n = ids.len()
+    let games = Vec.new<Game>()
+    let comparisons = zeros(n)
+    let thumbs = zeros(n)
+    for v in votes {
+        let i = index_of(mut ids, v.a)
+        if v.boost != 0.0 {
+            comparisons[i] = comparisons[i] + 1.0
+            thumbs[i] = thumbs[i] + v.boost
+        } else {
+            let j = index_of(mut ids, v.b)
+            if i != j {
+                let weight = if v.weight > 0.0 { std.f64.min(v.weight, 5.0) } else { 1.0 }
+                games.push(Game { i, j, won: if v.equal { 0.5 } else if v.winner == v.a { 1.0 } else { 0.0 }, weight })
+                comparisons[i] = comparisons[i] + 1.0
+                comparisons[j] = comparisons[j] + 1.0
+            }
+        }
+    }
+
+    // where each track starts, and the made-up average opponent that holds it there
+    let hold = zeros(n)
+    for s in starts { if ids.lookup(s.id) is .Some(i) { hold[i] = (s.value - ELO_START) / PREF_SCALE } }
+    for i in 0..n { hold[i] = exp(hold[i]) }
+    let g = hold.clone()
+    let wins = zeros(n)
+    for x in games {
+        wins[x.i] = wins[x.i] + x.won * x.weight
+        wins[x.j] = wins[x.j] + (1.0 - x.won) * x.weight
+    }
+    for i in 0..n { wins[i] = wins[i] + PRIOR_GAMES / 2.0 }
+
+    for _ in 0..iterations {
+        let share = zeros(n)
+        for x in games {
+            let d = x.weight / (g[x.i] + g[x.j])
+            share[x.i] = share[x.i] + d
+            share[x.j] = share[x.j] + d
+        }
+        let moved = 0.0
+        for i in 0..n {
+            let next = wins[i] / (share[i] + PRIOR_GAMES / (g[i] + hold[i]))
+            moved = std.f64.max(moved, ln(next / g[i]).abs())
+            g[i] = next
+        }
+        // the average track that still exists stays in the middle
+        if tracks.len() > 0 {
+            let sum = 0.0
+            for i in 0..tracks.len() { sum = sum + ln(g[i]) }
+            let shift = exp(sum / tracks.len().to_f64())
+            for i in 0..n { g[i] = g[i] / shift }
+        }
+        if moved < 0.000001 { break }
+    }
+
+    let out = Vec.new<Fitted>()
+    for i in 0..tracks.len() {
+        let fitted = ln(g[i]) * PREF_SCALE
+        out.push(Fitted {
+            elo: ELO_START + fitted + thumb_bonus(thumbs[i]) * PREF_SCALE
+            comparisons: comparisons[i]
+            fitted
+            thumbs: thumbs[i]
+            sigma: PREF_SCALE / (comparisons[i] + PRIOR_GAMES).sqrt()
+        })
+    }
+    out
+}
+
+/// Fitted scores as ratings on a bell curve: 5.5 is the average track with enough votes, and the best of those is a 10.
+pub fn preference_ratings(fitted: Vec<Fitted>, tracks: Vec<str>, floors: Vec<Given>, enough: f64) -> Vec<f64> {
+    let voted = 0u64
+    for f in fitted { if f.comparisons >= enough { voted = voted + 1 } }
+    let least = if voted >= 3 { enough } else { 0.0 } // too few with enough votes: everyone counts
+    let count: f64 = 0.0
+    let sum: f64 = 0.0
+    for f in fitted { if f.comparisons >= least { count = count + 1.0; sum = sum + f.elo } }
+    let mean = sum / std.f64.max(1.0, count)
+    let squares: f64 = 0.0
+    for f in fitted { if f.comparisons >= least { squares = squares + (f.elo - mean) * (f.elo - mean) } }
+    let spread = (squares / std.f64.max(1.0, count)).sqrt()
+    if spread == 0.0 { spread = 1.0 }
+
+    let high = std.f64.NEG_INFINITY
+    for f in fitted { if f.comparisons >= least { high = std.f64.max(high, 5.5 + 1.8 * ((f.elo - mean) / spread)) } }
+    let stretch = if high > 5.5 { 4.5 / std.f64.max(0.5, high - 5.5) } else { 1.0 }
+    let out = Vec.new<f64>()
+    for i in 0..fitted.len() {
+        let raw = 5.5 + 1.8 * ((fitted[i].elo - mean) / spread)
+        let rating = std.f64.clamp(if raw > 5.5 { 5.5 + (raw - 5.5) * stretch } else { raw }, 0.0, 10.0)
+        out.push(std.f64.max(rating, floor_of(floors, tracks[i])))
+    }
+    out
+}
