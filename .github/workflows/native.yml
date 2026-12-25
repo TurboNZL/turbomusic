@@ -1,0 +1,23 @@
+# The shared Rust core (native/, docs/development/NATIVE_PLAN.md): it must give the answers in packages/core/test/*.vectors.json, and the module the browser
+# app ships must be what the source gives. It builds no app and never releases anything.
+name: Native core
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', 'packages/core/test/*.json', 'apps/web/src/core/**', 'scripts/build-core.sh', '.github/workflows/native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The same answers as the TypeScript
+        working-directory: native
+        run: cargo test --locked -p turbomusic-core
+      - name: The browser's module is up to date
+        run: |
+          scripts/build-core.sh
+          git diff --exit-code --stat -- apps/web/src/core || { echo "Run scripts/build-core.sh and commit apps/web/src/core/turbomusic.wasm"; exit 1; }

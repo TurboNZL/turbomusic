@@ -1,6 +1,7 @@
+import { rate } from './core.ts';
 import { leadArtistId, leadArtistIds, hasLead, isFeatured } from './defaults.ts';
 import { albumCover, coverPool } from './covers.ts';
-import { albumStartElo, balancedRatings, fitPreferences, preferenceRatings, replayVotes, type AlbumData, type Credit, type ArtistData, type PlaylistData, type PlaybackRule, type ReleaseData, type SyncRecord, type TrackData, type VoteData, type GenreData, type GroupData, type NoteData, type ProfileData, type PlaybackLogData, type RoleCategoryData, type TimelineData, type EraData, type NoteCategoryData, type ReleaseNameData, type MemoryLogData } from '@turbomusic/core';
+import { albumStartElo, type AlbumData, type Credit, type ArtistData, type PlaylistData, type PlaybackRule, type ReleaseData, type SyncRecord, type TrackData, type VoteData, type GenreData, type GroupData, type NoteData, type ProfileData, type PlaybackLogData, type RoleCategoryData, type TimelineData, type EraData, type NoteCategoryData, type ReleaseNameData, type MemoryLogData } from '@turbomusic/core';
 
 export type Row<T> = T & { id: string };
 
@@ -155,7 +156,7 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
 
   // votes between albums rank the albums; a ranked album lifts the starting Elo of its tracks (a little: the tracks' own votes decide the rest)
   const albumVotes = votes.filter((v) => v.album);
-  const albumRank = replayVotes(albumVotes.map((v) => ({ ...v })), rawAlbums.map((a) => a.id));
+  const albumRank = rate('elo', albumVotes, rawAlbums.map((a) => a.id)).ranked;
   const starts = new Map<string, number>();
   if (albumVotes.length) for (const t of rawTracks) { const al = (t.albums ?? [])[0]; const r = al ? albumRank.get(al.albumId) : undefined; if (r && r.comparisons > 0) starts.set(t.id, albumStartElo(r.elo)); }
   // the rating model is a library setting (it syncs): "preference" fits every vote at once (core/preference.ts), "elo" replays them one by one
@@ -177,12 +178,9 @@ export function buildLibrary(rows: Record<string, Map<string, SyncRecord>>): Lib
   const headToHead = new Map<string, number>();
   for (const v of trackVotes) if (!v.boost && !v.order) for (const id of [v.trackAId, v.trackBId]) headToHead.set(id, (headToHead.get(id) ?? 0) + 1);
   for (const v of trackVotes) if (v.order) v.weight = (v.weight ?? 1) / (1 + 0.35 * (((headToHead.get(v.trackAId) ?? 0) + (headToHead.get(v.trackBId) ?? 0)) / 2));
-  const ranked = useElo ? replayVotes(trackVotes, rawTracks.map((t) => t.id), starts) : fitPreferences(trackVotes, rawTracks.map((t) => t.id), starts);
+  const { ranked, ratings } = rate(useElo ? 'elo' : 'preference', trackVotes, rawTracks.map((t) => t.id), starts);
   const thumbNet = new Map<string, number>();
   for (const v of trackVotes) if (v.boost) thumbNet.set(v.trackAId, (thumbNet.get(v.trackAId) ?? 0) + v.boost);
-  // a typed-in rating is no longer a floor under the vote rating: it only stands in (fading out) while a song has fewer than three comparisons (see `eff` below)
-  const noInitials = new Map<string, number>();
-  const ratings = useElo ? balancedRatings(ranked, noInitials) : preferenceRatings(ranked as ReturnType<typeof fitPreferences>, noInitials);
   // "Stretched rating" (Settings > Library, off by default): a curve on top of the ordinary rating so more than one song can read 10. The
   // lowest-rated song you called a 10/10 in Rank > "Is it a 10?" reads exactly 10 and everyone else is scaled up in proportion; with no calls there is nothing to scale to. Votes and the stored
   // ratings are untouched; switching it off gives the ordinary rating back.

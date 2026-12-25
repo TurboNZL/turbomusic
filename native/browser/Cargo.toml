@@ -1,0 +1,12 @@
+[package]
+name = "turbomusic-browser"
+version = "0.1.0"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+description = "The core for the browser app (WebAssembly). Only the pieces the browser already uses are in it."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+turbomusic-core = { path = "../core", default-features = false }

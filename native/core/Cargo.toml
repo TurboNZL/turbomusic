@@ -1,0 +1,20 @@
+[package]
+name = "turbomusic-core"
+version = "0.1.0"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+description = "TurboMusic's rules, once, for every app: ratings, queue, sync, library. Plain data in, plain data out."
+
+# Each piece can be built alone, and none of them uses another (the library is handed the ratings piece's answers through `ratings::rate`).
+[features]
+default = ["queue", "sync", "library"]
+queue = []
+sync = []
+library = ["dep:icu_collator", "dep:icu_locale_core", "dep:indexmap"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+indexmap = { version = "2", optional = true }
+icu_collator = { version = "2", optional = true }
+icu_locale_core = { version = "2", optional = true }

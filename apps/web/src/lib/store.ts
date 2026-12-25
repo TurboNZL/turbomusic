@@ -1,3 +1,4 @@
+import { loadCore } from './core.ts';
 import { create } from 'zustand';
 import { newId, RECORD_TABLES, wins, type RecordTable, type SyncRecord } from '@turbomusic/core';
 import { Api } from './api.ts';
@@ -200,6 +201,7 @@ export const useStore = create<State>((set, get) => {
       applyAppearance(s);
       watchSystemTheme(() => get().settings);
       const t0 = performance.now(); const marks: Record<string, number> = {};
+      const core = loadCore(); // beside the reads below, so it is there for the first ratings
       const db = await localDb(); marks.open = performance.now() - t0;
       const rows = emptyRows();
       // the app opens as soon as everything except the play history is in memory; the history (the largest table by far, with an imported
@@ -215,6 +217,7 @@ export const useStore = create<State>((set, get) => {
         for (const r of await db.getAll('records', inTable('playbackLogs'))) rows[r.table]?.set(r.id, r);
         touch('playbackLogs');
       })();
+      await Promise.race([core, new Promise((done) => setTimeout(done, 300))]); marks.core = performance.now() - t0; // not there yet: the first ratings come from the TypeScript
       marks.ready = performance.now() - t0; try { localStorage.setItem('turbomusic.bootTiming', JSON.stringify({ ms: marks, records: tables.reduce((n, t) => n + (rows as unknown as Record<string, Map<string, unknown>>)[t].size, 0) })); } catch { /* not kept */ }
       set({ rows, audioCache, ready: true, rev: 1, sync: { ...get().sync, lastSync, pending, state: configured() ? 'idle' : 'unconfigured' } });
       if (!configured()) { migrateLegacyArtists(); migrateNotes(); }

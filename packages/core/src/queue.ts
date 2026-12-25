@@ -112,6 +112,33 @@ export function advance(state: QueueState, rules: PlaybackRule[], source?: Sourc
   return { currentId: next, user, active, ...keep };
 }
 
+export type QueueSource = { type: SourceType; id: string | null };
+
+/**
+ * Start another list by hand. What was left of the list that was playing is not thrown away: it is set aside under the new one (unless `replace`, a setting,
+ * or it is the same list again). With `replace` only what was put there with Play last stays.
+ */
+export function playList(state: QueueState, playing: QueueSource, trackId: string, list: string[], source: QueueSource, rules: PlaybackRule[], replace = false): QueueState {
+  const { parked: _old, ...started } = startTrack(state, trackId, list, rules, source.type); void _old;
+  const sameList = playing.type === source.type && playing.id === source.id;
+  const park = !replace && !sameList && !!state.currentId && state.active.length > 0;
+  const parked = replace ? (state.parked ?? []).filter((g) => g.queued) : [...(park ? [{ source: playing, ids: state.active }] : []), ...(state.parked ?? [])];
+  return parked.length ? { ...started, parked } : started;
+}
+
+/**
+ * Previous: back to the last track of the history (null when there is none). The track you leave goes to the front of the rest of the list, NOT into your own
+ * play-next queue: you never queued it. A "play B after A" rule on the track you go back to brings B in again.
+ */
+export function goBack(state: QueueState, history: string[], rules: PlaybackRule[], source?: SourceType): { state: QueueState; history: string[] } | null {
+  const id = history[history.length - 1];
+  if (id === undefined) return null;
+  const back = { ...state, currentId: id, active: state.currentId ? [state.currentId, ...state.active.filter((x) => x !== state.currentId)] : state.active };
+  const rule = ruleFor(rules, id, source);
+  if (rule && back.user[0] !== rule.trackBId && back.active[0] !== rule.trackBId) back.user = [rule.trackBId, ...back.user];
+  return { state: back, history: history.slice(0, -1) };
+}
+
 /**
  * Play last: after EVERYTHING that is waiting (your queue, the rest of the album or list, the lineups set aside), not just after what you queued by hand.
  * Songs added one after another from the same place (`label`, "Artist: X") make one lineup.

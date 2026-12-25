@@ -2,8 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Layers } from 'lucide-react';
 import { useLibrary, type Library } from '../lib/derive.ts';
-import { albumSubject, artistSubject, eraSubject, matchesAll, splitTyped, trackSubject } from '../lib/filters.ts';
-import { KIND_SCOPE, SEARCH_KINDS, chipsApply, parseSearch, searchHref, type SearchKind } from '../lib/searchUrl.ts';
+import { runSearch } from '../lib/search.ts';
+import { SEARCH_KINDS, parseSearch, searchHref, type SearchKind } from '../lib/searchUrl.ts';
 import { cn } from '../lib/cn.ts';
 import { useStore } from '../lib/store.ts';
 import { Cover } from '../components/Cover.tsx';
@@ -15,9 +15,6 @@ import { useAlbumMenuItems, useArtistMenuItems } from '../components/entityMenus
 
 const LABEL: Record<SearchKind, string> = { all: 'All', artists: 'Artists', albums: 'Albums', singles: 'Singles', tracks: 'Tracks', eras: 'Eras' };
 const GLANCE = 12, CHUNK = 100;
-
-/** Oldest first, undated last. */
-const byDate = <T extends { releaseDate?: string | null }>(xs: T[]) => [...xs].sort((a, b) => (a.releaseDate ? (b.releaseDate ? a.releaseDate.localeCompare(b.releaseDate) : -1) : b.releaseDate ? 1 : 0));
 
 /** What the search bar and its chips found. The words and chips live in the address (see lib/searchUrl.ts). */
 export function SearchPage() {
@@ -35,23 +32,7 @@ export function SearchPage() {
   const sentinel = (el: HTMLElement | null) => { watcher.current?.disconnect(); if (!el || typeof IntersectionObserver === 'undefined') return; watcher.current = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) grow.current(); }, { rootMargin: '600px' }); watcher.current.observe(el); };
   grow.current = () => setShown((n) => n + CHUNK);
 
-  const results = useMemo(() => {
-    const needle = (splitTyped(q) ? '' : q).trim().toLowerCase();
-    const has = (s: string) => !needle || s.toLowerCase().includes(needle);
-    const ok = (k: keyof typeof KIND_SCOPE) => chipsApply(chips, k);
-    return {
-      artists: ok('artists') ? lib.artists.filter((a) => has([a.name, ...(a.aliases ?? [])].join(' ')) && matchesAll(chips, artistSubject(lib, a.id))).sort((a, b) => a.name.localeCompare(b.name)) : null,
-      albums: ok('albums') ? (() => {
-        const found = lib.albums.filter((a) => has(`${a.title} ${a.artistName}`) && matchesAll(chips, albumSubject(lib, a)));
-        // hidden albums only turn up when nothing else matches
-        const shown = found.filter((a) => !(a as { hidden?: boolean }).hidden);
-        return byDate(shown.length ? shown : found);
-      })() : null,
-      singles: ok('singles') ? byDate(lib.singles.filter((t) => has(`${t.title} ${t.aliases.join(' ')} ${t.artistName}`) && matchesAll(chips, trackSubject(lib, t)))) : null,
-      tracks: ok('tracks') ? lib.tracks.filter((t) => has(`${t.title} ${t.aliases.join(' ')} ${t.artistName} ${t.albumTitle ?? ''}`) && matchesAll(chips, trackSubject(lib, t))).sort((a, b) => b.effectiveRating - a.effectiveRating) : null,
-      eras: ok('eras') ? lib.eras.filter((e) => has(e.name) && matchesAll(chips, eraSubject(lib, e))).sort((a, b) => a.name.localeCompare(b.name)) : null,
-    };
-  }, [lib, q, chips]);
+  const results = useMemo(() => runSearch(lib, q, chips), [lib, q, chips]);
 
   const where = (k: SearchKind) => searchHref({ q, chips, kind: k });
   const count = (k: SearchKind) => (k === 'all' ? null : results[k]?.length ?? null);

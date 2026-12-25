@@ -1,6 +1,6 @@
 # TurboMusic native plan
 
-Written 2026-12-25 from the owner's decisions in the planning chat and a read of the code at `464a5de`. Nothing here is built unless it says so. Update this file when a step lands or a decision changes; keep the parity checklist honest.
+Written 2026-12-25 from the owner's decisions in the planning chat and a read of the code at `464a5de`. Nothing here is built unless it says so (step 1 is, see there). Update this file when a step lands or a decision changes; keep the parity checklist honest.
 
 **The goal:** a feature is built once and appears on the phone, the desktop and in the browser. Nobody has to remind a session about parity.
 
@@ -53,10 +53,10 @@ Written 2026-12-25 from the owner's decisions in the planning chat and a read of
 
 | Piece | Holds | Comes from |
 |---|---|---|
-| `ratings` | Elo, vote replay, 0-10 rating | `core/elo.ts`, `core/preference.ts`. **Test file exists:** `packages/core/test/ratings.vectors.json` |
-| `queue` | Queue, parked lineups, playback rules, crossfade choice | `core/queue.ts`. The phone has a second copy in Kotlin (`QueueBrain.kt`, `NativeQueue.kt`), which this ends |
-| `sync` | Records, which one wins, cursor, outbox | `core/sync.ts` |
-| `library` | Entities, derived titles, covers, credits, search, filters, sorting | `core/model.ts`, `web/src/lib/{library,filters,listSort,entities,covers}.ts` |
+| `ratings` | Elo, vote replay, 0-10 rating | `core/elo.ts`, `core/preference.ts`. **In Rust** |
+| `queue` | Queue, parked lineups, playback rules, crossfade choice | `core/queue.ts`. The phone has a second copy in Kotlin (`QueueBrain.kt`, `NativeQueue.kt`), which this ends. **In Rust** |
+| `sync` | Records, which one wins, cursor, outbox | `core/sync.ts`. **In Rust** |
+| `library` | Entities, derived titles, covers, credits, search, filters, sorting | `core/model.ts`, `web/src/lib/{library,filters,listSort,entities,covers}.ts`. **In Rust** |
 | `edit` | Merge, move, delete, health fixes | `web/src/lib/{mergeTracks,mergeEntities,albumOps,releaseOps,deleteOps,health}.ts` |
 | `stats` | Listens, recaps, Wrapped, memories | `web/src/lib/{listens,listenStats,recap,wrappedEditions,memories}.ts` |
 | `connect` | Play on a device | `core/connect.ts` |
@@ -78,6 +78,25 @@ Storage is something the core is handed: SQLite on phone, desktop and node; the 
 `ratings`, `queue`, `sync`, then `library`. For each: write the test file from the TypeScript version first, then make the Rust pass it.
 
 **Done when:** the Rust pieces pass the same files as the TypeScript, a copy of a real library loads and gives the same lists and ratings, and the browser app runs at least `ratings` from the shared core with no visible change.
+
+**State (2026-12-25): built. One check is left: a copy of a real library.** None was available where this was written.
+| Part | Where |
+|---|---|
+| The core | `native/core`: `ratings`, `queue`, `sync`, `library`. Each is a Cargo feature, so an app can leave pieces out |
+| Questions and answers | `packages/core/test/{ratings,queue,sync,library}.vectors.json`, written by the TypeScript. After a deliberate change to a rule: run the tests with `UPDATE_VECTORS=1`, then make the Rust agree (`cargo test` in `native/`) |
+| Records | `sync` keeps every record under a library id. Fields and tables it does not know are stored and passed on |
+| Browser | `native/browser` holds only `ratings`: 130 KB, 53 KB compressed. `scripts/build-core.sh` builds it into `apps/web/src/core/`, and it is committed, so building the web app needs no Rust. Where it cannot run, `apps/web/src/lib/core.ts` uses the TypeScript rules |
+| Real library | `scripts/check-core.sh <backup.db>` on a **copy** (Settings > Backup). It asks both versions the same questions and deletes the answers afterwards |
+| CI | `native.yml` runs the answers and checks that the committed module matches the source. Changes to `native/` alone release nothing |
+
+Looked at in Chromium with 700 made-up songs and 5,600 votes, with and without the core: the same text on seven pages and the same start-up time. Not run on a phone or in the packaged desktop app.
+
+**Found on the way, for later steps:**
+- **A new table cannot go through an older server.** Today's server refuses a whole push that contains a table it does not know, and it drops unknown fields that sit beside `data` (those inside `data` survive). The browser app also ignores tables it does not know. So rule 3 of "Moving without breaking anything" (above) holds for fields, not yet for tables: update the server first, or make it lenient before the first new table.
+- **The queue rules were in three places,** not two: the web player also held "start this list" and "go back". Those are in `packages/core` now. The phone's Kotlin `ahead` (what to hand the car in advance) still has no shared version.
+- **The library export rates differently from the app.** `packages/server/src/libraryExport.ts` always uses Elo and typed-in ratings, while the app uses the preference model unless told otherwise. Left as it is.
+- **Sorting names:** the browser sorts by its own language, the core by the neutral order. They differ only for letters some languages place specially, such as Swedish ä. If that matters, the core needs to be told the language.
+- **Some logic is still TypeScript only:** what the lists show per page (hidden items, for example), `edit`, `stats` and `connect`.
 
 ### Step 2: a small desktop trial
 A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copied from the Compose kit, not the web version), real sound, media keys. It answers the risky questions early:

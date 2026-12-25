@@ -1224,3 +1224,10 @@ Owner: the kit's shader is OUR shader; refer to the kit, do not invent looks bes
 - `blood/ratings` is `elo.ts` and `preference.ts` in Blood 0.0.22, checked by `.github/workflows/blood.yml`. **No app uses it**, it is outside the release build, and a red run there does not stop releases (`blood/**` is in build.yml's `paths-ignore`). See `blood/README.md`.
 - `packages/core/test/ratings.vectors.json` holds made-up votes and the ratings they give, as plain data for any language; `ratings.vectors.test.ts` keeps the TypeScript to it. Change the rules on purpose: `UPDATE_VECTORS=1 pnpm --filter @turbomusic/core test`. The planned Rust core must pass the same file.
 - Checked: 9 libraries, 819 numbers, all equal within 1e-7 (largest difference 2e-13); a file with one wrong answer fails.
+
+## Session: the shared Rust core, step 1 of the native plan (2026-12-25)
+- `native/core` (Rust) now has `ratings`, `queue`, `sync` and `library`, checked against files the TypeScript wrote (`packages/core/test/*.vectors.json`). The browser app takes its ratings from it as WebAssembly (`apps/web/src/lib/core.ts`, `apps/web/src/core/turbomusic.wasm`), with the TypeScript as the fallback. State, commands and findings: `docs/development/NATIVE_PLAN.md`, step 1.
+- **Changing a rule in `packages/core` or `apps/web/src/lib/{library,covers,defaults,filters,listSort,trackSort,entities,search}.ts` means changing the Rust too**: the tests fail until the answers are rewritten (`UPDATE_VECTORS=1`), and then `cargo test` in `native/` fails until the Rust agrees. A rating change also needs `scripts/build-core.sh`.
+- Moved so both versions can be tested: `playList` and `goBack` from the player into `core/queue.ts`, the search page's matching into `lib/search.ts`.
+- Gotcha: passing answer files prove little by themselves. Break the Rust on purpose and see the test fail: the first files missed the weight of unrated songs in an album, the exact day of `before:` and `after:`, and the edge of the ten-star list.
+- Not checked: a copy of a real library (`scripts/check-core.sh <backup.db>`), a phone, the packaged desktop app.

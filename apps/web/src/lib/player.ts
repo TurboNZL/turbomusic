@@ -1,7 +1,7 @@
 import { PlayLog } from './playLog.ts';
 import { playLogged, startSessionSaving } from './session.ts';
 import { create } from 'zustand';
-import { advance, ruleFor, crossfadeFor, crossfadeShapeFor, crossfadeShiftFor, newId, playLast, pushHistory, type PlaybackRule, type PlaybackSnapshot, shuffleWithRules, startTrack, type PlaybackLogData, type QueueState, type SourceType } from '@turbomusic/core';
+import { advance, crossfadeFor, crossfadeShapeFor, crossfadeShiftFor, goBack, newId, playLast, playList, pushHistory, type PlaybackRule, type PlaybackSnapshot, shuffleWithRules, type PlaybackLogData, type QueueState, type SourceType } from '@turbomusic/core';
 import { moveTrack } from './defaults.ts';
 import { audioSource, cancelPrefetch, imageSource, prefetchAudio, streamUrl } from './files.ts';
 import { nativeAudio, nativeAudioAvailable, type NativeEvent, type NativeItem } from './nativeAudio.ts';
@@ -534,20 +534,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const track = lib().trackById.get(trackId);
       if (!track || (!track.file && !spotifyCan(track))) { set({ error: 'This track has no audio file yet', source }); return; }
       if (remoteHooks.play?.(trackId, list, source)) return;
-      const ordered = list;
       const q0 = get().queue, oldSource = get().source;
       const prev = q0.currentId;
       if (prev) logPlay(true);
       set({ source, history: pushHistory(get().history, prev) });
       pendingSeek = at && at > 1 ? at : null;
-      const started = startTrack(q0, trackId, ordered, rules(), source.type);
-      // a lineup that is already waiting is not thrown away by starting another list: the new rest-of-the-list goes on top and the old one stays under it (the mini queue lists it apart, so it can be cleared there)
-      const replace = useStore.getState().settings.playReplacesLineup;
-      const sameList = oldSource.type === source.type && oldSource.id === source.id;
-      const park = !replace && !sameList && !!prev && q0.active.length > 0;
-      const parked = replace ? (q0.parked ?? []).filter((g) => g.queued) : [...(park ? [{ source: oldSource, ids: q0.active }] : []), ...(q0.parked ?? [])];
-      const { parked: _drop, ...bare } = started; void _drop;
-      go(parked.length ? { ...bare, parked } : bare);
+      // a lineup that is already waiting is not thrown away by starting another list (core playList); the mini queue lists it apart, so it can be cleared there
+      go(playList(q0, oldSource, trackId, list, source, rules(), useStore.getState().settings.playReplacesLineup));
     },
 
     toggle() {
@@ -581,15 +574,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
       endFade();
       const h = get().history;
       if (position() > 3 || !h.length) { if (spotifyEngine.active()) { void spotifyEngine.seek(0); set({ time: 0 }); } else if (native) { nativeAudio.seek(0); set({ time: 0 }); } else el().currentTime = 0; return; }
-      const id = h[h.length - 1];
-      const q = get().queue;
-      set({ history: h.slice(0, -1) });
-      // the track you leave goes back to the front of "Then" (the rest of the album or list), NOT into your own play-next queue: you never queued it
-      const back = { ...q, currentId: id, active: q.currentId ? [q.currentId, ...q.active.filter((x) => x !== q.currentId)] : q.active };
-      // going back to a track that has a "play B after A" rule brings B in again, as playing it any other way does (startTrack/advance)
-      const rule = ruleFor(rules(), id, get().source.type);
-      if (rule && back.user[0] !== rule.trackBId && back.active[0] !== rule.trackBId) back.user = [rule.trackBId, ...back.user];
-      go(back);
+      const back = goBack(get().queue, h, rules(), get().source.type);
+      if (!back) return;
+      set({ history: back.history });
+      go(back.state);
     },
 
     seek(t) { if (spotifyEngine.active()) void spotifyEngine.seek(t * 1000); else if (native) nativeAudio.seek(t); else el().currentTime = t; set({ time: t }); },
