@@ -110,14 +110,16 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 
 **Done when:** the owner has used it and said yes to egui. If not, stop and rethink before step 4.
 
-**Verdict (owner, 2026-12-25, test build 4): egui is approved.** "It feels so nice to use i love it." Glass, sound, scrolling, lyrics, the full-screen player and full motion were all fine on their own Kubuntu computer. Step 3 may start. Still to fix in the trial: a library that seems not to finish loading, panels that stay open under others, a stray line on a round button, glassier buttons and menus, and the volume button.
+**Verdict (owner, 2026-12-25, test build 4): egui is approved.** "It feels so nice to use i love it." Glass, sound, scrolling, lyrics, the full-screen player and full motion were all fine on their own Kubuntu computer. Step 3 may start. What they asked to have fixed is in test build 5, except glassier buttons and menus, which wait for the kit (below).
 
-**State (2026-12-25): built, waiting for the owner's verdict.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-4` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
+**State (2026-12-25): built and approved.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-5` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
 - Sound: all six formats, gapless, crossfade, the equaliser and jumps in a streamed song pass their tests. Opus goes through `symphonia-adapter-libopus`. M4A is AAC-LC only (no HE-AAC).
 - Typing, right-click and keyboard menus, dragging in the queue and media keys (MPRIS) worked in real X11 and Wayland windows or scripted runs. Every control has a name in the screen reader tree; no real screen reader was run.
 - Against Electron 2026.12.162, both drawn in software, 5,000 made-up songs: library on the screen 0.26 s against 0.72 s; memory with the album list open 239 MB against 554 MB. The trial does far less, so expect the gap to shrink.
-- The owner tried it on Kubuntu: the glass looks good and clean, the sound is right on a real sound card, and scrolling is smooth but was a little slow (a wheel step was too short; changed in test build 3). The verdict on egui itself is still open.
-- Test build 4 adds the glass dock (Albums, Songs, Queue) and the full-screen player with timed lyrics, both from "The look". Drawn in software here at 907x573 points and 1.5x: about 25 pictures a second in the player, 22 ms each, 0 when paused. Whether it is smooth on a graphics card is for the owner to see. The lyrics request makes the server write nothing; it asks LRCLIB and keeps the answer in memory.
+- The owner tried it on Kubuntu: the glass looks good and clean, the sound is right on a real sound card, and scrolling is smooth but was a little slow (a wheel step was too short; changed in test build 3).
+- Test build 4 adds the glass dock (Albums, Songs, Queue) and the full-screen player with timed lyrics, both from "The look". Drawn in software here at 907x573 points and 1.5x: about 25 pictures a second in the player, 22 ms each, 0 when paused. The owner finds it smooth on their graphics card. The lyrics request makes the server write nothing; it asks LRCLIB and keeps the answer in memory.
+- Test build 5 (2026-12-25): fills holes in a saved library; opening something closes what it would cover; Settings has its place in the dock; the volume button works like today's; no lines across round buttons. The holes came from builds 1 and 2: after a failed request they went on from the middle and saved the rest as complete. This was found in the code and recreated in tests; that it is what the owner saw is likely, not proven.
+- The same made-up library in the web app and the trial (hidden, vault, never imported, pre-release, linked, deleted and orphaned entries): both hold the same 19 songs and 7 albums. **The lists differ the other way round:** the web app leaves 6 songs and 4 albums out behind its Hidden switch, the trial shows all the songs and hides only the one album that was hidden by hand. That rule (`lib/unimported.ts`, `lib/vault.ts`) belongs in the core before the phone's lists are built.
 
 **What worked here and belongs in the phone and desktop apps (2026-12-25).** Measured with a made-up library of 464,297 records (400,000 of them plays) behind a 60 ms, 2.5 MB/s link; the owner is often on Tailscale. First start: albums after 1.0 s instead of 72.6 s. Later starts: 0.6 s instead of 5.9 s, and 546 MB of memory instead of 2.9 GB.
 - **Save every page as it arrives, in one transaction with its cursor** (SQLite). Closing half way loses nothing, and the next start goes on from there. Do not write one large file at the end.
@@ -127,6 +129,9 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 - **A mouse wheel step is 120 points on desktop**, as in Chromium and so the Electron app (measured), eased, and independent of the interface size. Count the steps the desktop sends, so that its scroll speed setting counts.
 - **Round icons:** a closed path whose last point lies on its first makes long spikes at some positions and sizes. Drop such points; test each icon at many places and sizes. This is for the egui kit; Compose draws its paths itself.
 - **Loading times the owner can read and copy** (Settings), without names or addresses: saved copy found, read, put together, first albums, server waiting and saving.
+- **Never call a library complete without proof.** Only an empty answer to `/api/sync/pull` is the end. After it, compare the counts with the server once per start; if they differ, read again from the beginning. A copy taken over from an older build counts as unproven. While something is missing, say so on the screen.
+- **Slow and broken connections:** give up on an answer that stands still (25 s without a byte), not on one that is merely long. Ask for smaller pages after a failure and grow back. Never drop what arrived, never skip ahead of what failed.
+- **A cover that failed is asked for again** after 3, 6, 12 seconds and so on, and the screen is redrawn then even if nobody touches it.
 - Worth doing on the server (not done): compress the answers of `/api/sync/pull`, and let a client ask for some tables first. Records come in the order they last changed, so the first albums can sit behind a lot of plays.
 
 ### Step 3: the phone app
@@ -220,6 +225,106 @@ No server words (port, token, relay) unless the person opens the details.
 - **Outside contributions** need the contributor's written permission for commercial use.
 - **Page plugins** are React components today. In the native apps a plugin describes its page with the shared parts, and its JavaScript runs in the shared plugin engine. That engine is in TurboViewer now and moves to turboengine first.
 
+## Where everything lives
+The target is everything the Electron app does, with the calm of the trial (owner, 2026-12-25). This map comes from reading every page, menu, dialog and setting of the web client that Electron shows (`c881ffd`). The phone and the desktop share it. **Decided by the TurboMusic session; the owner has not seen it yet and may move anything.**
+
+### Four levels
+| Level | What belongs there | Test |
+|---|---|---|
+| **Main screen** | The dock, the player bar, search | Used every time the app is open |
+| **Page** | What the page is about, and at most three controls | Used on most visits to that page |
+| **Menu** | What can be done to one thing | Long press or right-click on it, the same menu wherever it appears |
+| **Settings** | What is chosen once | Nobody needs it while listening |
+
+Something that fits two levels goes in the lower one. Nothing is in two places on one screen. A page shows a feature only when it has something to show: no empty cards, no zeros, no "connect a server first".
+
+### The dock
+**Home · Library · Rank · Stats · Settings.** Fourteen pages today become five places. A place appears in the dock in the step that builds it. Holding the dock lets a person put any page of their own in it and set the order, which replaces the two lists under Settings > Appearance > Pages.
+
+| Today | Goes to |
+|---|---|
+| Home | Home |
+| Albums, Artists, Tracks, Singles, Eras, Playlists | **Library**, one page with a row to switch between them. It opens on the last one used |
+| Rank | Rank |
+| Stats, Recaps, Wrapped, Listening history | **Stats** |
+| Discover | Home, as a shelf that opens the full page |
+| Notes, journal | Home, as a shelf that opens the full page; a thing's own notes are on its page |
+| Health | Library, as an item in its page menu; one line on Home when something new needs attention |
+| Queue | The queue button on the player bar, and in the full-screen player. Pressing it again closes it |
+| Search | The search field at the top of every page: it searches everything, and narrows the list when on Library |
+| Settings | Settings |
+
+### Main screen
+| Part | Holds | Does not hold |
+|---|---|---|
+| **Search** (top) | The field, with the filters as suggestions while typing (`artist:`, `era:`, `before:`, `has:` ...) | Back and forward buttons: the phone has a gesture, the desktop has the mouse buttons and Alt+arrows |
+| **Player bar** | Cover, title, artist, play, next, queue; wide windows add previous, the seek bar and the volume button | Rating, thumbs, info, a volume slider. Those are in the full-screen player |
+| **Player bar, by hand** | Swipe up or click for the full-screen player, sideways for the next or previous song, hold for the song's menu | |
+| **Playing elsewhere** | "Playing on ..." under the title, only while it does | A device button that is always there |
+
+**Full-screen player:** cover, title, seek bar, controls, lyrics or queue, volume, thumbs and rating. Its menu holds the rest: song menu, play on a device, crossfade for this pair, equaliser, lyrics timing. The three-way "controls" switch and "hide these buttons" go: controls fade by themselves while lyrics play and come back on a touch.
+
+### Pages
+| Page | On the page | In its menu |
+|---|---|---|
+| **Home** | Pick up where you left off, recently played, latest additions, one question for the ranking, something new, rediscover, "on this day", a recap when one is ready | Which shelves, and their order |
+| **Library lists** | The switch row, sort, the list | Covers or list, show hidden, select several, add, library health |
+| **Album** | Cover, title, artist, date, play, shuffle, songs with their discs. Below: other releases, singles, notes | Everything in the album menu below |
+| **Artist** | Picture, name, play, shuffle, albums, singles, songs, features. Below: timeline, from the vault, similar artists, notes | Order by date, only one era, artist menu |
+| **Era** | Cover, name, dates, play, its albums, singles, playlists and songs, description | Era menu |
+| **Playlist** | Cover, name, play, shuffle, entries with their notes; hold and drag to reorder | Add songs, search inside, sync, playlist menu |
+| **Rank** | The cards and Skip; Undo after a vote | Mode, which songs to compare, one-handed layout, only songs with audio |
+| **Stats** | One period picker, then listening time, top lists, clock, calendar, streaks, history; recaps and Wrapped as covers | Imported files, export, clean up |
+| **Stats of one thing** | Plays, time, votes, over time, history | Its own menu |
+| **Discover** | The mixes; genres and decades; unfinished albums; artists like yours | New mix, save as playlist |
+| **Notes** | The notes, the journal, new note | Sort, category |
+| **Health** | What is wrong, worst first, each with its fix | Ignored items, run all checks |
+
+### Menus
+One menu for each kind of thing, the same in every list, on its own page and in the player. The first group is always about playing.
+
+| Thing | First level | Second level |
+|---|---|---|
+| **Song** | Play, Play next, Play last, Add to playlist, Go to, Info and stats, Edit | *Go to:* each album, each artist. *Info and stats:* info, stats page, write a note, rank it, open on Genius (plugin). *Edit:* edit, add to an album, make a single, merge, vault, keep offline, delete. Memories is a counter in the menu |
+| **Album** | Play, Shuffle, Play next, Play last, Keep offline, Go to, Info and stats, Edit | *Edit:* edit, songs and discs, order by preference, new release, add files, import (plugin), merge, turn into a single, add to a playlist, vault, hide, delete |
+| **Release** | Show, Make default, Edit | *Edit:* edit, add to a playlist, merge a single into it, move to its own album, vault, delete |
+| **Artist** | Play, Shuffle, Play next, Play last, Info and stats, Edit | *Edit:* edit, other names, merge, hide |
+| **Era** | Play, Shuffle, Stats, Edit | |
+| **Playlist** | Play, Shuffle, Play next, Play last, Keep offline, Stats, Edit | *Edit:* edit, merge into, merge from, sync (plugin), delete |
+| **Song in the queue** | The song menu, with Remove at the top | |
+| **Several at once** | Play, Shuffle, Next, Last, Playlist, Hide, Merge, Delete | Only what works for all of them |
+| **Add** (Library's page menu) | Files, album, song, artist, playlist, era, note; imports come from plugins | |
+
+Shuffle is a switch the menu keeps open, as today. "Menu defaults" (what pressing a group does) goes: a group opens, always.
+
+### Dialogs
+Editing, merging, importing and deleting open a sheet over the page, one at a time. Every editor has the same shape: picture, names, dates, credits, genres, eras, links, then the rare things folded away. A sheet says what will happen before it happens.
+
+### Settings
+Grouped by the question a person has, at most seven groups on the first page. Each setting is one line; a sentence only where the control does not explain itself. Search finds settings too.
+
+| Group | Holds | From today's tab |
+|---|---|---|
+| **Look** | Style, colour, light or dark, wallpaper, interface size, layout and dock, movement, touch feedback, more looks | Appearance |
+| **Playing** | Crossfade, equaliser, playback rules, what a new list does to the old one, what playing a search result does, how the full-screen player opens | Playback & storage |
+| **On this device** | Songs kept offline, their quality, the size limit and what makes room, device name | Playback & storage, This app |
+| **Your music's home** | Which server, pair another device by code or QR, speed test, server health and storage, relay, a server on this device; address, token and Cloudflare details folded away | Server, This app |
+| **Library** | Ratings from votes, stretched rating, vault, genres and roles, release names, other names, default pictures, hidden recaps, clean up singles, backup, library files | Library, Data |
+| **Plugins** | Installed ones with their own settings, get more. Spotify, Discord, YouTube and the OBS widget live here | Plugins, Spotify, Server |
+| **About** | Version and updates, guides, welcome tour, loading times | Guides, This app |
+
+The desktop adds window buttons and graphics to Look, and the tray to Playing. The phone adds the car player to Playing.
+
+### Left behind on purpose
+Each of these has a replacement above or no use in a native app. **The owner can take any of them back.**
+- Menu defaults, the full-screen player's controls switch, the pin on the small queue.
+- Page order as two lists (hold the dock instead).
+- The moving-in card for the old settings folder, and Chromium's graphics start-up options.
+- Check ratings: it goes when the TypeScript rating rules go.
+- The test switches for the glass kit's menus.
+- The screensaver in the full-screen player: its code is still there, but nothing in today's app turns it on. Its checklist row stays until the owner says whether they want it back.
+- Side bar, top bar and tool bar layouts: only the bottom dock at first. They were a choice in every look, so they come back in 3.3 if the owner still wants them.
+
 ## Parity checklist
 From the pages, settings and server routes in the code. **P** phone, **D** desktop, **B** browser on the shared core. Tick a box only when it has been used on that platform, not when it compiles. When a feature is added anywhere, add its row in the same commit.
 
@@ -230,14 +335,25 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Album page: releases, discs, cover pool, credits, vault, suggestions | 3.1 | ☐ | ☐ | ☐ |
 | Artist page, era timeline, similar artists | 3.1 | ☐ | ☐ | ☐ |
 | Search across everything | 3.1 | ☐ | ☐ | ☐ |
+| Search filters: artist, album, era, genre, tag, has, before, after, rating | 3.1 | ☐ | ☐ | ☐ |
+| What lists leave out (hidden, never imported, vault) and the switch that shows it | 3.1 | ☐ | ☐ | ☐ |
+| Era page | 3.1 | ☐ | ☐ | ☐ |
+| Playlists that fill themselves from the thumbs | 3.1 | ☐ | ☐ | ☐ |
+| Song info | 3.1 | ☐ | ☐ | ☐ |
 | Playlists: songs or albums, mosaics, notes on entries, reordering | 3.1 | ☐ | ☐ | ☐ |
 | Playlists synced with Spotify | plugin | ☐ | ☐ | ☐ |
+| Merging playlists into one another | 3.2 | ☐ | ☐ | ☐ |
+| Order an album's songs by preference | 3.2 | ☐ | ☐ | ☐ |
 | Editors for every entity, paste and re-read credits | 3.2 | ☐ | ☐ | ☐ |
 | Merging tracks, albums, artists and releases; duplicates; other versions and pre-releases | 3.2 | ☐ | ☐ | ☐ |
 | Select many, right-click and long-press menus, menu defaults | 3.2 | ☐ | ☐ | ☐ |
 | Library health: gaps, dates, links, dead videos, audio check | 3.2 | ☐ | ☐ | ☐ |
 | Notes with categories, journal with moods and pins | 3.2 | ☐ | ☐ | ☐ |
 | Hidden items, aliases, genres, roles, release names, default images | 3.2 | ☐ | ☐ | ☐ |
+| Cover pool: every picture kept, one locked as the cover | 3.2 | ☐ | ☐ | ☐ |
+| Release editor: disc names, default release, moving a release to its own album | 3.2 | ☐ | ☐ | ☐ |
+| Loose links between versions of a song, own title per album entry | 3.2 | ☐ | ☐ | ☐ |
+| Clean up loose singles; delete an album or songs with a choice of what goes along | 3.2 | ☐ | ☐ | ☐ |
 | **Playback** | | | | |
 | Play, pause, seek, volume, spinner while loading, next song fetched early | 3.1 | ☐ | ☐ | ☐ |
 | Queue: play next, play last, reorder, set-aside lineups, mini queue | 3.1 | ☐ | ☐ | ☐ |
@@ -247,14 +363,24 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Now playing, synced lyrics, screensaver | 3.1 | ☐ | ☐ | ☐ |
 | Media keys, lock screen, notification, Bluetooth | 3.1 | ☐ | ☐ | ☐ |
 | Pick up where you left off after a restart | 3.1 | ☐ | ☐ | ☐ |
+| Lyrics: scroll away and back, tap a line, untimed lyrics, timing correction | 3.1 | ☐ | ☐ | ☐ |
+| Offline quality (original to 64 kbps), saved copy or stream | 3.1 | ☐ | ☐ | ☐ |
+| Playing from search: only that song, or all results | 3.1 | ☐ | ☐ | ☐ |
+| A new list replaces the waiting one or sets it aside | 3.1 | ☐ | ☐ | ☐ |
 | Offline copies and storage limit | 3.1 | ☐ | ☐ | ☐ |
 | Play on a device: pull, push, both, remote control | 3.3 | ☐ | ☐ | ☐ |
 | Spotify devices and Soloist | plugin | ☐ | ☐ | ☐ |
+| **Home** | | | | |
+| Pick up where you left off, recently played, latest additions | 3.1 | ☐ | ☐ | ☐ |
+| Something new, rediscover, on this day, the last 30 days | 3.3 | ☐ | ☐ | ☐ |
+| Recap announcements, dismissed on every device | 3.3 | ☐ | ☐ | ☐ |
 | **Ranking** | | | | |
 | Head to head with previews, swipes and keys | 3.2 | ☐ | ☐ | ☐ |
 | Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check | 3.2 | ☐ | ☐ | ☐ |
 | Choosing which part of the ranking to compare | 3.2 | ☐ | ☐ | ☐ |
 | Home page questions, thumbs, memories, stretched rating | 3.2 | ☐ | ☐ | ☐ |
+| How votes become ratings: preference fit or Elo | 3.2 | ☐ | ☐ | ☐ |
+| One-handed Rank, only songs with audio | 3.2 | ☐ | ☐ | ☐ |
 | **Looking back** | | | | |
 | Stats: Overview, Top, Activity, History, Library; stats for one item | 3.3 | ☐ | ☐ | ☐ |
 | Weekly and monthly recaps, Wrapped, share cards | 3.3 | ☐ | ☐ | ☐ |
@@ -270,15 +396,21 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Pairing by code, link and QR; address list | 3.1 | ☐ | ☐ | ☐ |
 | Welcome tour | 3.3 | ☐ | ☐ | ☐ |
 | Plugins page, guides, self-update | 3.3 | ☐ | ☐ | ☐ |
-| Server settings: health, storage, relay, update | 3.3 | ☐ | ☐ | ☐ |
+| Server settings: health, storage, relay, update, speed test | 3.3 | ☐ | ☐ | ☐ |
+| Server on this device: install, start, stop | 3.3 | ☐ | ☐ | ☐ |
+| Cloudflare Access service token | 3.1 | ☐ | ☐ | ☐ |
+| Sync: changes waiting, offline and error states, sync now | 3.1 | ☐ | ☐ | ☐ |
+| Extra looks and newer themes without an app update | 3.3 | ☐ | ☐ | ☐ |
+| Settings page in the seven groups, with search | 3.1 | ☐ | ☐ | ☐ |
+| Bitrate shown in song lists | 3.1 | ☐ | ☐ | ☐ |
 | **One platform only** | | | | |
-| Car: Android Auto browsing, voice, TurboDroid Auto hooks | 3.1 | ☐ | n/a | n/a |
+| Car: Android Auto browsing, voice, TurboDroid Auto hooks, hiding the own player there | 3.1 | ☐ | n/a | n/a |
 | TurboDroid Auto hooks in detail: play/pause/next/previous, play a song, album, playlist or artist by name, what is playing, library summary for Gemini (opt-in there) | 3.1 | ☐ | n/a | n/a |
 | Vibration feedback | 3.1 | ☐ | n/a | n/a |
-| Discord, tray, window frame, GPU choice | 4 | n/a | ☐ | n/a |
+| Discord, tray, window frame, connecting to a server on the same computer | 4 | n/a | ☐ | n/a |
 | OBS and KDE now-playing widgets (served by the node) | 5 | n/a | ☐ | ☐ |
 
-The list was made by reading the code, not by using every screen. Before a platform is called finished, walk through the old app beside it.
+The list was made by reading the code (completed 2026-12-25 from every page, menu and setting of the web client), not by using every screen. Before a platform is called finished, walk through the old app beside it.
 
 ## Who does what
 | Work | Where | Session |
