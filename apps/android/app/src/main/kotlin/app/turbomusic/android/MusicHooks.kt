@@ -25,7 +25,7 @@ class MusicHooks : DroidAutoHookService() {
             "pause" -> { NativeAudio.pause(); Pair(true, "Paused") }
             "next" -> { NativeAudio.next(); Pair(true, "Next song") }
             "previous" -> { NativeAudio.previous(); Pair(true, "Previous song") }
-            "play_query" -> playQuery(captures["query"].orEmpty())
+            "play_query" -> playQueryInTime(captures["query"].orEmpty())
             "now_playing" -> nowPlaying()
             else -> Pair(false, "TurboMusic does not know that command")
         }
@@ -37,6 +37,16 @@ class MusicHooks : DroidAutoHookService() {
             ?: return Pair(true, "Nothing is playing")
         val by = if (item.artist.isNotBlank()) " by ${item.artist}" else ""
         return Pair(true, (if (state.optBoolean("playing")) "" else "Paused: ") + item.title + by)
+    }
+
+    /**
+     * The first search can need the whole library downloaded (later ones use the saved copy), and the caller only waits a few seconds:
+     * past 3.5 s answer "Looking for ..." and let the search carry on, it starts the music when it finds it.
+     */
+    private fun playQueryInTime(raw: String): Pair<Boolean, String> {
+        val task = java.util.concurrent.FutureTask { playQuery(raw) }
+        Thread(task).start()
+        return try { task.get(3500, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: java.util.concurrent.TimeoutException) { Pair(true, "Looking for $raw") }
     }
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
