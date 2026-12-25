@@ -34,6 +34,9 @@ abstract class DroidAutoHookService : Service() {
     /** Runs a command. Blocking (called on a background thread). Returns ok and the sentence to read aloud. */
     protected abstract fun invoke(command: String, captures: Map<String, String>, lang: String): Pair<Boolean, String>
 
+    /** What the user's own data looks like, as short text, for TurboDroid Auto to give its Gemini fallback when the user allowed that for this app (null: nothing to share). */
+    protected open fun shareContext(): String? = null
+
     private val thread = HandlerThread("droid-auto-hook").apply { start() }
     private val messenger by lazy {
         Messenger(object : Handler(thread.looper) {
@@ -60,6 +63,7 @@ abstract class DroidAutoHookService : Service() {
                     val (ok, speech) = invoke(req.optString("command"), map, req.optString("lang", "en"))
                     reply(ok, speech)
                 }
+                msg.what == 3 -> JSONObject().put("text", shareContext() ?: "").toString()
                 else -> "{}"
             }
         } catch (e: Exception) {
