@@ -51,7 +51,19 @@ class LibraryIndex(records: List<Rec>) {
     }
     private fun names(ids: List<String>) = ids.mapNotNull { artistNames[it] }.joinToString(", ")
 
-    private fun releasesOf(albumId: String) = releases.filter { it.second.str("albumId") == albumId }
+    // The records never change once loaded, so each list is worked out once. Working them out per call made anything that asked for them
+    // in a loop (an album's artist, an artist's albums) take many seconds on a real library.
+    private val releasesByAlbum by lazy { releases.groupBy { it.second.str("albumId") } }
+    private fun releasesOf(albumId: String) = releasesByAlbum[albumId].orEmpty()
+
+    /** For albums with no order of their own: album id -> its tracks, by the order each track gives itself. */
+    private val tracksByAlbum by lazy {
+        val out = HashMap<String, ArrayList<Pair<String, Int>>>()
+        for ((id, t) in trackData) t.objs("albums").distinctBy { it.str("albumId") }.forEach { a ->
+            a.str("albumId")?.let { out.getOrPut(it) { ArrayList() }.add(id to a.optInt("order", 0)) }
+        }
+        out.mapValues { (_, v) -> v.sortedBy { it.second }.map { it.first } }
+    }
 
     private fun albumTrackIds(albumId: String): List<String> {
         val a = albumData[albumId] ?: return emptyList()
@@ -61,7 +73,7 @@ class LibraryIndex(records: List<Rec>) {
             val chosen = rs.firstOrNull { it.first == a.str("defaultReleaseId") } ?: rs.maxByOrNull { it.second.strings("trackIds").size }
             val fromRelease = chosen?.second?.strings("trackIds").orEmpty()
             if (fromRelease.isNotEmpty()) fromRelease
-            else trackData.entries.mapNotNull { (id, t) -> t.objs("albums").firstOrNull { it.str("albumId") == albumId }?.let { id to it.optInt("order", 0) } }.sortedBy { it.second }.map { it.first }
+            else tracksByAlbum[albumId].orEmpty()
         }
         return ids.filter { it in trackData }
     }
@@ -100,20 +112,41 @@ class LibraryIndex(records: List<Rec>) {
     }
 
     /** Albums that have at least one playable track, by title. */
-    fun albums(): List<Album> = albumData.keys.filter { id -> albumTrackIds(id).any { track(it) != null } }.mapNotNull { album(it) }.sortedBy { it.title.lowercase() }
+    fun albums(): List<Album> = allAlbums
+    private val allAlbums by lazy { albumData.keys.filter { id -> albumTrackIds(id).any { trackData[it]?.str("file") != null } }.mapNotNull { album(it) }.sortedBy { it.title.lowercase() } }
 
     fun albumTracks(albumId: String): List<Track> = albumTrackIds(albumId).mapNotNull { track(it) }
 
     /** Artists with a playable album, by name. */
-    fun artists(): List<Artist> {
-        val ids = albums().map { it.artistId }.filter { it.isNotEmpty() }.toSet()
-        return ids.mapNotNull { id -> artistNames[id]?.let { Artist(id, it) } }.sortedBy { it.name.lowercase() }
-    }
-    fun artistAlbums(artistId: String): List<Album> = albums().filter { it.artistId == artistId }
+    fun artists(): List<Artist> = allArtists
+    private val albumsByArtist by lazy { allAlbums.groupBy { it.artistId } }
+    private val allArtists by lazy { albumsByArtist.keys.filter { it.isNotEmpty() }.mapNotNull { id -> artistNames[id]?.let { Artist(id, it) } }.sortedBy { it.name.lowercase() } }
+    fun artistAlbums(artistId: String): List<Album> = albumsByArtist[artistId].orEmpty()
 
     /** Tracks on no album, by title. */
-    fun singles(): List<Track> = trackData.keys.filter { firstAlbumOf(trackData.getValue(it)) == null }.mapNotNull { track(it) }.sortedBy { it.title.lowercase() }
+    fun singles(): List<Track> = allSingles
+    private val allSingles by lazy { trackData.keys.filter { firstAlbumOf(trackData.getValue(it)) == null }.mapNotNull { track(it) }.sortedBy { it.title.lowercase() } }
 
     fun playlists(): List<Playlist> = playlistData.entries.map { (id, p) -> Playlist(id, p.str("name") ?: "Playlist", p.str("cover")) }.sortedBy { it.name.lowercase() }
     fun playlistTracks(id: String): List<Track> = playlistData[id]?.strings("trackIds").orEmpty().mapNotNull { track(it) }
+
+    /**
+     * The library as short text for an assistant to choose from: playlists, artists, then songs (in a mixed order, so a library too big
+     * for [limit] is not cut to the same first albums every time). At most [limit] characters.
+     */
+    fun summary(limit: Int, mix: java.util.Random = java.util.Random()): String {
+        val out = StringBuilder()
+        fun part(label: String, items: List<String>, upTo: Int) {
+            val line = StringBuilder()
+            for (i in items) { if (out.length + label.length + line.length + i.length + 5 > upTo) break; if (line.isNotEmpty()) line.append("; "); line.append(i) }
+            if (line.isNotEmpty()) out.append(label).append(": ").append(line).append('\n')
+        }
+        fun name(t: Track) = if (t.artistName.isBlank()) t.title else "${t.title} by ${t.artistName}"
+        part("Playlists", playlists().map { it.name }, limit / 8)
+        part("Artists", artists().map { it.name }, limit / 3)
+        val songs = (allSingles + allAlbums.flatMap { albumTracks(it.id) }).map { name(it) }.distinct().toMutableList()
+        songs.shuffle(mix)
+        part("Songs", songs, limit)
+        return out.toString().trim()
+    }
 }

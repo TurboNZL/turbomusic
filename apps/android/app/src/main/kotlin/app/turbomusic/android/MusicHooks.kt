@@ -15,27 +15,9 @@ class MusicHooks : DroidAutoHookService() {
             .put(cmd("play_query", "play .query.", "play the song .query.", "play the track .query.", "play the album .query.", "play the playlist .query.", "play the artist .query."))
             .put(cmd("now_playing", "what is playing", "what's playing", "what song is this", "what's this song")))
 
-    /** Playlists, albums, artists, then songs, cut at 6000 characters: what "play something I like" can choose from. */
-    override fun shareContext(): String? {
-        val lib = runCatching { app.turbomusic.android.library.ServerLibrary.of(applicationContext).get() }.getOrNull() ?: return null
-        val artists = lib.artists().map { it.name }
-        val albums = lib.albums().map { a -> a.title + (lib.artists().firstOrNull { it.id == a.artistId }?.name?.let { " ($it)" } ?: "") }
-        val parts = listOf(
-            "Playlists" to lib.playlists().map { it.name },
-            "Albums" to albums,
-            "Artists" to artists,
-            "Songs" to lib.singles().map { it.title + if (it.artistName.isNotBlank()) " (${it.artistName})" else "" } +
-                lib.albums().flatMap { a -> lib.albumTracks(a.id).map { it.title + if (it.artistName.isNotBlank()) " (${it.artistName})" else "" } },
-        )
-        val out = StringBuilder()
-        for ((label, items) in parts) {
-            if (items.isEmpty()) continue
-            val line = StringBuilder("$label: ")
-            for (i in items) { if (out.length + line.length + i.length + 2 > 6000) break; line.append(i).append("; ") }
-            out.append(line).append('\n')
-        }
-        return out.toString().trim().ifEmpty { null }
-    }
+    /** Playlists, artists and songs, as text: what "recommend something and play it" can choose from. */
+    override fun shareContext(): String? =
+        runCatching { app.turbomusic.android.library.ServerLibrary.of(applicationContext).get().summary(20_000) }.getOrNull()?.ifEmpty { null }
 
     private fun cmd(id: String, vararg sentences: String) =
         JSONObject().put("id", id).put("sentences", JSONArray(sentences.toList()))
@@ -54,11 +36,9 @@ class MusicHooks : DroidAutoHookService() {
     }
 
     private fun nowPlaying(): Pair<Boolean, String> {
-        val state = runCatching { JSONObject(NativeAudio.lastState) }.getOrNull()
-        val item = state?.optString("id")?.takeIf { it.isNotEmpty() }?.let { NativeAudio.known(it) }
-            ?: return Pair(true, "Nothing is playing")
-        val by = if (item.artist.isNotBlank()) " by ${item.artist}" else ""
-        return Pair(true, (if (state.optBoolean("playing")) "" else "Paused: ") + item.title + by)
+        val now = NativeAudio.nowPlaying() ?: return Pair(true, "Nothing is playing")
+        val by = if (now.artist.isNotBlank()) " by ${now.artist}" else ""
+        return Pair(true, (if (now.playing) "" else "Paused: ") + now.title + by)
     }
 
     /**

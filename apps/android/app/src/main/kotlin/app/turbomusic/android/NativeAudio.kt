@@ -141,12 +141,24 @@ object NativeAudio {
 
     fun play() = withController { it.play() }
     fun pause() = withController { it.pause() }
-    /** for voice (TurboDroid Auto): skip with the player itself, so it works with no page showing */
+    class Now(val title: String, val artist: String, val playing: Boolean)
+    /** What the player itself has, whoever queued it (the page, the car or a voice request). Waits for the player: never call it on the main thread. */
+    fun nowPlaying(): Now? {
+        val answer = java.util.concurrent.LinkedBlockingQueue<List<Now>>()
+        withController { c ->
+            val m = c.mediaMetadata
+            val title = m.title?.toString().orEmpty()
+            answer.offer(if (c.currentMediaItem == null || title.isEmpty()) emptyList() else listOf(Now(title, m.artist?.toString().orEmpty(), c.playWhenReady)))
+        }
+        return answer.poll(3, java.util.concurrent.TimeUnit.SECONDS)?.firstOrNull()
+    }
+
     /** for voice: start an Android Auto style id ("t/<trackId>/<album/..|playlist/..|singles>"); the service queues the rest of that list */
     fun playMediaId(id: String) = withController { c ->
         c.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId(id).build())
         c.prepare(); c.play()
     }
+    /** for voice: skip with the player itself, so it works with no page showing */
     fun next() = withController { if (it.hasNextMediaItem()) it.seekToNext() else requestNext() }
     fun previous() = withController { if (it.currentPosition > 3000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPrevious() }
     fun seek(ms: Long) = withController { it.seekTo(ms.coerceAtLeast(0)) }
