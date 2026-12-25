@@ -33,7 +33,8 @@ Written 2026-12-25 from the owner's decisions in the planning chat and a read of
 
 ### What those answers mean for the build
 - **Several people:** every record store carries a library id from step 1. On the node each person has their own access key; one person's key never opens another's library. Song files are stored once and shared, because they are addressed by their content. Today's server holds one library, so this arrives with the light node (step 5).
-- **Spreading the library:** never delete the last copy of a song. A node may only drop a file after another node has confirmed it holds it. The app shows which songs exist in one place only, since those are not backed up.
+- **Making room is not deleting.** When a node frees space, only its own copy goes and the song stays in the library. It may not drop the last copy: another node must confirm it holds one first. The app shows songs held in one place only, since those are not backed up.
+- **Deleting is for everywhere.** Deleting a song in the app removes it from the catalogue on every device, and its audio from every node, the home node included. Today only the first half happens: the record is deleted everywhere, but nothing removes the audio file from the main server, and a relay drops it only when it needs the space (`relay.ts`, read 2026-12-25). The new node must delete the file, but only when nothing else in any library on it uses that file, and after a period in which the delete can be undone (suggested: 30 days).
 
 ## The parts
 ```
@@ -138,7 +139,7 @@ Every library has a short list of addresses. Apps try them and use the first tha
 - A browser is paired once by QR or link. The addresses are saved only in that browser.
 - They travel in the part of the link after `#`, which browsers do not send to the website. Today's `pairLink` uses `?pair=`, which **is** sent, so it must not be reused as it is.
 - The page saves addresses, **never the access token**. If the page or domain were ever hijacked, saved tokens would hand over everyone's library.
-- **One button, no choosing.** It checks which address answers and goes there. Chrome 142 and later [asks permission once](https://developer.chrome.com/blog/local-network-access) before a website contacts the home network, so the check starts when the person presses the button, with a line saying why. Only if they refuse, or the browser cannot check, does it list the saved addresses to pick from. Not tested yet, including on Firefox and Safari.
+- **One button, no choosing.** It checks which address answers and goes there. Chrome 142 and later [asks permission once](https://developer.chrome.com/blog/local-network-access) before a website contacts the home network, so the check starts when the person presses the button, with a line saying why. Only if they refuse, or the browser cannot check, does it list the saved addresses to pick from. Test page: <https://turbonzl.github.io/turboui/front-door/> (branch `gh-pages` of `TurboNZL/turboui`). On 2026-12-25 it worked in desktop Chromium 161 against a pretend server, with permission given and refused. Not tested: a phone, a real server, Firefox, Safari.
 - **The owner's devices move first:** give the private tunnel its new name, switch every device over, check them, and only then let the public page take the address.
 
 **What the browser version cannot hide:** a browser treats each address as a different website, so the token, library copy and settings are separate for home, Tailscale and tunnel. Plain `http` addresses also cannot use the browser's offline mode. The native apps have neither limit.
