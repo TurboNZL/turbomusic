@@ -14,9 +14,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: The same answers as the TypeScript
+      - name: The same answers as the TypeScript, and what the native apps share
         working-directory: native
-        run: cargo test --locked -p turbomusic-core
+        run: cargo test --locked -p turbomusic-core -p turbomusic-client
       - name: The browser's module is up to date
         run: |
           scripts/build-core.sh

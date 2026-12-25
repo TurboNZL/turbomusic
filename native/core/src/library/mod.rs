@@ -8,6 +8,7 @@ pub mod entities;
 pub mod filters;
 pub mod left_out;
 pub mod sort;
+pub mod voice;
 
 use crate::js::{self, Data};
 use crate::ratings::{Model, Ranked, Vote};
@@ -114,6 +115,8 @@ impl Library {
             "library.rows" => if q["list"] == "artists" { json!(sort::artist_rows(self).iter().map(sort::ArtistRow::json).collect::<Vec<_>>()) } else { json!(sort::era_rows(self).iter().map(|r| r.json()).collect::<Vec<_>>()) },
             "library.search" => { let r = filters::search(self, q["q"].as_str().unwrap_or(""), &chips()); json!({ "artists": r.artists, "albums": r.albums, "singles": r.singles, "tracks": r.tracks, "eras": r.eras }) }
             "library.leftOut" => left_out::left_out(self, js::truthy(q.get("hideVault"))).json(self),
+            "library.find" => json!(voice::find(self, q["said"].as_str().unwrap_or("")).map(|h| json!({ "track": h.track, "from": h.from, "say": h.say }))),
+            "library.car" => voice::children(self, id)?,
             "library.entity" => json!(entities::resolve(self, kind, id).map(|e| e.json())),
             "library.notesFor" => json!(entities::notes_for(self, kind, id)),
             "library.note" => { let t = q["text"].as_str().unwrap_or(""); json!({ "parts": entities::note_parts(self, t).iter().map(|p| p.json()).collect::<Vec<_>>(), "plain": entities::note_plain(self, t) }) }
