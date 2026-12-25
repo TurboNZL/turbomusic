@@ -110,11 +110,21 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 
 **Done when:** the owner has used it and said yes to egui. If not, stop and rethink before step 4.
 
-**State (2026-12-25): built, waiting for the owner's verdict.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-2` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
+**State (2026-12-25): built, waiting for the owner's verdict.** Code: `native/turbomusic-trial` on turboui's `claude/turbomusic-desktop-trial` (its README has the measurements and what was checked how). Test build: release `turbomusic-egui-trial-3` on `TurboNZL/turboui`, Linux x86_64. It uses this repository's `native/core` for the library, the queue and the ratings, reads the kit's `looks.json`, and only reads from a server.
 - Sound: all six formats, gapless, crossfade, the equaliser and jumps in a streamed song pass their tests. Opus goes through `symphonia-adapter-libopus`. M4A is AAC-LC only (no HE-AAC).
 - Typing, right-click and keyboard menus, dragging in the queue and media keys (MPRIS) worked in real X11 and Wayland windows or scripted runs. Every control has a name in the screen reader tree; no real screen reader was run.
 - Against Electron 2026.12.162, both drawn in software, 5,000 made-up songs: library on the screen 0.26 s against 0.72 s; memory with the album list open 239 MB against 554 MB. The trial does far less, so expect the gap to shrink.
-- Not known yet: how smooth the glass is on a real graphics card, how it sounds on a real sound card, and how it behaves on KDE.
+- The owner tried it on Kubuntu: the glass looks good and clean, the sound is right on a real sound card, and scrolling is smooth but was a little slow (a wheel step was too short; changed in test build 3). The verdict on egui itself is still open.
+
+**What worked here and belongs in the phone and desktop apps (2026-12-25).** Measured with a made-up library of 464,297 records (400,000 of them plays) behind a 60 ms, 2.5 MB/s link; the owner is often on Tailscale. First start: albums after 1.0 s instead of 72.6 s. Later starts: 0.6 s instead of 5.9 s, and 546 MB of memory instead of 2.9 GB.
+- **Save every page as it arrives, in one transaction with its cursor** (SQLite). Closing half way loses nothing, and the next start goes on from there. Do not write one large file at the end.
+- **Show albums as soon as there are any**, then renew the list while the rest arrives. A renewed list never plays its entrance again and never jumps: the album that was looked at stays where it is.
+- **Do not load plays to show albums.** Read only the tables a page needs; plays are read when Stats or Home asks. Rebuild only when a table that is shown has changed.
+- **Small covers of their own** (256 px) on disk beside the originals. Those on the screen come first, then a screen and a quarter ahead in the direction of the scroll and half a screen behind; what has scrolled away is no longer asked for. Reading from disk and fetching have separate threads. While the page moves, at most two covers a frame go to the graphics card.
+- **A mouse wheel step is 120 points on desktop**, as in Chromium and so the Electron app (measured), eased, and independent of the interface size. Count the steps the desktop sends, so that its scroll speed setting counts.
+- **Round icons:** a closed path whose last point lies on its first makes long spikes at some positions and sizes. Drop such points; test each icon at many places and sizes. This is for the egui kit; Compose draws its paths itself.
+- **Loading times the owner can read and copy** (Settings), without names or addresses: saved copy found, read, put together, first albums, server waiting and saving.
+- Worth doing on the server (not done): compress the answers of `/api/sync/pull`, and let a client ask for some tables first. Records come in the order they last changed, so the first albums can sit behind a lot of plays.
 
 ### Step 3: the phone app
 The Compose kit is ready: turboengine module `compose-kit`, package `turbonzl.kit`, guide in its `MODULE.md` (landed 2026-12-25; checked in an emulator, not yet on a real phone). Its styles are data in `looks.json`, which the egui side should read too.
