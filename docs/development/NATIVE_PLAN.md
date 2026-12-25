@@ -109,7 +109,7 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 **Done when:** the owner has used it and said yes to egui. If not, stop and rethink before step 4.
 
 ### Step 3: the phone app
-Needs the Compose kit in turboengine first (it is still in TurboKeep).
+The Compose kit is ready: turboengine module `compose-kit`, package `turbonzl.kit`, guide in its `MODULE.md` (landed 2026-12-25; checked in an emulator, not yet on a real phone). Its styles are data in `looks.json`, which the egui side should read too.
 1. **Listen:** library, album, artist and playlist pages, search, queue, playback, now playing with lyrics, offline copies, pairing. Keep the current playback service so the car, notification and Bluetooth carry on.
 2. **Yours:** Rank in all its modes, thumbs, memories, notes, journal, editing, playlists, library health.
 3. **The rest:** Stats, Recaps, Wrapped, Discover, equaliser, crossfade, Play on a device, all settings, welcome tour, plugins.
