@@ -22,16 +22,18 @@ Written 2026-12-25 from the owner's decisions in the planning chat and a read of
 | Blood | Small pieces with language-neutral tests, so parts can move to Blood later. Shipped code is Rust until the owner says otherwise |
 | Selling | Wanted later. Model and price are not decided |
 
-## Open questions, and what to assume until answered
-Work can start on these assumptions. None of them affects step 1.
+## Answered by the owner (2026-12-25, second round)
+| Question | Answer |
+|---|---|
+| One device with everything, or spread over several? | A **home** node with everything is the normal setup. Spreading the library over several nodes is an **option** |
+| Several people in one house? | Yes, worth doing: each person has their own library and ratings on the same node |
+| Downloading on a phone node? | Yes. The phone app does not have to be a node, but a phone that is one can download by itself. The tools live in the node app, never in the player |
+| Liquid Glass only in the first desktop version? | Yes. Copy the **Compose** Liquid Glass, not the web version |
+| Spotify playback? | Not built in. Plugins can be installed from any GitHub address, and the app does not mention or suggest Spotify playback |
 
-| # | Question | Assume for now |
-|---|---|---|
-| 1 | Does one device hold the whole library, or can it be spread over several? | One "home" node holds everything; the others keep a part (how relays work today) |
-| 2 | Can several people in a house each have their own library and ratings? | One library per node, but every record store carries a library id so more can be added |
-| 3 | Should a phone node download from YouTube by itself? | No. A computer node does it, and a phone node asks one |
-| 4 | Can the first desktop version ship with Liquid Glass only? | Yes, the other five follow |
-| 5 | Spotify playback in a version that is sold? | Left out of the sold version (see "Keeping it sellable") |
+### What those answers mean for the build
+- **Several people:** every record store carries a library id from step 1. On the node each person has their own access key; one person's key never opens another's library. Song files are stored once and shared, because they are addressed by their content. Today's server holds one library, so this arrives with the light node (step 5).
+- **Spreading the library:** never delete the last copy of a song. A node may only drop a file after another node has confirmed it holds it. The app shows which songs exist in one place only, since those are not backed up.
 
 ## The parts
 ```
@@ -78,7 +80,7 @@ Storage is something the core is handed: SQLite on phone, desktop and node; the 
 **Done when:** the Rust pieces pass the same files as the TypeScript, a copy of a real library loads and gives the same lists and ratings, and the browser app runs at least `ratings` from the shared core with no visible change.
 
 ### Step 2: a small desktop trial
-A throwaway-sized egui app: one album list, one player bar in Liquid Glass, real sound, media keys. It answers the risky questions early:
+A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copied from the Compose kit, not the web version), real sound, media keys. It answers the risky questions early:
 - Does Liquid Glass look right and stay smooth in egui?
 - Sound: gapless, crossfade up to 12 seconds, the ten-band equaliser, seeking in a streamed song. Downloads are stored as MP3; uploaded files can also be M4A, Opus, OGG, FLAC or WAV. Symphonia, the usual Rust decoder, has no Opus of its own and needs an adapter.
 - Typing, right-click menus, dragging, screen readers.
@@ -102,7 +104,7 @@ Replaces the Node.js server, one group of routes at a time, tested by running th
 
 It should be much smaller than the 73 MB phone server app, most of which is Node itself. That is an expectation, not a measurement.
 
-yt-dlp, ffmpeg and Soloist stay separate downloads that a computer node runs. The node never contains them.
+**Downloading.** A computer node fetches yt-dlp and ffmpeg as separate downloads. Android does not let an app run programs it downloaded, so the phone node app has to ship them inside itself (`youtubedl-android` is the candidate, see `ANDROID_SERVER.md`; nobody has tried it here). That makes the phone node app bigger and unsuitable for Google Play, so it is offered from GitHub. The player stays small and free of all this.
 
 ## Reaching your music
 Every library has a short list of addresses. Apps try them and use the first that answers, preferring the local one:
@@ -117,7 +119,7 @@ Every library has a short list of addresses. Apps try them and use the first tha
 - A browser is paired once by QR or link. The addresses are saved only in that browser.
 - They travel in the part of the link after `#`, which browsers do not send to the website. Today's `pairLink` uses `?pair=`, which **is** sent, so it must not be reused as it is.
 - The page saves addresses, **never the access token**. If the page or domain were ever hijacked, saved tokens would hand over everyone's library.
-- It cannot quietly test which address works. Chrome 142 and later [asks permission](https://developer.chrome.com/blog/local-network-access) before a website contacts the home network. Plan for two buttons, *At home* and *Away*, remembering the last choice.
+- **One button, no choosing.** It checks which address answers and goes there. Chrome 142 and later [asks permission once](https://developer.chrome.com/blog/local-network-access) before a website contacts the home network, so the check starts when the person presses the button, with a line saying why. Only if they refuse, or the browser cannot check, does it list the saved addresses to pick from. Not tested yet, including on Firefox and Safari.
 - **The owner's devices move first:** give the private tunnel its new name, switch every device over, check them, and only then let the public page take the address.
 
 **What the browser version cannot hide:** a browser treats each address as a different website, so the token, library copy and settings are separate for home, Tailscale and tunnel. Plain `http` addresses also cannot use the browser's offline mode. The native apps have neither limit.
@@ -137,8 +139,10 @@ Every library has a short list of addresses. Apps try them and use the first tha
 No server words (port, token, relay) unless the person opens the details.
 
 ## Keeping it sellable
-- **Plugins, not built in:** YouTube downloads, Genius, Spotify, Discord and the OBS widget. Google Play [forbids an app updating itself](https://support.google.com/googleplay/android-developer/answer/16559646?hl=en), and code downloaded while running must still follow every Play rule, so **moving something into a plugin does not by itself make it allowed in a store version**.
-- **Spotify:** its [developer policy](https://developer.spotify.com/policy.md) does not permit commercial use of apps that stream from it. Importing listening history from a file does not use their service and is a separate matter. Read the policy again before selling; a new version takes effect on 7 January 2027.
+- **Plugins, not built in:** YouTube downloads in the player, Genius, Spotify, Discord and the OBS widget.
+- **Plugins are like mods:** anyone can write one, and the app installs them from any GitHub address. The app treats them all the same and warns that they are not checked.
+- **A plugin published by TurboNZL is not an unaffiliated mod.** Spotify's [developer policy](https://developer.spotify.com/policy.md) does not permit commercial use of apps that stream from it, so a Spotify playback plugin made by the seller of a paid app is a real risk. Decide who publishes it before selling, and get proper advice. A new version of the policy takes effect on 7 January 2027. Importing listening history from a file does not use their service and is a separate matter.
+- **Google Play is stricter:** an app [may not update itself](https://support.google.com/googleplay/android-developer/answer/16559646?hl=en), and code loaded while running must not break any Play rule. The app can be held responsible for plugins it loads, so a store version may need plugins limited or left out.
 - **The updater is one removable piece**, left out of a store build.
 - **No GPL code** from TurboDroid Auto or TurboMC. They talk to TurboMusic from outside.
 - **Outside contributions** need the contributor's written permission for commercial use.
@@ -218,6 +222,7 @@ Other sessions ask the owner of a shared part for changes and do not fork it.
 |---|---|
 | egui cannot match the look or feel | Step 2 finds out before the big spend |
 | The new core disagrees with the old one and changes ratings | Shared test files, and a real library compared before anything ships |
+| A song is lost when the library is spread out | Never drop the last copy; show songs held in one place only |
 | Two versions of every app to look after for months | Old apps get fixes only once the phone app starts |
 | Android stops a phone node in the background | Test overnight on the owner's phone before telling anyone it can run all day |
 | A small feature is lost on the way | The checklist, and the side-by-side walk through |
