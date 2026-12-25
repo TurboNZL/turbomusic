@@ -13,7 +13,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'blood/**', '.github/workflows/blood.yml', 'native/**', '.github/workflows/native.yml', 'packages/*/test/**', 'apps/web/test/**', 'scripts/build-core.sh', 'scripts/check-core.sh']
+    paths-ignore: ['**.md', 'docs/**', 'blood/**', '.github/workflows/blood.yml', 'native/**', 'apps/phone/**', '.github/workflows/native.yml', 'packages/*/test/**', 'apps/web/test/**', 'scripts/build-core.sh', 'scripts/check-core.sh']
   workflow_dispatch:
 # Releases one at a time, never cancelled half way (two runs would pick the same next version). A newer waiting run replaces an older waiting one.
 concurrency:

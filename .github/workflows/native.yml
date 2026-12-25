@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: The same answers as the TypeScript, and what the native apps share
         working-directory: native
-        run: cargo test --locked -p turbomusic-core -p turbomusic-client
+        run: cargo test --locked -p turbomusic-core -p turbomusic-client -p turbomusic-phone
       - name: The browser's module is up to date
         run: |
           scripts/build-core.sh
