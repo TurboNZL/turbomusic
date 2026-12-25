@@ -119,7 +119,7 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 - The owner tried it on Kubuntu: the glass looks good and clean, the sound is right on a real sound card, and scrolling is smooth but was a little slow (a wheel step was too short; changed in test build 3).
 - Test build 4 adds the glass dock (Albums, Songs, Queue) and the full-screen player with timed lyrics, both from "The look". Drawn in software here at 907x573 points and 1.5x: about 25 pictures a second in the player, 22 ms each, 0 when paused. The owner finds it smooth on their graphics card. The lyrics request makes the server write nothing; it asks LRCLIB and keeps the answer in memory.
 - Test build 5 (2026-12-25): fills holes in a saved library; opening something closes what it would cover; Settings has its place in the dock; the volume button works like today's; no lines across round buttons. The holes came from builds 1 and 2: after a failed request they went on from the middle and saved the rest as complete. This was found in the code and recreated in tests; that it is what the owner saw is likely, not proven.
-- The same made-up library in the web app and the trial (hidden, vault, never imported, pre-release, linked, deleted and orphaned entries): both hold the same 19 songs and 7 albums. **The lists differ the other way round:** the web app leaves 6 songs and 4 albums out behind its Hidden switch, the trial shows all the songs and hides only the one album that was hidden by hand. That rule (`lib/unimported.ts`, `lib/vault.ts`) belongs in the core before the phone's lists are built.
+- The same made-up library in the web app and the trial (hidden, vault, never imported, pre-release, linked, deleted and orphaned entries): both hold the same 19 songs and 7 albums. **The lists differ the other way round:** the web app leaves 6 songs and 4 albums out behind its Hidden switch, the trial shows all the songs and hides only the one album that was hidden by hand. That rule is in the core now (`library::left_out`, question `library.leftOut`, same answers as `lib/unimported.ts` and `lib/vault.ts`); the phone starts with it and the trial follows with its next build.
 
 **What worked here and belongs in the phone and desktop apps (2026-12-25).** Measured with a made-up library of 464,297 records (400,000 of them plays) behind a 60 ms, 2.5 MB/s link; the owner is often on Tailscale. First start: albums after 1.0 s instead of 72.6 s. Later starts: 0.6 s instead of 5.9 s, and 546 MB of memory instead of 2.9 GB.
 - **Save every page as it arrives, in one transaction with its cursor** (SQLite). Closing half way loses nothing, and the next start goes on from there. Do not write one large file at the end.
@@ -336,7 +336,7 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Artist page, era timeline, similar artists | 3.1 | ☐ | ☐ | ☐ |
 | Search across everything | 3.1 | ☐ | ☐ | ☐ |
 | Search filters: artist, album, era, genre, tag, has, before, after, rating | 3.1 | ☐ | ☐ | ☐ |
-| What lists leave out (hidden, never imported, vault) and the switch that shows it | 3.1 | ☐ | ☐ | ☐ |
+| What lists leave out (hidden, never imported, vault) and the switch that shows it (rule: `library::left_out`) | 3.1 | ☐ | ☐ | ☐ |
 | Era page | 3.1 | ☐ | ☐ | ☐ |
 | Playlists that fill themselves from the thumbs | 3.1 | ☐ | ☐ | ☐ |
 | Song info | 3.1 | ☐ | ☐ | ☐ |

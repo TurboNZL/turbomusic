@@ -9,6 +9,7 @@ import { sortTracks, TRACK_SORTS } from '../src/lib/trackSort.ts';
 import { notesFor, noteParts, noteTextPlain, resolveEntity } from '../src/lib/entities.ts';
 import { coverPool, droppedCover, planRemoveCover, withCoverKept } from '../src/lib/covers.ts';
 import { runSearch } from '../src/lib/search.ts';
+import { hiddenTrackIds, isHiddenAlbum, isHiddenArtist } from '../src/lib/unimported.ts';
 
 type Data = Record<string, unknown>;
 type Tables = Record<string, { id: string; deleted?: boolean; data: Data }[]>;
@@ -63,6 +64,15 @@ function messy(seed: number, size: number, settings: Data): Tables {
   return t;
 }
 
+/** A messy library in which some things are from the vault, some have only a link, and some wait for a source. */
+function unofficial(seed: number, size: number): Tables {
+  const t = messy(seed, size, {}), r = random(seed + 50), maybe = (p: number) => r() < p;
+  const mark = (table: string, p: number, more: Data) => { for (const x of t[table]) if (maybe(p)) Object.assign(x.data, more); };
+  mark('albums', 0.2, { vault: true }); mark('albums', 0.1, { needsSource: true }); mark('releases', 0.4, { vault: true }); mark('tracks', 0.15, { vault: true });
+  mark('tracks', 0.5, { file: null }); mark('tracks', 0.2, { file: '' }); mark('tracks', 0.2, { youtubeMusicUrl: 'https://music.youtube.com/watch?v=x' });
+  return t;
+}
+
 /** Everything that is asked about one library. */
 function questions(tables: Tables, n: number, things: [string, string][]): Vector[] {
   const out: Vector[] = [];
@@ -84,6 +94,7 @@ function questions(tables: Tables, n: number, things: [string, string][]): Vecto
   }
   ask('library.rows', { list: 'artists' }, artistRows(lib)); ask('library.rows', { list: 'eras' }, eraRows(lib).map((x) => ({ id: x.era.id, albums: x.albums.map((a) => a.id), singles: x.singles.map((t) => t.id), cover: x.cover, newest: x.newest })));
   for (const q of ['', 'e', ' TRACK 9 ', 'zoë', 'artist: x', 'nothing here', 'end']) { const some: Chip[] = pick(2) && chips.length ? [chips[pick(chips.length)]] : []; const f = runSearch(lib, q, some); ask('library.search', { q, chips: some }, Object.fromEntries(Object.entries(f).map(([k, xs]) => [k, xs && (xs as { id: string }[]).map((x) => x.id)]))); }
+  for (const hideVault of [false, true]) { const h = hiddenTrackIds(lib, hideVault); ask('library.leftOut', { hideVault }, { tracks: lib.tracks.filter((t) => h.has(t.id)).map((t) => t.id), albums: lib.albums.filter((a) => isHiddenAlbum(lib, a, hideVault)).map((a) => a.id), artists: lib.artists.filter((a) => isHiddenArtist(lib, a)).map((a) => a.id) }); }
   for (const [type, id] of things) { ask('library.entity', { type, id }, resolveEntity(lib, type, id)); ask('library.notesFor', { type, id }, notesFor(lib, type as 'artist', id).map((g) => g.id)); }
   for (const g of lib.groups) ask('library.note', { text: g.description }, { parts: noteParts(lib, g.description ?? ''), plain: noteTextPlain(lib, g.description ?? '') });
   return out;
@@ -97,7 +108,7 @@ vectorFile('library vectors', FILE, () => {
   // two songs at 10, one at 9.5 (no ten rank) and one at the bottom
   const tens: Tables = { tracks: ['a', 'b', 'c', 'd'].map((id) => ({ id, data: { title: id } })), profiles: [{ id: '1', data: { name: 'p', settings: { ratingModel: 'elo' } } }],
     votes: [['a', 20], ['b', 19], ['d', 20]].flatMap(([id, n]) => Array.from({ length: n as number }, (_, i) => ({ id: `${id}${i}`, data: { trackAId: id, trackBId: '', winnerId: null, isEqual: false, boost: 1, timestamp: i } }))) };
-  const libraries: Tables[] = [messy(1, 14, {}), messy(2, 30, { ratingModel: 'elo' }), messy(3, 40, { ratingView: 'stretched', tenCalls: calls }), messy(4, 24, { ratingView: 'stretched' }), { tracks: [{ id: 't', data: { title: 'Alone' } }] }, {}, tens];
+  const libraries: Tables[] = [messy(1, 14, {}), messy(2, 30, { ratingModel: 'elo' }), messy(3, 40, { ratingView: 'stretched', tenCalls: calls }), messy(4, 24, { ratingView: 'stretched' }), { tracks: [{ id: 't', data: { title: 'Alone' } }] }, {}, tens, unofficial(5, 36), unofficial(6, 60)];
   libraries.forEach((tables, n) => out.push(...questions(tables, n, MADE_UP)));
   for (const text of ['artist: Kendrick', '  HAS:audio', 'before :2019', 'just words', 'planet: x', 'rating:']) for (const scope of [null, 'eras', 'tracks'] as const) out.push({ op: 'library.typed', in: { text, scope }, out: splitTyped(text, scope ?? undefined) });
   for (const text of ['2019', '2019-2', '2019-02', '2020-02-29', '2019-02-29', '1900-02-29', '2000-2-9', '2019-00', '2019-04-31', '19', ' 2019 ', '2019-1-']) out.push({ op: 'library.dates', in: { text }, out: dateRange(text) });

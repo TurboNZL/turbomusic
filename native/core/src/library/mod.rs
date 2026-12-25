@@ -6,6 +6,7 @@ pub mod covers;
 mod derive;
 pub mod entities;
 pub mod filters;
+pub mod left_out;
 pub mod sort;
 
 use crate::js::{self, Data};
@@ -112,6 +113,7 @@ impl Library {
             "library.sort" => json!(sort::ids(self, q["list"].as_str()?, id, q["key"].as_str()?, q["dir"] == "desc", &q["plays"])?),
             "library.rows" => if q["list"] == "artists" { json!(sort::artist_rows(self).iter().map(sort::ArtistRow::json).collect::<Vec<_>>()) } else { json!(sort::era_rows(self).iter().map(|r| r.json()).collect::<Vec<_>>()) },
             "library.search" => { let r = filters::search(self, q["q"].as_str().unwrap_or(""), &chips()); json!({ "artists": r.artists, "albums": r.albums, "singles": r.singles, "tracks": r.tracks, "eras": r.eras }) }
+            "library.leftOut" => left_out::left_out(self, js::truthy(q.get("hideVault"))).json(self),
             "library.entity" => json!(entities::resolve(self, kind, id).map(|e| e.json())),
             "library.notesFor" => json!(entities::notes_for(self, kind, id)),
             "library.note" => { let t = q["text"].as_str().unwrap_or(""); json!({ "parts": entities::note_parts(self, t).iter().map(|p| p.json()).collect::<Vec<_>>(), "plain": entities::note_plain(self, t) }) }
