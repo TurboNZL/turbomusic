@@ -665,6 +665,8 @@ impl View {
         let end = half - 15.0 * big;
         for (x, icon, label, up, ink) in [(-end, ic::THUMB_DOWN, "Thumbs down", false, self.k.p.bad), (end, ic::THUMB_UP, "Thumbs up", true, self.k.p.good)] {
             let on = m.last == if up { 1 } else { -1 };
+            // what is on is filled
+            let icon = if !on { icon } else if up { ic::THUMB_UP_ON } else { ic::THUMB_DOWN_ON };
             let mut k = k.clone();
             if on { k.p.accent = ink; }
             // each press gives a little jump
@@ -1169,7 +1171,7 @@ impl View {
         if !m.goo.step(kit::dt(ctx)) { if let Some(b) = m.back { ctx.memory_mut(|x| x.request_focus(b)); } ctx.request_repaint(); return; }
         if m.goo.moving() { ctx.request_repaint(); }
         let k = self.k.clone();
-        glass.goo = Some(GooShape { body: m.goo.tail, menu: m.goo.menu, neck: m.goo.neck, fill: see(k.p.surface, 0.62) });
+        glass.goo = Some(GooShape { body: m.goo.tail, menu: m.goo.menu, neck: m.goo.neck, fill: see(k.p.surface, if k.p.dark { 0.40 } else { 0.60 }), bend: m.goo.bend(), loose: m.goo.loose() });
         let mut chosen = None;
         let mut out = false;
         egui::Area::new(Id::unique("menu")).order(Order::Foreground).fixed_pos(all.min).constrain(false).fade_in(false).interactable(!m.goo.closing()).show(ctx, |ui| {
@@ -1185,8 +1187,10 @@ impl View {
             let p = m.goo.panel;
             if open { ui.interact(p, ui.scope_id().with("panel"), Sense::click()); }
             ui.set_clip_rect(m.goo.menu_rect().intersect(all));
+            // the rows ride along with the glass
+            let ride = m.goo.ride();
             let mut y = p.top() + 7.0;
-            if !m.title.is_empty() { kit::text(ui.painter(), pos2(p.left() + 19.0, y + 16.0), Align2::LEFT_CENTER, &m.title, 12.0, 550.0, see(k.p.muted, m.goo.row(0)), WIDE - 38.0); y += 32.0; }
+            if !m.title.is_empty() { kit::text(ui.painter(), pos2(p.left() + 19.0, y + 16.0) + ride, Align2::LEFT_CENTER, &m.title, 12.0, 550.0, see(k.p.muted, m.goo.row(0)), WIDE - 38.0); y += 32.0; }
             for (i, it) in m.items.iter().enumerate() {
                 let g = m.goo.row(i);
                 let r = Rect::from_min_size(pos2(p.left() + 7.0, y), vec2(WIDE - 14.0, ROW));
@@ -1197,7 +1201,7 @@ impl View {
                     ui.set_clip_rect(m.goo.menu_rect().intersect(all));
                     ui.multiply_opacity(g);
                     let s = kit::squeeze(ui, &q, 0.97);
-                    let r = Rect::from_center_size(r.center() + vec2(0.0, (1.0 - g) * 6.0), r.size() * s);
+                    let r = Rect::from_center_size(r.center() + ride + vec2(0.0, (1.0 - g) * 6.0), r.size() * s);
                     let round = k.l.menu - 7.0;
                     if it.on { kit::fill(ui.painter(), r, round, see(k.p.accent, 0.22)); }
                     kit::glow(ui, &k, &q, r, round);

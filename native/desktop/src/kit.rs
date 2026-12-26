@@ -189,7 +189,6 @@ pub fn shade(p: &Painter, r: Rect, round: f32, colour: impl Fn(Pos2) -> Color32)
     for y in 0..ys.len() as u32 - 1 { for x in 0..ACROSS as u32 { let a = y * w + x; m.add_triangle(a, a + 1, a + w); m.add_triangle(a + 1, a + w + 1, a + w); } }
     p.add(Shape::mesh(m));
 }
-fn three(a: f32, b: f32, c: f32, t: f32) -> Color32 { white(if t < 0.5 { a + (b - a) * t * 2.0 } else { b + (c - b) * (t * 2.0 - 1.0) }) }
 /// the kit's `sheen`: a slanting shine over a card or button
 fn sheen(p: &Painter, r: Rect, round: f32) {
     shade(p, r, round, |q| { let t = ((q.x - r.left()) / r.width() + (q.y - r.top()) / r.height()) / 2.0; white(if t < 0.44 { 0.06 + (0.005 - 0.06) * t / 0.44 } else { 0.005 + (0.03 - 0.005) * (t - 0.44) / 0.56 }) });
@@ -238,30 +237,46 @@ pub fn glow(ui: &Ui, k: &Kit, q: &Response, r: Rect, round: f32) {
 /// Gives a little under the press and springs back.
 pub fn squeeze(ui: &Ui, q: &Response, to: f32) -> f32 { spring(ui.ctx(), q.id.with("squeeze"), if q.is_pointer_button_down_on() { to } else { 1.0 }, (0.55, 600.0)).x }
 
-/// The kit's `glassy`: a control inside a page or a bar, glass in look but without blur.
-fn glassy(ui: &Ui, k: &Kit, q: &Response, r: Rect, round: f32, strong: bool) {
+/// Glass under a press grows a little, leans after the finger and stretches that way (LiquidButton's, from Backdrop's catalog): how far it is pressed, and where it is now.
+fn lean(ui: &Ui, q: &Response, r: Rect) -> (f32, Rect) {
+    let ctx = ui.ctx();
+    let down = q.is_pointer_button_down_on();
+    const LIKE: (f32, f32) = (0.5, 300.0);
+    let start = q.id.with("lean from");
+    let at = q.interact_pointer_pos().filter(|_| down);
+    let from = ctx.data_mut(|d| { if let (Some(p), None) = (at, d.get_temp::<Pos2>(start)) { d.insert_temp(start, p); } if !down { d.remove::<Pos2>(start); } d.get_temp::<Pos2>(start) });
+    let far = at.zip(from).map_or(Vec2::ZERO, |(a, b)| a - b);
+    let g = spring(ctx, q.id.with("pressed"), if down { 1.0 } else { 0.0 }, LIKE).x;
+    let off = vec2(spring(ctx, q.id.with("lean x"), far.x, LIKE).x, spring(ctx, q.id.with("lean y"), far.y, LIKE).x);
+    let (w, h, most) = (r.width(), r.height(), r.size().min_elem());
+    let more = 4.0 / h;
+    let turn = off.y.atan2(off.x);
+    let long = r.size().max_elem();
+    let by = vec2(1.0 + more * g + more * (turn.cos() * off.x / long).abs() * (w / h).min(1.0), 1.0 + more * g + more * (turn.sin() * off.y / long).abs() * (h / w).min(1.0));
+    (g, Rect::from_center_size(r.center() + vec2((0.05 * off.x / most).tanh(), (0.05 * off.y / most).tanh()) * most, r.size() * by))
+}
+/// The kit's `glassy`: a control inside a page or a bar. Clear glass that bends the light behind the page; a main one is coloured. Answers where it is under a press.
+fn glassy(ui: &Ui, k: &Kit, q: &Response, r: Rect, round: f32, strong: bool) -> Rect {
     let p = ui.painter();
-    if strong { shade(p, r, round, |q| see(k.p.accent, 0.96 - 0.24 * ((q.x - r.left()) / r.width() + (q.y - r.top()) / r.height()) / 2.0)); } else { fill(p, r, round.min(r.height() / 2.0), see(k.p.surface, 0.50)); }
-    sheen(p, r, round);
+    let (g, r) = lean(ui, q, r);
+    crate::glass::control(p, r, round, strong.then_some(k.p.accent), g);
     let h = ease(ui.ctx(), q.id.with("hover"), q.hovered(), 0.10, 0.18);
-    if h > 0.0 { shade(p, r, round, |_| white(0.07 * h)); }
+    if h > 0.0 { fill(p, r, round, white(0.07 * h)); }
     let (at, g) = lit(ui, q);
     if g > 0.0 {
-        let c = if strong { Color32::WHITE } else { blend(k.p.accent, Color32::WHITE, 0.35) };
-        let wide = r.size().max_elem() * (0.35 + 0.65 * g);
-        shade(p, r, round, |q| { let t = ((q - at).length() / wide).min(1.0); see(c, g * if t < 0.5 { 0.42 + (0.10 - 0.42) * t * 2.0 } else { 0.10 * (2.0 - t * 2.0) }) });
+        let (c, all, spot) = if strong { (Color32::WHITE, 0.08, 0.15) } else { (blend(k.p.accent, Color32::WHITE, 0.35), 0.03, 0.26) };
+        let far = r.size().min_elem() * 1.5;
+        shade(p, r, round, |q| { let t = (2.0 - (q - at).length() / far * 2.0).clamp(0.0, 1.0); see(c, g * (all + spot * t * t * (3.0 - 2.0 * t))) });
     }
-    rim(p, r, round, 1.0, |t| three(0.30, 0.07, 0.16, t));
+    r
 }
 /// A round key with an icon. `bare`: no glass of its own.
 pub fn key(ui: &Ui, k: &Kit, middle: Pos2, size: f32, icon: &str, label: &str, on: bool, bare: bool) -> Response {
     let r = Rect::from_center_size(middle, Vec2::splat(size));
     let q = press(ui, r, ui.scope_id().with(("key", label)), label);
-    let s = squeeze(ui, &q, 0.88);
-    let r = Rect::from_center_size(middle, Vec2::splat(size * s));
-    if !bare { glassy(ui, k, &q, r, size, on); } else { glow(ui, k, &q, r, size / 2.0 * s); }
+    let r = if bare { let r = Rect::from_center_size(middle, Vec2::splat(size * squeeze(ui, &q, 0.88))); glow(ui, k, &q, r, r.width() / 2.0); r } else { glassy(ui, k, &q, r, size, on) };
     let ink = if on && !bare { k.p.accent_ink } else if on { k.p.accent } else if bare && !q.hovered() { blend(k.p.muted, k.p.fg, 0.35) } else { k.p.fg };
-    icons::draw(ui.painter(), icon, Rect::from_center_size(middle, Vec2::splat(size * 0.46 * s)), ink);
+    icons::draw(ui.painter(), icon, Rect::from_center_size(r.center(), Vec2::splat(r.height() * 0.46)), ink);
     ring(ui, k, &q, r, size / 2.0);
     q
 }
@@ -300,9 +315,8 @@ pub fn button(ui: &Ui, k: &Kit, at: Pos2, label: &str, icon: Option<&str>, stron
     let wide = left + g.size().x + 20.0;
     let r = Rect::from_min_size(at, vec2(wide, 44.0));
     let q = press(ui, r, ui.scope_id().with(("button", label)), label);
-    let s = squeeze(ui, &q, 0.93);
-    let r = Rect::from_center_size(r.center(), r.size() * s);
-    glassy(ui, k, &q, r, 100.0, strong);
+    let r = glassy(ui, k, &q, r, 100.0, strong);
+    let s = r.width() / wide;
     if let Some(i) = icon { icons::draw(ui.painter(), i, Rect::from_center_size(pos2(r.left() + 28.0 * s, r.center().y), Vec2::splat(17.0 * s)), ink); }
     ui.painter().galley(pos2(r.left() + left * s, r.center().y - g.size().y / 2.0), g, ink);
     ring(ui, k, &q, r, 22.0);
@@ -333,10 +347,10 @@ pub struct Drop { pub rect: Rect, pub press: f32 }
 pub struct Glass { pub panes: Vec<Pane>, pub drop: Option<Drop>, pub goo: Option<GooShape>, pub lens: Option<Lens>, pub full: Option<Full>, /** how much of what is added now is seen */ pub dim: f32 }
 impl Default for Glass { fn default() -> Glass { Glass { panes: Vec::new(), drop: None, goo: None, lens: None, full: None, dim: 1.0 } } }
 #[derive(Clone, Copy, Debug)]
-pub struct GooShape { pub body: crate::goo::Blob, pub menu: crate::goo::Blob, pub neck: [f32; 3], pub fill: Color32 }
+pub struct GooShape { pub body: crate::goo::Blob, pub menu: crate::goo::Blob, pub neck: [f32; 3], pub fill: Color32, /** the lens of its edge */ pub bend: [f32; 2], /** 1 on its way, 0 at rest */ pub loose: f32 }
 impl Glass {
     pub fn bar(&mut self, k: &Kit, rect: Rect, round: f32) { self.panes.push(Pane { rect, round, fill: see(k.p.surface, 0.40), alpha: self.dim, thick: false, bend: [24.0, 32.0], rim: 1.0, lit: [0.0; 2] }); }
-    pub fn sheet(&mut self, k: &Kit, rect: Rect, round: f32, alpha: f32) { self.panes.push(Pane { rect, round, fill: see(k.p.surface, 0.60), alpha: alpha * self.dim, thick: true, bend: [24.0, 32.0], rim: 1.0, lit: [0.0; 2] }); }
+    pub fn sheet(&mut self, k: &Kit, rect: Rect, round: f32, alpha: f32) { self.panes.push(Pane { rect, round, fill: see(k.p.surface, if k.p.dark { 0.40 } else { 0.60 }), alpha: alpha * self.dim, thick: true, bend: [24.0, 48.0], rim: 1.0, lit: [0.0; 2] }); }
 }
 
 /// what moved: the value now, and whether it was let go

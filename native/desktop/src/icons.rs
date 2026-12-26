@@ -29,7 +29,9 @@ pub const SONGS: &str = "M9 18V5l12-2v13|M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z|M21 
 pub const LYRICS: &str = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z|M8 12a2 2 0 0 0 2-2V8H8|M14 12a2 2 0 0 0 2-2V8h-2";
 pub const LIST: &str = "M3 12h.01|M3 18h.01|M3 6h.01|M8 12h13|M8 18h13|M8 6h13";
 pub const THUMB_UP: &str = "M7 10v12|M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z";
+pub const THUMB_UP_ON: &str = "#M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z";
 pub const THUMB_DOWN: &str = "M17 14V2|M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z";
+pub const THUMB_DOWN_ON: &str = "#M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z";
 pub const PLUS: &str = "M5 12h14|M12 5v14";
 pub const MINUS: &str = "M5 12h14";
 pub const LIBRARY: &str = "m16 6 4 14|M12 6v14|M8 8v12|M4 4v16";
@@ -109,15 +111,34 @@ fn arc(out: &mut Vec<Pos2>, a: Pos2, b: Pos2, r: f32, large: bool, sweep: bool) 
     for i in 1..=n { out.push(c + r * egui::Vec2::angled(f + turn * i as f32 / n as f32)); }
 }
 
+/// The inside of a closed line that may bend inwards, cut up into triangles.
+fn area(points: &[Pos2], ink: Color32) -> egui::Mesh {
+    let mut m = egui::Mesh::default();
+    for q in points { m.colored_vertex(*q, ink); }
+    let turn = |a: usize, b: usize, c: usize| (points[b] - points[a]).rot90().dot(points[c] - points[a]);
+    let mut left: Vec<usize> = (0..points.len()).collect();
+    if (1..points.len().saturating_sub(1)).map(|i| turn(0, i, i + 1)).sum::<f32>() < 0.0 { left.reverse(); }
+    while left.len() > 2 {
+        let n = left.len();
+        let ear = (0..n).find(|&i| { let (a, b, c) = (left[(i + n - 1) % n], left[i], left[(i + 1) % n]); turn(a, b, c) >= 0.0 && left.iter().all(|&q| q == a || q == b || q == c || turn(a, b, q) < 0.0 || turn(b, c, q) < 0.0 || turn(c, a, q) < 0.0) });
+        let Some(i) = ear else { break };
+        m.add_triangle(left[(i + n - 1) % n] as u32, left[i] as u32, left[(i + 1) % n] as u32);
+        left.remove(i);
+    }
+    m
+}
+
 pub fn draw(p: &Painter, icon: &str, rect: Rect, ink: Color32) {
     let s = rect.width() / 24.0;
     for d in icon.split('|') {
         let (fill, d) = d.strip_prefix('*').map_or((false, d), |d| (true, d));
+        // filled, whatever its shape
+        let (any, d) = d.strip_prefix('#').map_or((false, d), |d| (true, d));
         for (points, closed) in path(d) {
             let points: Vec<Pos2> = points.iter().map(|q| rect.min + q.to_vec2() * s).collect();
             let line = Stroke::new(2.0 * s, ink);
             if fill { p.add(Shape::convex_polygon(points, ink, Stroke::new(s, ink))); }
-            else if closed { p.add(Shape::closed_line(points, line)); }
+            else if closed { if any { p.add(Shape::mesh(area(&points, ink))); } p.add(Shape::closed_line(points, line)); }
             else {
                 // lines end round, as Lucide draws them
                 for end in [points[0], points[points.len() - 1]] { p.circle_filled(end, s * 0.96, ink); }
@@ -130,6 +151,16 @@ pub fn draw(p: &Painter, icon: &str, rect: Rect, ink: Color32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn a_filled_thumb_is_whole() {
+        for d in [THUMB_UP_ON, THUMB_DOWN_ON] {
+            let points = path(&d[1..]).remove(0).0;
+            let m = area(&points, Color32::WHITE);
+            let size = |a: Pos2, b: Pos2, c: Pos2| ((b - a).rot90().dot(c - a) / 2.0).abs();
+            let whole: f32 = (0..points.len()).map(|i| { let (a, b) = (points[i], points[(i + 1) % points.len()]); (a.x * b.y - b.x * a.y) / 2.0 }).sum::<f32>().abs();
+            let parts: f32 = m.indices.chunks(3).map(|t| size(m.vertices[t[0] as usize].pos, m.vertices[t[1] as usize].pos, m.vertices[t[2] as usize].pos)).sum();
+            assert!((whole - parts).abs() < 0.05 && whole > 100.0, "{whole} {parts}");
+        }
+    }
     const ALL: [&str; 30] = [THUMB_UP, THUMB_DOWN, PLUS, MINUS, LIBRARY, QUIET, SETTINGS, SONGS, LYRICS, LIST, PLAY, PAUSE, NEXT, BACK, VOLUME, MUTED, QUEUE, SOUND, SEARCH, CLOSE, LEFT, SHUFFLE, MORE, SORT, CHECK, GRIP, PLAY_NEXT, PLAY_LAST, REMOVE, DISC];
     /// How far what is drawn strays from the icon's own lines, beyond their thickness and soft edge, in points, at the worst of many places.
     fn strays(icon: &str, side: f32) -> (f32, String) {

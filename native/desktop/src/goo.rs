@@ -1,4 +1,4 @@
-//! The kit's gooey menu (compose-kit 0319855, Goo.kt): what opened a menu is the menu while it is open. Its glass grows and flows into the menu's shape,
+//! The kit's gooey menu (compose-kit 0c255bf, Goo.kt): what opened a menu is the menu while it is open. Its glass grows and flows into the menu's shape,
 //! leaves nothing behind, and goes back the same way. The values and the geometry are the kit's; only the drawing differs (a shader works the whole shape out, so no outline is walked).
 
 use crate::kit::calm;
@@ -41,6 +41,12 @@ impl Goo {
     /// how much is left of what lay on the button, and how far it has moved along
     pub fn face(&self) -> f32 { 1.0 - smooth(0.12, 0.55, self.open.x) }
     pub fn along(&self) -> Vec2 { Pos2::new(self.tail.cx, self.tail.cy) - self.from.center() }
+    /// 1 while it is on its way and as clear as the button it came from, 0 when it rests as a menu
+    pub fn loose(&self) -> f32 { 1.0 - smooth(0.45, 0.98, self.open.x) }
+    /// where the menu's corner is on its way to its place: the rows ride along with the glass
+    pub fn ride(&self) -> Vec2 { self.menu_rect().min - self.panel.min }
+    /// how high the lens of its edge is and how much it bends: small glass bends less, as the button does, and not at all in its very first picture
+    pub fn bend(&self) -> [f32; 2] { let high = self.menu.hx.min(self.menu.hy).clamp(1.0, 24.0); [high, (48.0 - 8.0 * self.loose()) * high / 24.0 * smooth(0.0, 0.04, self.open.x)] }
     pub fn home(&self) -> Pos2 { self.from.center() }
     pub fn size(&self) -> f32 { self.from.size().min_elem() }
     pub fn close(&mut self) { (self.closing, self.settled) = (true, false); }
@@ -105,9 +111,11 @@ mod tests {
         let mut g = goo();
         // the first picture is the button itself
         assert_eq!((g.menu.cx, g.menu.cy, g.menu.hx, g.menu.hy, g.face()), (805.0, 37.0, 25.0, 25.0, 1.0));
+        assert_eq!((g.loose(), g.bend()[1]), (1.0, 0.0), "as clear as the button");
         let mut n = 0;
         while g.moving() { assert!(g.step(1.0 / 60.0)); n += 1; assert!(n < 120); }
         assert_eq!((g.menu_rect(), g.face(), g.tail.hx), (g.panel, 0.0, 0.0), "nothing is left where the button was");
+        assert_eq!((g.loose(), g.ride(), g.bend()), (0.0, Vec2::ZERO, [24.0, 48.0]), "at rest it is a menu to read");
         g.close();
         for _ in 0..3 { g.step(1.0 / 60.0); }
         // it can turn round half way

@@ -12,7 +12,9 @@ struct Scene {
     lights: array<Light, 4>,
     panes: array<Pane, 9>,
     drop: vec4f,
-    body: vec4f, menu: vec4f, radii: vec2f, soft: f32, pad: f32, neck: vec2f, room: vec2f, menu_fill: vec4f,
+    body: vec4f, menu: vec4f, radii: vec2f, soft: f32, dark: f32, neck: vec2f,
+    // the menu's lens (how high, how much), and in `way` how far it is from resting
+    rim: vec2f, menu_fill: vec4f, way: vec4f,
     // the dock's lens: its press and how much of it is seen; the player's background: how much of it is seen; the words: where they fade out
     lens: vec4f, lens_look: vec4f, veil: vec4f, fade: vec4f,
     patches: array<Patch, 6>,
@@ -36,9 +38,13 @@ fn corner(i: u32) -> vec2f { return vec2f(f32(i & 1u), f32(i >> 1u)); }
 }
 @vertex fn drop_box(@builtin(vertex_index) v: u32) -> Out { let m = 8.0 * u.scale; return Out(place(mix(u.drop.xy - m, u.drop.zw + m, corner(v))), 0u); }
 
-@fragment fn wash(o: Out) -> @location(0) vec4f {
+fn ground(p: vec2f) -> vec3f {
     var c = u.bg.rgb;
-    for (var i = 0; i < 4; i++) { let l = u.lights[i]; let t = length((o.at.xy - l.at) / l.size); c = mix(c, l.ink.rgb, l.ink.a * max(1.0 - t, 0.0)); }
+    for (var i = 0; i < 4; i++) { let l = u.lights[i]; let t = length((p - l.at) / l.size); c = mix(c, l.ink.rgb, l.ink.a * max(1.0 - t, 0.0)); }
+    return c;
+}
+@fragment fn wash(o: Out) -> @location(0) vec4f {
+    let c = ground(o.at.xy);
     // a little noise, or the slow slopes show steps
     let n = fract(52.9829189 * fract(dot(floor(o.at.xy), vec2f(0.06711056, 0.00583715)))) - 0.5;
     return vec4f(c + n / 255.0, 1.0);
@@ -53,6 +59,13 @@ fn slope(p: vec2f, h: vec2f, r: f32) -> vec2f {
     return sign(p) * vec2f(x, 1.0 - x);
 }
 fn vivid(c: vec3f) -> vec3f { return clamp(mix(vec3f(dot(c, vec3f(0.213, 0.715, 0.072))), c, 1.5), vec3f(0.0), vec3f(1.0)); }
+// what is on glass is read: under light text nothing may be bright, under dark text nothing dark, but the colour stays
+fn quiet(c: vec3f, dark: f32, knee: f32) -> vec3f {
+    let b = mix(vec3f(1.0) - c, c, dark);
+    let l = max(dot(b, vec3f(0.213, 0.715, 0.072)), 0.001);
+    let k = b * min(l, knee + max(l - knee, 0.0) * 0.25) / l;
+    return mix(vec3f(1.0) - k, k, dark);
+}
 fn lens(sd: f32, high: f32, amount: f32) -> f32 { let x = 1.0 + sd / max(high, 0.001); if (x <= 0.0) { return 0.0; } return (1.0 - sqrt(max(1.0 - x * x, 0.0))) * amount; }
 // how much of a blurred edge covers a place `d` away from it
 fn haze(d: f32, sigma: f32) -> f32 { let x = d / (sigma * 1.41421356); let t = 1.0 / (1.0 + 0.47047 * abs(x)); let e = 1.0 - (0.3480242 * t - 0.0958798 * t * t + 0.7478556 * t * t * t) * exp(-x * x); return 0.5 - 0.5 * sign(x) * e; }
@@ -68,14 +81,19 @@ fn over(top: vec4f, under: vec4f) -> vec4f { return top + under * (1.0 - top.a);
     var c = vec4f(0.0);
     if (inside > 0.0) {
         let d = lens(min(sd, 0.0), n.high, n.amount);
-        let at = (o.at.xy - d * slope(p, half, min(r * 1.5, min(half.x, half.y)))) / u.size;
+        var way = slope(p, half, min(r * 1.5, min(half.x, half.y)));
+        // what is read on it has depth: its bend leans away from the middle too
+        if (n.thick > 0.5) { way += normalize(p + 0.001); way /= max(length(way), 0.0001); }
+        let at = (o.at.xy - d * way) / u.size;
         var g: vec3f;
         if (n.thick > 0.5) { g = textureSampleLevel(blurrier, smp, at, 0.0).rgb; } else { g = textureSampleLevel(blurred, smp, at, 0.0).rgb; }
-        g = mix(vivid(g), n.fill.rgb, n.fill.a);
+        g = vivid(g);
+        if (n.thick > 0.5) { g = quiet(g, u.dark, 0.30); }
+        g = mix(g, n.fill.rgb, n.fill.a);
         // the lit edge: strongest where it faces the light at 45 degrees
         let w = 0.5 * u.scale;
         let edge = clamp(w + 0.5 + sd, 0.0, 1.0) * 0.6 + 0.4 * clamp(1.0 + sd / (w * 3.0), 0.0, 1.0);
-        g += 0.5 * n.rim * edge * abs(dot(slope(p, half, r), vec2f(0.70710678)));
+        if (n.thick > 0.5) { g += 0.38 * n.rim * edge; } else { g += 0.5 * n.rim * edge * abs(dot(slope(p, half, r), vec2f(0.70710678))); }
         if (n.lit.y > 0.0) { let far = min(half.x, half.y) * 3.0; g += n.lit.y * (0.08 + 0.15 * (1.0 - smoothstep(far * 0.5, far, distance(o.at.xy, vec2f(n.lit.x, mid.y))))); }
         c = vec4f(min(g, vec3f(1.0)) * inside, inside);
     }
@@ -163,6 +181,8 @@ fn shape(p: vec2f) -> f32 {
     let h = max(k - abs(a - b), 0.0) / k;
     return min(a, b) - h * h * k * 0.25;
 }
+// `blurred`: hardly blurred, for glass on its way; `blurrier`: for glass that rests and is read
+fn through(at: vec2f, loose: f32) -> vec3f { return mix(textureSampleLevel(blurrier, smp, at, 0.0).rgb, textureSampleLevel(blurred, smp, at, 0.0).rgb, loose); }
 @fragment fn goo(o: Out) -> @location(0) vec4f {
     let p = o.at.xy; let e = 1.0;
     let s = shape(p);
@@ -174,14 +194,57 @@ fn shape(p: vec2f) -> f32 {
     let shadow = 0.34 * haze(shape(p - vec2f(0.0, 8.0 * u.scale)), 22.0 * 0.57735 * u.scale) * (1.0 - inside);
     var c = vec4f(0.0);
     if (inside > 0.0) {
-        let d = lens(min(s, 0.0), 20.0 * u.scale, 34.0 * u.scale);
-        var k = mix(vivid(textureSampleLevel(blurrier, smp, (p - d * g) / u.size, 0.0).rgb), u.menu_fill.rgb, u.menu_fill.a);
-        let t = clamp((p.y - u.room.x) / max(u.room.y - u.room.x, 1.0), 0.0, 1.0);
-        let lit = select(mix(0.10, 0.20, t * 2.0 - 1.0), mix(0.34, 0.10, t * 2.0), t < 0.5);
-        k = mix(k, vec3f(1.0), lit * clamp(0.5 * u.scale + 0.5 + sd, 0.0, 1.0));
+        let loose = u.way.x;
+        // at rest it has the depth of a sheet; on its way it bends as the clear button does
+        var n = g + (1.0 - loose) * normalize(p - u.menu.xy + 0.001);
+        n /= max(length(n), 0.0001);
+        let t = clamp(1.0 + s / u.rim.x, 0.0, 1.0);
+        let d = (1.0 - sqrt(max(1.0 - t * t, 0.0))) * u.rim.y;
+        // on its way the edge splits the light a little
+        let part = 0.22 * loose;
+        let mid = through((p - d * n) / u.size, loose);
+        var k = vec3f(through((p - d * (1.0 + part) * n) / u.size, loose).r, mid.g, through((p - d * (1.0 - part) * n) / u.size, loose).b);
+        k = quiet(vivid(k), u.dark, mix(0.30, 0.45, loose));
+        k = mix(k, u.menu_fill.rgb, u.menu_fill.a * (1.0 - loose));
+        // the lit edge: even when it rests, and running along the shape by the way it faces while that changes
+        let lit = abs(dot(g, vec2f(0.70710678)));
+        let line = smoothstep(-1.4 * u.scale, -0.5 * u.scale, sd);
+        k += line * mix(mix(0.10, 0.44, u.dark), 0.14 + 0.62 * lit, loose) + t * t * t * (0.04 + 0.14 * lit) * loose;
+        k = clamp(k, vec3f(0.0), vec3f(1.0));
         c = vec4f(k * inside, inside);
     }
     return over(c, vec4f(0.0, 0.0, 0.0, shadow));
+}
+
+// ---- a control inside a page (the kit's `glassy`, Ground.kt): it cannot look through the page it is part of, but at the lights behind all of it
+struct Control { @builtin(position) at: vec4f, @location(0) @interpolate(flat) rect: vec4f, @location(1) @interpolate(flat) tint: vec4f, @location(2) @interpolate(flat) look: vec4f }
+// `look`: how round, how much of what is right under it still shows, how far it is pressed, how much of it is seen
+@vertex fn control_box(@builtin(vertex_index) v: u32, @location(0) rect: vec4f, @location(1) tint: vec4f, @location(2) look: vec4f) -> Control { return Control(place(mix(rect.xy - 1.0, rect.zw + 1.0, corner(v))), rect, tint, look); }
+fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
+fn hue(b: vec3f, s: vec3f) -> vec3f {
+    let n = min(min(s.r, s.g), s.b); let x = max(max(s.r, s.g), s.b);
+    let sat = max(max(b.r, b.g), b.b) - min(min(b.r, b.g), b.b);
+    var c = (s - n) / max(x - n, 0.0001) * sat;
+    let l = lum(b); c += l - lum(c);
+    let lo = min(min(c.r, c.g), c.b); let hi = max(max(c.r, c.g), c.b);
+    if (lo < 0.0) { c = l + (c - l) * l / max(l - lo, 0.0001); }
+    if (hi > 1.0) { c = l + (c - l) * (1.0 - l) / max(hi - l, 0.0001); }
+    return c;
+}
+@fragment fn control(o: Control) -> @location(0) vec4f {
+    let half = (o.rect.zw - o.rect.xy) * 0.5; let p = o.at.xy - (o.rect.xy + o.rect.zw) * 0.5;
+    let low = min(half.x, half.y); let r = min(o.look.x, low); let pressed = o.look.z;
+    let sd = box(p, half, r);
+    let g = slope(p, half, min(r * 1.5, low));
+    let t = clamp(1.0 + sd / min((12.0 + 8.0 * pressed) * u.scale, low), 0.0, 1.0);
+    let d = (1.0 - sqrt(1.0 - t * t)) * (24.0 + 12.0 * pressed) * u.scale;
+    var b = quiet(vivid(ground(o.at.xy - d * g)), u.dark, 0.34);
+    if (o.tint.a > 0.0) { b = mix(hue(b, o.tint.rgb), o.tint.rgb, 0.75); }
+    let lit = abs(dot(g, vec2f(0.70710678)));
+    let edge = smoothstep(-1.1 * u.scale, -0.5 * u.scale, sd) * (0.06 + (0.46 + 0.24 * pressed) * lit) + t * t * t * (0.03 + 0.12 * lit) * pressed;
+    b = min(b + edge, vec3f(1.0));
+    let a = clamp(0.5 - sd, 0.0, 1.0) * mix(1.0 - o.look.y, 1.0, clamp(edge * 3.0, 0.0, 1.0)) * o.look.w;
+    return vec4f(b * a, a);
 }
 
 // ---- blur: made smaller first, then once across and once down
