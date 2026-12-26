@@ -103,7 +103,9 @@ private fun Shell(store: Store, palettes: List<Palette>) {
     var bottom by remember { mutableIntStateOf(0) }
     val typing = WindowInsets.isImeVisible
     if (look.glass) LaunchedEffect(Unit) { GlassStage.open() }
-    BackHandler(store.canBack) { store.back() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // not every keyboard takes Back for itself: it goes first, and the words stay
+    BackHandler(store.canBack || typing) { if (typing) { keyboard?.hide(); nowhere.requestFocus() } else store.back() }
     CompositionLocalProvider(LocalMenus provides menus, LocalLayers provides layers) { Box(Modifier.fillMaxSize()) {
         // clearing the focus would only give it to the first field on the screen: it goes here instead
         Box(Modifier.size(0.dp).focusRequester(nowhere).focusable())
