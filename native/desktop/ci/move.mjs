@@ -42,11 +42,13 @@ publish('native-linux.yml', '2026.12.902', 'native-902');
 
 // ---- a desktop that asks for a password the way a machine with no password would
 fs.mkdirSync(`${DIR}/bin`); fs.writeFileSync(`${DIR}/bin/pkexec`, '#!/bin/sh\nexec sudo "$@"\n', { mode: 0o755 });
-const place = (n) => { for (const d of ['cfg', 'data', 'cache']) fs.mkdirSync(`${DIR}/${n}/${d}`, { recursive: true }); fs.mkdirSync(`${DIR}/${n}/run`, { recursive: true, mode: 0o700 }); return { ...process.env, PATH: `${DIR}/bin:${process.env.PATH}`, XDG_CONFIG_HOME: `${DIR}/${n}/cfg`, XDG_DATA_HOME: `${DIR}/${n}/data`, XDG_CACHE_HOME: `${DIR}/${n}/cache`, XDG_RUNTIME_DIR: `${DIR}/${n}/run` }; };
+const place = (n) => { for (const d of ['cfg', 'data', 'cache']) fs.mkdirSync(`${DIR}/${n}/${d}`, { recursive: true }); fs.mkdirSync(`${DIR}/${n}/run`, { recursive: true, mode: 0o700 }); return { ...process.env, PATH: `${DIR}/bin:${process.env.PATH}`, XDG_CONFIG_HOME: `${DIR}/${n}/cfg`, XDG_DATA_HOME: `${DIR}/${n}/data`, XDG_CACHE_HOME: `${DIR}/${n}/cache`, XDG_RUNTIME_DIR: `${DIR}/${n}/run`, TM_LOG: `${SHOTS}/native.txt` }; };
 const desk = (n, more = {}) => { fs.mkdirSync(`${DIR}/${n}/cfg/TurboMusic`, { recursive: true }); fs.writeFileSync(`${DIR}/${n}/cfg/TurboMusic/desktop.json`, JSON.stringify({ gpuMode: 'software', ...more })); };
 const start = (bin, env, ...args) => { const log = fs.openSync(`${SHOTS}/log.txt`, 'a'); fs.writeSync(log, `\n==== ${bin}\n`); const c = spawn(bin, ['--remote-debugging-port=9333', '--look-after', '5', ...args], { env, stdio: ['ignore', log, log], detached: true }); c.unref(); return c; };
+const quit = async () => { try { const v = await (await fetch('http://127.0.0.1:9333/json/version')).json(), w = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r, j) => { w.onopen = r; w.onerror = j; }); w.send(JSON.stringify({ id: 1, method: 'Browser.close' })); for (let i = 0; i < 15; i++) { await sleep(1); try { await fetch('http://127.0.0.1:9333/json/version'); } catch { return; } } } catch { /* not Electron, or gone */ } };
 const running = (what) => sh(`pgrep -f '${what}' || true`).split('\n').filter(Boolean);
-const stop = async () => { for (const p of [...running('[/]opt/TurboMusic/turbomusic'), ...running('[T]urboMusic.AppImage'), ...running('[.]mount_')]) try { process.kill(+p, 'SIGTERM'); } catch { /* gone */ } await sleep(4); for (const p of [...running('[/]opt/TurboMusic/turbomusic'), ...running('[.]mount_')]) try { process.kill(+p, 'SIGKILL'); } catch { /* gone */ } await sleep(1); };
+// the way a person closes it: the app itself is told, and it writes down what it knows. Its helpers only go after it: all at once, the settings of the last seconds were lost now and then.
+const stop = async () => { await quit(); for (const p of [...running('[/]opt/TurboMusic/turbomusic'), ...running('[T]urboMusic.AppImage'), ...running('[.]mount_')]) try { process.kill(+p, 'SIGTERM'); } catch { /* gone */ } await sleep(4); for (const p of [...running('[/]opt/TurboMusic/turbomusic'), ...running('[.]mount_')]) try { process.kill(+p, 'SIGKILL'); } catch { /* gone */ } await sleep(1); };
 const page = async (code) => {
   const t = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.type === 'page' && x.url.startsWith('http://127.0.0.1'));
   if (!t) throw new Error('no page');
@@ -128,16 +130,22 @@ for (const [name, more, prepare] of [['a server inside', { serverModule: true },
 // ---- 7. the AppImage
 sh('sudo dpkg -r turbomusic');
 check('taken away, the command goes too', sh('ls /usr/bin/turbomusic /opt/TurboMusic 2>/dev/null || true') === '');
-const app = `${DIR}/TurboMusic.AppImage`; fs.copyFileSync(`${FILES}/bridge.AppImage`, app); fs.chmodSync(app, 0o755);
-const env2 = place('image'); desk('image');
-start(app, env2, '--no-sandbox');
-await until('the AppImage opens', () => page('document.readyState === "complete" && !!window.turbomusicDesktop'), 60);
-await connect();
-await until('it finds the native app', async () => { const s = await state(); return s.status === 'ready' && s.version === '2026.12.902'; }, 90);
-await page('window.turbomusicDesktop.updates.install()').catch(() => null);
-await until('the file is the native app now', () => { const f = fs.readdirSync(DIR).filter((x) => x.endsWith('.AppImage')); return f.length === 1 && fs.statSync(`${DIR}/${f[0]}`).size === fs.statSync(`${FILES}/native-902.AppImage`).size; }, 60);
-await until('and runs', () => fs.existsSync(`${DIR}/image/cfg/turbomusic/settings.json`), 40);
-await sleep(3); shot('7-appimage'); await stop();
+// several times: once it did not start, and nobody knew why
+for (const n of ['image', 'image-2', 'image-3', 'image-4']) {
+  const at = `${DIR}/${n}-app`, app = `${at}/TurboMusic.AppImage`; fs.mkdirSync(at); fs.copyFileSync(`${FILES}/bridge.AppImage`, app); fs.chmodSync(app, 0o755);
+  const env2 = place(n); desk(n);
+  start(app, env2, '--no-sandbox');
+  await until(`${n}: the AppImage opens`, () => page('document.readyState === "complete" && !!window.turbomusicDesktop'), 60);
+  await connect();
+  await until(`${n}: it finds the native app`, async () => { const s = await state(); return s.status === 'ready' && s.version === '2026.12.902'; }, 90);
+  await page('window.turbomusicDesktop.updates.install()').catch(() => null);
+  await until(`${n}: the file is the native app now`, () => { const f = fs.readdirSync(at).filter((x) => x.endsWith('.AppImage')); return f.length === 1 && fs.statSync(`${at}/${f[0]}`).size === fs.statSync(`${FILES}/native-902.AppImage`).size; }, 60);
+  if (!await until(`${n}: and runs`, () => fs.existsSync(`${DIR}/${n}/cfg/turbomusic/settings.json`), 40)) {
+    console.log(sh(`ls -la ${at} ${DIR}/${n}/cfg ${DIR}/${n}/run; ps -eo pid,ppid,stat,lstart,args | grep -i '[t]urbomusic' | cut -c1-200; mount | grep -i appimage; sudo dmesg | tail -5; tail -20 ${SHOTS}/native.txt`));
+    console.log(sh(`cd ${at}; timeout 10 ./*.AppImage 2>&1 | head -30 || true`, { env: env2 }));
+  }
+  await sleep(3); shot(`7-${n}`); await stop();
+}
 
 home.kill();
 console.log(bad ? `${bad} went wrong` : 'all of it went well');

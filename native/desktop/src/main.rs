@@ -174,7 +174,14 @@ fn main() {
         if let Some(f) = word("--shot") { s.png(&f); }
         return;
     }
-    if once::there() { return; }
+    if let Some(f) = std::env::var_os("TM_LOG").and_then(|f| std::fs::File::options().create(true).append(true).open(f).ok()) {
+        use std::os::fd::IntoRawFd;
+        // started by another program that throws away what is said: it goes to this file
+        // SAFETY: both are open files of this process; the new one stays open for good
+        unsafe { libc::dup2(f.into_raw_fd(), 2); }
+        eprintln!("---- {VERSION}, started");
+    }
+    if once::there() { eprintln!("there is one already"); return; }
     let el = EventLoop::<Said>::with_user_event().build().unwrap_or_else(|e| { eprintln!("There is no desktop to open a window on: {e}"); std::process::exit(1) });
     if args.iter().any(|a| a == "--times") { times::ALOUD.store(true, std::sync::atomic::Ordering::Relaxed); }
     let mut shell = Shell { live: None, proxy: el.create_proxy(), start, times: args.iter().any(|a| a == "--times"), next: None, drawn: 0 };
