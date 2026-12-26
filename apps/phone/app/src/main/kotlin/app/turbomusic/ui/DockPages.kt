@@ -57,10 +57,9 @@ fun dock(set: String = Prefs.dock): List<String> {
     return v
 }
 
-/** A finger that rests on it opens `then`; what lies below no longer gets that finger. `tapped`: a short press, and how far along it was (0 to 1). */
+/** A finger that rests on it opens `then`; what lies below no longer gets that finger. */
 @Composable
-fun Modifier.rested(tapped: (Float) -> Unit, then: () -> Unit): Modifier {
-    val tap by rememberUpdatedState(tapped)
+fun Modifier.rested(then: () -> Unit): Modifier {
     val rest by rememberUpdatedState(then)
     return pointerInput(Unit) { awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -68,7 +67,7 @@ fun Modifier.rested(tapped: (Float) -> Unit, then: () -> Unit): Modifier {
             while (true) {
                 val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                 if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) break
-                if (!c.pressed) { tap(down.position.x / size.width); break }
+                if (!c.pressed) break
             }
             true
         }
