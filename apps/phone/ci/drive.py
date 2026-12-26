@@ -129,12 +129,15 @@ adb("shell", "input", "swipe", str(row[0]), str(row[1]), str(row[0]), str(row[1]
 check("the handle moves a song and opens nothing", not on_screen("Remove from the queue"))
 back()
 tap("Maren Holt", wait=3); shot("16-artist"); swipe((540, 1700), (540, 500)); shot("17-artist-below")
+# the songs clear of the player bar, and a queue that does not move on by itself meanwhile
+swipe((540, 1500), (540, 900), 900); adb("shell", "cmd", "media_session", "dispatch", "pause"); time.sleep(2)
 hold(find("Neon Season", exact=False)); tap("Play next")
 hold(find("Quiet Summers")); tap("Play next")
 hold(find("Signal Rooms")); tap("Play last")
 tap("Queue", wait=3); shot("17-queue-lineups")
 check("songs put at the front of the queue are one lineup from the artist", on_screen("LINEUP · FROM ARTIST:", exact=False))
 tap("LINEUP · FROM ALBUM:", exact=False); shot("17-queue-folded"); tap("LINEUP · FROM ALBUM:", exact=False); back()
+adb("shell", "cmd", "media_session", "dispatch", "play"); time.sleep(2)
 tap("Home", wait=2); shot("18-home-playing")
 # pulled up with the finger, and down again
 bar = find("Queue"); swipe((bar[0] - 600, bar[1]), (bar[0] - 600, bar[1] - 1100), 500); shot("18-pulled-up")
