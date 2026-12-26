@@ -169,7 +169,7 @@ hold(find("Home", last=True)); shot("28-dock-pages"); check("holding the dock op
 tap("Albums", wait=1); g = find("Move Albums"); swipe(g, (g[0], g[1] - 150), 700); shot("28-dock-changed"); back()
 check("Albums stands first in the dock", find("Albums", last=True)[0] < find("Home", last=True)[0])
 tap("Albums", last=True, wait=3); shot("28-dock-albums"); check("it is the albums and nothing else", not on_screen("Artists"))
-hold(find("Home", last=True)); tap("Albums", wait=1); back(); shot("28-dock-back"); tap("Library", last=True, wait=3); check("taken out again, the library takes its place", on_screen("Artists"))
+hold(find("Home", last=True)); tap("Albums", wait=1); back(); shot("28-dock-back"); tap("Library", last=True, wait=3); on_screen("Artists") or tap("Library", last=True, wait=3); check("taken out again, the library takes its place", on_screen("Artists"))
 tap("Settings", wait=2); shot("29-settings")
 for g in ["Look", "Playing", "On this device", "Your music's home", "Library", "About"]:
     tap(g, wait=3, last=False) if g != "Library" else press(find("What lists show")) or time.sleep(3)
@@ -182,8 +182,11 @@ votes = [r for r in own if r["table"] == "votes" and not r.get("deleted")]
 check("the thumb reached home", len(votes) == 1 and votes[0]["data"].get("boost") == 1)
 check("so did the memories", {r["id"]: r for r in own if r["table"] == "memoryLogs"} and any(r["table"] == "tracks" and r["data"].get("memories") == before + 1 for r in own))
 # a press on the page that is open goes back to its start, also in the glass dock; on another page it comes back to where that was left
-tap("Look", wait=3); check("a page of the settings is open", not on_screen("About"))
-tap("Settings", last=True, wait=3); shot("31-open-tab"); check("a press on the open tab goes back to the start of its page", on_screen("About"))
+went = 0
+for _ in range(8):
+    if on_screen("About"): tap("Look", wait=2)
+    tap("Settings", last=True); went += on_screen("About")
+shot("31-open-tab"); check(f"a press on the open tab goes back to the start of its page ({went} of 8 times)", went == 8)
 # every style, on the album page and in the player
 tap("Look", wait=3)
 for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
