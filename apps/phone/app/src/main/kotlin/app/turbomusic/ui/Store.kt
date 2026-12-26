@@ -65,7 +65,7 @@ data class Place(val kind: String, val id: String = "", val title: String = "") 
 
 /** A page that is open, with what is in the search field on it. Going back finds both as they were. */
 @Stable
-class Entry(val place: Place, val tab: Int, val depth: Int) {
+class Entry(val place: Place, val tab: String, val depth: Int) {
     var words by mutableStateOf(TextFieldValue(""))
     /** filters picked from the suggestions, by their label */
     val chips = mutableStateListOf<Pair<String, JSONObject>>()
@@ -80,10 +80,15 @@ class Entry(val place: Place, val tab: Int, val depth: Int) {
 class Said(val text: String, val undo: (() -> Unit)? = null)
 
 class Store : ViewModel() {
-    private val roots = listOf(Place("home"), Place("library"), Place("settings"))
-    var tab by mutableIntStateOf(0); private set
-    private val stacks = roots.mapIndexed { n, p -> mutableStateListOf(Entry(p, n, 0)) }
-    val here get() = stacks[tab].last()
+    private var asked by mutableStateOf(dock().first())
+    /** the open place of the dock; one that was taken out of it gives way to the library, or to the first */
+    val tab: String get() = dock().let { d -> if (asked in d) asked else if ("library" in d) "library" else d.first() }
+    // a list that has its own place is the library's page, held to that list
+    private val stacks = PAGES.associate { (p, _) -> p to mutableStateListOf(Entry(if (p in LISTS) Place("library", p) else Place(p), p, 0)) }
+    private val pages get() = stacks.getValue(tab)
+    val here get() = pages.last()
+    /** the sheet that chooses the dock's pages */
+    var docking by mutableStateOf(false)
     val place get() = here.place
     /** goes up when the dock is pressed on the page that is open already: it goes to its top */
     var tops by mutableIntStateOf(0)
@@ -130,11 +135,11 @@ class Store : ViewModel() {
     }
     private fun read() = Core.get("status")!!.let { Status(it.optString("text"), it.optBoolean("reading"), it.optInt("waiting"), it.optBoolean("paired"), it.optBoolean("here"), it.optInt("turn"), it.optInt("songs"), it.optInt("albums")) }
 
-    fun go(to: Place) { full = false; queue = false; info = null; if (to != place || here.results) stacks[tab].add(Entry(to, tab, here.depth + 1)) }
-    fun visit(t: Int) { val s = stacks[t]; if (t != tab) tab = t else if (s.size > 1) s.removeRange(1, s.size) else if (here.searching) here.clear() else tops++ }
+    fun go(to: Place) { full = false; queue = false; info = null; if (to != place || here.results) pages.add(Entry(to, tab, here.depth + 1)) }
+    fun visit(t: String) { val s = stacks.getValue(t); if (t != tab) asked = t else if (s.size > 1) s.removeRange(1, s.size) else if (here.searching) here.clear() else tops++ }
     /** false: there is nothing left to go back from */
-    val canBack get() = here.searching || here.depth > 0 || tab != 0
-    fun back() { val e = here; if (e.whole != null) e.whole = null else if (e.searching) e.clear() else if (e.depth > 0) stacks[tab].removeAt(stacks[tab].lastIndex) else tab = 0 }
+    val canBack get() = here.searching || here.depth > 0 || tab != dock().first()
+    fun back() { val e = here; if (e.whole != null) e.whole = null else if (e.searching) e.clear() else if (e.depth > 0) pages.removeAt(pages.lastIndex) else asked = dock().first() }
 
     fun tell(op: String, q: JSONObject = JSONObject(), then: (JSONObject?) -> Unit = {}) { viewModelScope.launch { then(withContext(Dispatchers.IO) { Core.get(op, q) }) } }
     fun sync() { if (status.paired) tell("sync") }

@@ -48,6 +48,8 @@ object Prefs {
     var makeRoom by on(false)
     var hideVault by on(true)
 
+    /** the pages in the dock, in order (see `DockPages.kt`) */
+    var dock by text("home library settings")
     var libraryList by text("albums")
     /** how a list of the library is shown: `sort`, `desc`, `covers`, `hidden` */
     fun shown(list: String, key: String, other: String): String = p.getString("list.$list.$key", other) ?: other

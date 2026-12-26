@@ -83,6 +83,7 @@ private fun topics(store: Store, palettes: List<Palette>, context: Context): Lis
             Text("${((0.75f + v * 0.6f) * 20).roundToInt() * 5} %", Modifier.width(52.dp), style = MaterialTheme.typography.bodyMedium)
         }
     },
+    Topic("look", "Dock", "pages order bottom bar tabs places navigation") { KButton("Choose its pages") { store.docking = true } },
     Topic("look", "Touch", "vibration haptics tick feedback") { Toggle("Vibrate when something is pressed", Prefs.haptics) { Prefs.haptics = it } },
 
     Topic("playing", "When another list is played", "queue replace set aside new list") { Choices(listOf(false, true), Prefs.replaces, { if (it) "It takes the place of the one before" else "The one before plays after it" }) { Prefs.replaces = it } },

@@ -296,7 +296,7 @@ private fun Modifier.fades() = graphicsLayer { compositingStrategy = Compositing
 
 @Composable
 private fun Lyrics(store: Store, s: Song) {
-    val a by produceState<JSONObject?>(null, store.lyricsTurn) { value = withContext(Dispatchers.IO) { Core.get("lyrics", json("id" to s.id, "seconds" to Deck.length / 1000.0)) } }
+    val a by produceState<JSONObject?>(null, store.lyricsTurn) { val seconds = Deck.length / 1000.0; value = withContext(Dispatchers.IO) { Core.get("lyrics", json("id" to s.id, "seconds" to seconds)) } }
     val lines = remember(a) { a?.optJSONArray("lines")?.let { x -> List(x.length()) { n -> x.getJSONArray(n).let { it.getDouble(0) to it.getString(1) } } }.orEmpty() }
     val big = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold)
     when (a?.optString("state")) {

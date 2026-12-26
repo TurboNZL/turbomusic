@@ -89,8 +89,6 @@ private fun Modifier.ticks(): Modifier {
     }
 }
 
-private val DOCK = listOf(DockItem(R.drawable.ic_house, "Home"), DockItem(R.drawable.ic_library, "Library"), DockItem(R.drawable.ic_settings, "Settings"))
-
 @Composable
 private fun Shell(store: Store, palettes: List<Palette>) {
     val behind = rememberLayerBackdrop()
@@ -118,7 +116,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
             // a place slides in from the side it has in the dock, a page from the right; going back runs the other way
             AnimatedContent(e to e.results, label = "page", transitionSpec = {
                 val (a, b) = initialState.first to targetState.first
-                val right = if (a.tab != b.tab) b.tab > a.tab else b.depth > a.depth
+                val right = if (a.tab != b.tab) dock().let { it.indexOf(b.tab) > it.indexOf(a.tab) } else b.depth > a.depth
                 if (a === b) fadeIn(spring(stiffness = 1500f)) togetherWith fadeOut(spring(stiffness = 1500f))
                 else (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) { if (right) it / 5 else -it / 5 } + fadeIn()) togetherWith fadeOut(spring(stiffness = 1500f))
             }) { (entry, results) ->
@@ -148,13 +146,20 @@ private fun Shell(store: Store, palettes: List<Palette>) {
             // with the keyboard up, what you are looking for gets the room
             if (!typing) {
                 Deck.now?.let { PlayerBar(store, it, behind) }
-                Dock(DOCK, store.tab, behind) { store.visit(it) }
+                val places = dock()
+                val feel = LocalHapticFeedback.current
+                // a finger that rests on the dock chooses its pages. The glass had begun to follow it: the bar starts afresh, on the page that is open.
+                var held by remember { mutableIntStateOf(0) }
+                Box(Modifier.rested { feel.performHapticFeedback(HapticFeedbackType.LongPress); store.docking = true; held++ }) {
+                    key(held) { Dock(places.map { p -> PAGES.first { it.first == p }.second }, places.indexOf(store.tab), behind) { n -> if (!store.docking) places.getOrNull(n)?.let(store::visit) } }
+                }
             }
         }
         FullPlayer(store)
         store.info?.let { InfoSheet(store, it) }
         if (store.queue && !store.full) QueueSheet(store)
         if (store.timing) TimingSheet(store)
+        if (store.docking) DockSheet(store)
         LayerHost(layers, behind)
         MenuHost(menus, behind)
     } }
@@ -170,14 +175,14 @@ private fun Search(store: Store, behind: LayerBackdrop, nowhere: FocusRequester,
     var focused by remember { mutableStateOf(false) }
     var offers by remember { mutableStateOf(emptyList<Offer>()) }
     LaunchedEffect(e) { if (focused) nowhere.requestFocus() }
-    val list = if (e.place.kind == "library") Prefs.libraryList else null
+    val list = if (e.place.kind == "library") e.place.id.ifEmpty { Prefs.libraryList } else null
     LaunchedEffect(e, e.words.text, focused, list) {
         offers = if (!focused || e.place.kind == "settings" || e.words.text.isBlank()) emptyList()
             else withContext(Dispatchers.IO) { Core.list("suggest", json("words" to e.words.text, "list" to list)) }?.each { Offer(it.optString("label"), it.optString("text"), it.optJSONObject("chip")) }.orEmpty()
     }
     fun take(o: Offer) { if (o.chip != null) e.chips.add(o.chip.optString("key") + ": " + o.label to o.chip); e.words = TextFieldValue(o.text, TextRange(o.text.length)) }
     Column(modifier.statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val hint = when (e.place.kind) { "settings" -> "Search the settings"; "library" -> "Search " + listName(Prefs.libraryList).lowercase(); else -> "Search your music" }
+        val hint = when (e.place.kind) { "settings" -> "Search the settings"; "library" -> "Search " + listName(list!!).lowercase(); else -> "Search your music" }
         SearchBar(e.words, { e.words = it; if (it.text.isBlank()) e.whole = null }, hint, "Clear the search", behind, onFocus = { focused = it }, onSearch = {
             // a filter that was typed out counts as picked
             offers.firstOrNull()?.takeIf { it.chip != null }?.let(::take)

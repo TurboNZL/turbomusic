@@ -164,6 +164,12 @@ check("back closes the player", not on_screen("Place in the song"))
 tap("Search your music"); type_("harb"); shot("25-search"); back()
 shot("26-results")
 tap("Clear the search"); tap("Search your music"); type_("genre:in"); shot("27-suggestions"); tap("Indie", last=True, wait=3); back(); shot("28-filtered"); back()
+# held, the dock chooses its pages
+hold(find("Home", last=True)); shot("28-dock-pages"); check("holding the dock opens its pages", on_screen("Move Library"))
+tap("Albums", wait=1); g = find("Move Albums"); swipe(g, (g[0], g[1] - 150), 700); shot("28-dock-changed"); back()
+check("Albums stands first in the dock", find("Albums", last=True)[0] < find("Home", last=True)[0])
+tap("Albums", last=True, wait=3); shot("28-dock-albums"); check("it is the albums and nothing else", not on_screen("Artists"))
+hold(find("Home", last=True)); tap("Albums", wait=1); back(); check("taken out again, the library takes its place", on_screen("Artists")); shot("28-dock-back")
 tap("Settings", wait=2); shot("29-settings")
 for g in ["Look", "Playing", "On this device", "Your music's home", "Library", "About"]:
     tap(g, wait=3, last=False) if g != "Library" else press(find("What lists show")) or time.sleep(3)
