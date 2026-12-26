@@ -226,7 +226,27 @@ No server words (port, token, relay) unless the person opens the details.
 - **Page plugins** are React components today. In the native apps a plugin describes its page with the shared parts, and its JavaScript runs in the shared plugin engine. That engine is in TurboViewer now and moves to turboengine first.
 
 ## Where everything lives
-The target is everything the Electron app does, with the calm of the trial (owner, 2026-12-25). This map comes from reading every page, menu, dialog and setting of the web client that Electron shows (`c881ffd`). The phone and the desktop share it. **Decided by the TurboMusic session; the owner has not seen it yet and may move anything.**
+The target is everything the Electron app does, with the calm of the trial (owner, 2026-12-25). This map comes from reading every page, menu, dialog and setting of the web client that Electron shows (`c881ffd`). The phone and the desktop share it. **The owner answered it on 2026-12-26; where this section says otherwise, "The owner's answers" wins.**
+
+### The owner's answers (2026-12-26)
+- **Playbar dock:** it is not there at all when no song is loaded. Its volume is a slider that is always open; the button that turns into a slider stays in the full-screen player.
+- **Thumbs, rating and memories belong on the playbar** when there is room: thumb down, rating badge, thumb up in one row, and the memories counter stacked above it, both blocks the same width. Where there is no good spot (a phone, a narrow window) thumbs and memories are in the song's menu, thumbs only when that menu was opened from the playbar. The full-screen player has them too.
+- **Rating badge:** the web app's badge (`Rating.tsx`, `AvgChip.tsx`: star, number in its band's colour, small count, one size everywhere), never plain text.
+- **Full-screen player by hand:** bring over what the web app does: scroll up or swipe up on the playbar opens it, swipe down closes it (`PlayerBar.tsx`, `NowPlaying.tsx`). It follows the finger.
+- **Lyrics/queue switch:** the owner asked whether the highlight should flow or snap. Proposal: it flows from one to the other when switching, and fades when the one that is on is pressed again. The owner judges it in the next build.
+- **Custom dock:** choosing which pages are in it and their order comes back.
+- **Library** as one page with sub-pages: yes, if it is done with care. **Discover and Notes** as shelves on Home: build it, then the owner judges.
+- **Left behind on purpose:** agreed, the screensaver included. No side bar, top bar or tool bar layouts, also not later.
+
+#### Lineups and the queue
+The owner's own definitions. The web app has them (`lib/queueGroups.ts`, `QueuePage`, `MiniQueue`); the trial and the first phone screens do not.
+- A **lineup** is a song or a group of songs from one source. The **queue** is every lineup, in the order they play.
+- **Play** makes a lineup the first one, and what was playing waits under it. **Play next** puts a lineup at the front. **Play last** puts it after everything, not after "what I queued".
+- Every heading reads **LINEUP · FROM ALBUM: Love Sick**: the kind of source in grey capitals, outside the link. The small queue leaves out the source's name so the heading stays on one line; the full queue shows it.
+- Every way of queueing carries its source. Neighbours with the same source are one lineup: "Play next, shuffled" from an artist is one lineup, not one for each song. Moving to another device keeps this.
+- Every lineup folds, and has its own Shuffle and Clear. An empty queue is one line.
+- Nobody "adds by hand": no "Queued by you", "Added by you", "Playing next", "Then", "Set aside" or "Waiting" anywhere.
+- The grouping and the headings are rules, so they belong in `native/core`, with vectors from the web app.
 
 ### Four levels
 | Level | What belongs there | Test |
@@ -258,7 +278,7 @@ Something that fits two levels goes in the lower one. Nothing is in two places o
 | Part | Holds | Does not hold |
 |---|---|---|
 | **Search** (top) | The field, with the filters as suggestions while typing (`artist:`, `era:`, `before:`, `has:` ...) | Back and forward buttons: the phone has a gesture, the desktop has the mouse buttons and Alt+arrows |
-| **Player bar** | Cover, title, artist, play, next, queue; wide windows add previous, the seek bar and the volume button | Rating, thumbs, info, a volume slider. Those are in the full-screen player |
+| **Player bar** | Cover, title, artist, play, next, queue; wide windows add previous, the seek bar, the volume slider (always open), and thumbs, rating badge and memories | Info. It is hidden when no song is loaded |
 | **Player bar, by hand** | Swipe up or click for the full-screen player, sideways for the next or previous song, hold for the song's menu | |
 | **Playing elsewhere** | "Playing on ..." under the title, only while it does | A device button that is always there |
 
@@ -322,8 +342,8 @@ Each of these has a replacement above or no use in a native app. **The owner can
 - The moving-in card for the old settings folder, and Chromium's graphics start-up options.
 - Check ratings: it goes when the TypeScript rating rules go.
 - The test switches for the glass kit's menus.
-- The screensaver in the full-screen player: its code is still there, but nothing in today's app turns it on. Its checklist row stays until the owner says whether they want it back.
-- Side bar, top bar and tool bar layouts: only the bottom dock at first. They were a choice in every look, so they come back in 3.3 if the owner still wants them.
+- The screensaver in the full-screen player: nothing in today's app turns it on (owner, 2026-12-26: gone).
+- Side bar, top bar and tool bar layouts: only the bottom dock (owner, 2026-12-26).
 
 ## Parity checklist
 From the pages, settings and server routes in the code. **P** phone, **D** desktop, **B** browser on the shared core. Tick a box only when it has been used on that platform, not when it compiles. When a feature is added anywhere, add its row in the same commit.
