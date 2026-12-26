@@ -181,6 +181,9 @@ check("only plays, thumbs and memories were written", all(r["table"] in ("playba
 votes = [r for r in own if r["table"] == "votes" and not r.get("deleted")]
 check("the thumb reached home", len(votes) == 1 and votes[0]["data"].get("boost") == 1)
 check("so did the memories", {r["id"]: r for r in own if r["table"] == "memoryLogs"} and any(r["table"] == "tracks" and r["data"].get("memories") == before + 1 for r in own))
+# a press on the page that is open goes back to its start, also in the glass dock; on another page it comes back to where that was left
+tap("Look", wait=3); check("a page of the settings is open", not on_screen("About"))
+tap("Settings", last=True, wait=3); shot("31-open-tab"); check("a press on the open tab goes back to the start of its page", on_screen("About"))
 # every style, on the album page and in the player
 tap("Look", wait=3)
 for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
