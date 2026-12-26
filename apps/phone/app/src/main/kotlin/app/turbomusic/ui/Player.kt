@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
@@ -399,7 +400,12 @@ private fun QueueList(store: Store) {
                     IconKey(R.drawable.ic_x, "Clear these songs", size = 40.dp, bare = true) { Deck.run("queue.clear", json("from" to l.part)) }
                 }
                 else ListRow(store, l.item, first = listOf(MenuItem("Remove from the queue", icon = R.drawable.ic_x) { Deck.run("queue.remove", where) }), end = {
-                    Box(Modifier.size(44.dp).pointerInput(l.key) { detectDragGestures(onDragStart = { held = l.key; shift = 0f }, onDragEnd = { drop() }, onDragCancel = { drop() }) { c, d -> c.consume(); shift += d.y; swap() } }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${l.item.title}", Modifier.size(19.dp), LocalPalette.current.muted) }
+                    Box(Modifier.size(44.dp).pointerInput(l.key) { awaitEachGesture {
+                        // the handle takes the finger at once: resting on it is not a long press on the row
+                        val down = awaitFirstDown(); down.consume()
+                        held = l.key; shift = 0f
+                        try { drag(down.id) { c -> val d = c.positionChange().y; c.consume(); shift += d; swap() } } finally { drop() }
+                    } }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${l.item.title}", Modifier.size(19.dp), LocalPalette.current.muted) }
                 }) { Deck.run("queue.jump", where) }
             }
         }
