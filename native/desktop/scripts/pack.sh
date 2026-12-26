@@ -62,7 +62,7 @@ X
   dpkg-deb -Zxz --root-owner-group --build "$d" "$out/$n-$v.deb";;
 appimage)
   # needs appimagetool on the path
-  d=$(mktemp -d); trap 'rm -r "$d"' EXIT
+  d=$(mktemp -d); trap 'rm -r "$d"' EXIT; chmod 755 "$d"
   install -Dm755 target/desktop/turbomusic "$d/turbomusic"
   install -Dm644 desktop/assets/icon.svg "$d/$n.svg"
   install -Dm644 ../LICENSE "$d/LICENSE"
