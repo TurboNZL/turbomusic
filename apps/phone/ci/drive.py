@@ -139,12 +139,14 @@ check("songs put at the front of the queue are one lineup from the artist", on_s
 tap("LINEUP · FROM ALBUM:", exact=False); shot("17-queue-folded"); tap("LINEUP · FROM ALBUM:", exact=False); back()
 adb("shell", "cmd", "media_session", "dispatch", "play"); time.sleep(2)
 tap("Home", wait=2); shot("18-home-playing")
+# the player blurs a whole screen in every picture; without a graphics card the emulator stops answering, so from here on its screen has a quarter of the points
+adb("shell", "wm", "size", "540x1200"); adb("shell", "wm", "density", "210"); time.sleep(8); no_crash("another screen size"); shot("18-small-screen")
 # pulled up with the finger, and down again
-bar = find("Queue"); swipe((bar[0] - 600, bar[1]), (bar[0] - 600, bar[1] - 1100), 500); shot("18-pulled-up")
-check("a finger pulls the player up", on_screen("Place in the song")); swipe((540, 700), (540, 1700), 400)
+bar = find("Queue"); swipe((bar[0] - 300, bar[1]), (bar[0] - 300, bar[1] - 550), 500); shot("18-pulled-up")
+check("a finger pulls the player up", on_screen("Place in the song")); swipe((270, 350), (270, 850), 400)
 check("and down again", not on_screen("Place in the song"))
 # the bar's song
-bar = find("Queue"); press((bar[0] - 600, bar[1])); time.sleep(3); shot("19-player")
+bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot("19-player")
 tap("Lyrics", wait=9); shot("20-lyrics")
 time.sleep(4); shot("21-lyrics-later")
 tap("Queue", wait=3, last=True); shot("22-player-queue")
@@ -171,7 +173,7 @@ for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
     slug = style.lower()
     tap("Library", wait=3); shot(f"40-{slug}-library")
     tap("Songs", wait=2); shot(f"41-{slug}-songs"); tap("Albums", wait=2)
-    bar = find("Queue"); press((bar[0] - 600, bar[1])); time.sleep(3); shot(f"42-{slug}-player"); back()
+    bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"42-{slug}-player"); back()
     tap("Settings", wait=2)
 # closed and opened again: the song is still there
 adb("shell", "am", "force-stop", APP); time.sleep(1)
