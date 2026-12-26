@@ -260,18 +260,18 @@ private fun Thumb(state: LazyGridState, modifier: Modifier) {
 }
 
 /** What stays where it is while something in it is moved: the finger is measured against it. */
-class Still { internal var at: LayoutCoordinates? = null; val here: Modifier = Modifier.onPlaced { at = it } }
+class Ground { internal var at: LayoutCoordinates? = null; val here: Modifier = Modifier.onPlaced { at = it } }
 
 /**
  * A handle that moves what it is on, up and down in `list`. It takes the finger at once: resting on it is not a long press on the row. `moved` gets how far the
  * finger is from where it came down, and how far it went just now. The handle moves along with the finger, so its own measure of that is not to be trusted.
  */
 @Composable
-fun Modifier.grip(key: Any, list: Still, taken: () -> Unit, moved: (Float, Float) -> Unit, let: () -> Unit): Modifier {
+fun Modifier.grip(key: Any, list: Ground, taken: () -> Unit, moved: (Float, Float) -> Unit, let: () -> Unit): Modifier {
     val take by rememberUpdatedState(taken)
     val move by rememberUpdatedState(moved)
     val drop by rememberUpdatedState(let)
-    val own = remember { Still() }
+    val own = remember { Ground() }
     return then(own.here).pointerInput(key) {
         fun along(c: PointerInputChange): Float? { val (a, b) = (list.at ?: return null) to (own.at ?: return null); return if (a.isAttached && b.isAttached) a.localPositionOf(b, c.position).y else null }
         awaitEachGesture {

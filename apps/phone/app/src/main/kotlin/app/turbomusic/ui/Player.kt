@@ -424,7 +424,7 @@ private fun QueueList(store: Store) {
             if (went != 0f) { shift += went; swap() }
         }
     }
-    val list = remember { Still() }
+    val list = remember { Ground() }
     LazyColumn(Modifier.fillMaxWidth().then(list.here), state, PaddingValues(bottom = 20.dp)) {
         items(lines.size, { lines[it].key }) { n ->
             val l = lines[n]

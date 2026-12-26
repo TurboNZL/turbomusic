@@ -89,7 +89,7 @@ fun DockSheet(store: Store) = Sheet({ store.docking = false }, "Dock") {
     var from by remember { mutableFloatStateOf(0f) }
     fun move(page: String, to: Int) { if (to in now.indices && now.indexOf(page) != to) { Prefs.dock = now.toMutableList().apply { remove(page); add(to, page) }.joinToString(" "); feel.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-    val list = remember { Still() }
+    val list = remember { Ground() }
     Box(Modifier.fillMaxWidth().height(high * all.size).then(list.here)) {
         for ((id, page) in PAGES) key(id) {
             val at = all.indexOf(id)
