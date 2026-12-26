@@ -3932,6 +3932,7 @@ dependencies = [
 name = "turbomusic-desktop"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "bytemuck",
  "cpal",
  "egui",
@@ -3940,11 +3941,13 @@ dependencies = [
  "image",
  "pollster 0.4.0",
  "serde_json",
+ "sha2",
  "souvlaki",
  "symphonia",
  "symphonia-adapter-libopus",
  "turbomusic-client",
  "turbomusic-core",
+ "ureq",
  "wgpu",
  "winit",
  "zbus",

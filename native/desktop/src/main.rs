@@ -13,10 +13,12 @@ mod gpu;
 mod icons;
 mod kit;
 mod mood;
+mod once;
 mod media;
 mod player;
 mod resample;
 mod shot;
+mod update;
 mod wheel;
 mod ui;
 
@@ -33,7 +35,7 @@ pub const NAME: &str = match option_env!("TM_NAME") { Some(n) => n, None => "tur
 pub const TITLE: &str = match option_env!("TM_TITLE") { Some(n) => n, None => "TurboMusic Next" };
 pub const VERSION: &str = match option_env!("TM_VERSION") { Some(n) => n, None => "made by hand" };
 
-enum Said { Draw(Instant), Media(souvlaki::MediaControlEvent), Reader(egui_winit::accesskit_winit::Event) }
+enum Said { Draw(Instant), /** started a second time */ Front, Media(souvlaki::MediaControlEvent), Reader(egui_winit::accesskit_winit::Event) }
 impl From<egui_winit::accesskit_winit::Event> for Said { fn from(e: egui_winit::accesskit_winit::Event) -> Said { Said::Reader(e) } }
 
 struct Live { window: Arc<Window>, surface: wgpu::Surface<'static>, config: wgpu::SurfaceConfiguration, paint: glass::Painter, input: egui_winit::State, view: ui::View, app: app::App, media: Option<media::Media>, hidden: bool }
@@ -92,7 +94,10 @@ impl ApplicationHandler<Said> for Shell {
         let side = device.limits().max_texture_dimension_2d as usize;
         let mut input = egui_winit::State::new(ctx.clone(), egui::ViewportId::ROOT, &window, Some(window.scale_factor() as f32), window.theme(), Some(side));
         input.init_accesskit(el, &window, self.proxy.clone());
-        let app = app::App::new(&ctx, true);
+        let mut app = app::App::new(&ctx, true);
+        app.updates.start();
+        let proxy = self.proxy.clone();
+        once::listen(move || { let _ = proxy.send_event(Said::Front); });
         let view = ui::View::new(&ctx, &app);
         let c = ctx.clone();
         calm::follow(Arc::new(move || c.request_repaint()));
@@ -127,6 +132,7 @@ impl ApplicationHandler<Said> for Shell {
         let Some(live) = self.live.as_mut() else { return };
         match e {
             Said::Draw(t) => self.next = Some(self.next.map_or(t, |n| n.min(t))),
+            Said::Front => { live.window.set_minimized(false); live.window.focus_window(); }
             Said::Media(e) => match media::obey(&mut live.app, e) { Some(front) => { if front { live.window.set_minimized(false); live.window.focus_window(); } self.next = Some(Instant::now()); } None => { live.app.write_settings(); el.exit(); } },
             Said::Reader(e) => {
                 use egui_winit::accesskit_winit::WindowEvent as R;
@@ -138,6 +144,7 @@ impl ApplicationHandler<Said> for Shell {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         let Some(live) = self.live.as_mut() else { return };
+        if live.app.updates.state() == update::State::Again { live.app.write_settings(); once::leave(); live.app.updates.again(); return el.exit(); }
         match self.next {
             Some(t) if t <= Instant::now() => {
                 self.next = None;
@@ -159,6 +166,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let word = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
     if args.iter().any(|a| a == "--help" || a == "-h") { return println!("TurboMusic. Start it without anything. --times prints how long loading takes. --shot: see src/shot.rs."); }
+    if args.iter().any(|a| a == "--version") { return println!("{VERSION}"); }
     if let Some(steps) = word("--steps").or_else(|| word("--shot").map(|_| "wait 2".into())) {
         let size = word("--size").and_then(|s| s.split_once('x').and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?]))).unwrap_or([1180.0, 760.0]);
         let mut s = shot::Shot::new(size, word("--scale").and_then(|s| s.parse().ok()).unwrap_or(1.0), word("--palette"), args.iter().any(|a| a == "--keep"));
@@ -166,6 +174,7 @@ fn main() {
         if let Some(f) = word("--shot") { s.png(&f); }
         return;
     }
+    if once::there() { return; }
     let el = EventLoop::<Said>::with_user_event().build().unwrap_or_else(|e| { eprintln!("There is no desktop to open a window on: {e}"); std::process::exit(1) });
     if args.iter().any(|a| a == "--times") { times::ALOUD.store(true, std::sync::atomic::Ordering::Relaxed); }
     let mut shell = Shell { live: None, proxy: el.create_proxy(), start, times: args.iter().any(|a| a == "--times"), next: None, drawn: 0 };

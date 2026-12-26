@@ -129,6 +129,8 @@ export interface TurboMusicDesktop {
   onWindowState?(cb: (maximized: boolean) => void): () => void;
   /** the Cloudflare Access service token for the library server: the main process adds it to every request to that address */
   setAccess?(serverUrl: string, id: string, secret: string): void;
+  /** what the native app that will take this one's place should find ('' = nothing), and whether it may (lib/handover.ts) */
+  handover?(json: string, sent: boolean): void;
   chooseLibraryFolder(): Promise<string | null>;
   showLibraryFolder(): Promise<void>;
   /** Discord Rich Presence (the app's main process talks to the local Discord client) */

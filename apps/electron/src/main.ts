@@ -1,3 +1,4 @@
+import { mayMove, writeHandover } from './nativeMove.ts';
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron';
 import { makeRule, withAccess, type AccessRule } from './accessHeaders.ts';
 import { dirname, join } from 'node:path';
@@ -252,6 +253,12 @@ ipcMain.handle('turbomusic:update-has-token', () => !!loadUpdateToken(userData()
 ipcMain.handle('turbomusic:update-set-token', (_e, t: unknown) => { const v = typeof t === 'string' ? t.trim() : ''; saveUpdateToken(userData(), v); updates.setToken(v); });
 ipcMain.handle('turbomusic:update-state', () => updates.state);
 ipcMain.handle('turbomusic:update-check', () => updates.check());
+// what the native app finds when it takes this one's place, and whether it may (nativeMove.ts)
+ipcMain.on('turbomusic:handover', (_e, json: unknown, sent: unknown) => {
+  let written = false;
+  try { written = writeHandover(userData(), json); } catch (e) { console.warn(`[turbomusic] the settings for the native app could not be written: ${(e as Error).message}`); }
+  updates.mayMove = written && mayMove({ platform: process.platform, arch: process.arch, edition, serverModule: serverModuleOn(loadDesktopConfig(userData()).serverModule), sent: sent === true });
+});
 ipcMain.on('turbomusic:update-install', () => updates.install());
 ipcMain.on('turbomusic:window', (e, action: string) => {
   const w = BrowserWindow.fromWebContents(e.sender);

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('turbomusicDesktop', {
   setServerModule: (on: boolean) => ipcRenderer.invoke('turbomusic:server-module', on) as Promise<boolean>,
   chooseLibraryFolder: () => ipcRenderer.invoke('turbomusic:choose-folder') as Promise<string | null>,
   setAccess: (serverUrl: string, id: string, secret: string) => ipcRenderer.send('turbomusic:access', serverUrl, id, secret),
+  handover: (json: string, sent: boolean) => ipcRenderer.send('turbomusic:handover', json, sent),
   setPresence: (p: unknown) => ipcRenderer.send('turbomusic:presence', p),
   getDiscord: () => ipcRenderer.invoke('turbomusic:discord-get') as Promise<unknown>,
   setDiscord: (patch: unknown) => ipcRenderer.invoke('turbomusic:discord-set', patch) as Promise<unknown>,

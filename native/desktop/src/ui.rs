@@ -21,10 +21,12 @@ use turbomusic_client::{pages, times};
 use turbomusic_core::queue::Source;
 
 #[derive(Clone)]
-pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool), Thumb(String, bool), Remember(String, i32), Order(&'static str), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str) }
+pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool), Thumb(String, bool), Remember(String, i32), Order(&'static str), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str) }
 #[derive(Clone)]
 pub struct Item { label: String, icon: Option<&'static str>, on: bool, act: Act }
 fn item(label: &str, icon: &'static str, act: Act) -> Item { Item { label: label.into(), icon: Some(icon), on: false, act } }
+/// Editing and all else that is not here yet, on this thing's page in the web app.
+fn web(app: &App, at: String) -> Option<Item> { app.set.server.is_some().then(|| item("Edit in the web app", ic::OUT, Act::Web(at))) }
 fn choice(label: &str, on: bool, act: Act) -> Item { Item { label: label.into(), icon: None, on, act } }
 
 struct Menu { goo: Goo, worn: Id, face: Option<&'static str>, title: String, items: Vec<Item>, back: Option<Id>, fresh: bool }
@@ -233,6 +235,7 @@ impl View {
             Act::Flip(d) if self.page == Page::Songs => app.set.song_down = d,
             Act::Order(o) => { if app.set.sort != o { app.set.down = matches!(o, "released" | "rating" | "tracks"); } app.set.sort = o.into(); }
             Act::Flip(d) => app.set.down = d,
+            Act::Web(at) => app.web(&at),
             Act::Preset(i) => app.bands(eq::PRESETS[i].1),
             Act::Motion(m) => app.set.motion = m.into(),
             Act::Drop(p, i) => app.clear(p, i, 1),
@@ -341,7 +344,7 @@ impl View {
                         if played { app.play_album(&id, None, false); }
                     }
                     if q.clicked() { self.open_album(ui.ctx(), &id); }
-                    self.context(ui, &q, &a.title, || vec![item("Play", ic::PLAY, Act::Album(id.clone(), false)), item("Shuffle", ic::SHUFFLE, Act::Album(id.clone(), true)), item("Play next", ic::PLAY_NEXT, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), true)), item("Play last", ic::PLAY_LAST, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), false)), item("Open", ic::DISC, Act::Open(id.clone()))]);
+                    self.context(ui, &q, &a.title, || { let mut v = vec![item("Play", ic::PLAY, Act::Album(id.clone(), false)), item("Shuffle", ic::SHUFFLE, Act::Album(id.clone(), true)), item("Play next", ic::PLAY_NEXT, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), true)), item("Play last", ic::PLAY_LAST, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), false)), item("Open", ic::DISC, Act::Open(id.clone()))]; v.extend(web(app, format!("/albums/{id}"))); v });
                 });
             }
             // what comes next: a screen and a quarter ahead, nearest first, and half a screen behind
@@ -424,7 +427,7 @@ impl View {
             kit::text(ui.painter(), pos2(x, y + 10.0), Align2::LEFT_CENTER, &under, 12.5, 400.0, k.p.muted, end - x - rw);
             kit::ring(ui, &k, &q, row.shrink(3.0), k.l.card - 9.0);
             let list = || Act::Song(ids.clone(), id.clone(), source.clone());
-            let items = || { let mut v = vec![item("Play", ic::PLAY, list()), item("Play next", ic::PLAY_NEXT, Act::Queue(vec![id.clone()], None, true)), item("Play last", ic::PLAY_LAST, Act::Queue(vec![id.clone()], None, false))]; if let Some(a) = t.album_id.clone().filter(|a| self.page != Page::Albums || self.album.as_ref() != Some(a)) { v.push(item("Go to album", ic::DISC, Act::Open(a))); } v };
+            let items = || { let mut v = vec![item("Play", ic::PLAY, list()), item("Play next", ic::PLAY_NEXT, Act::Queue(vec![id.clone()], None, true)), item("Play last", ic::PLAY_LAST, Act::Queue(vec![id.clone()], None, false))]; if let Some(a) = t.album_id.clone().filter(|a| self.page != Page::Albums || self.album.as_ref() != Some(a)) { v.push(item("Go to album", ic::DISC, Act::Open(a))); } v.extend(web(app, format!("/tracks?track={id}"))); v };
             let made = items();
             let more = self.menu_key(ui, pos2(row.right() - 24.0, y), 36.0, ic::MORE, &format!("More for {}", t.title));
             if more.clicked() { self.from_key(&more, ic::MORE, false, &t.title, made); } else { self.context(ui, &q, &t.title, || made); }
@@ -478,7 +481,7 @@ impl View {
                 if play.clicked() { app.play_album(id, None, false); }
                 if mix.clicked() { app.play_album(id, None, true); }
                 let more = self.menu_key(ui, pos2(end + 8.0 + 22.0, y + 22.0), 44.0, ic::MORE, "More for this album");
-                if more.clicked() { self.from_key(&more, ic::MORE, false, &a.title, vec![item("Play next", ic::PLAY_NEXT, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), true)), item("Play last", ic::PLAY_LAST, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), false))]); }
+                if more.clicked() { self.from_key(&more, ic::MORE, false, &a.title, { let mut v = vec![item("Play next", ic::PLAY_NEXT, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), true)), item("Play last", ic::PLAY_LAST, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), false))]; v.extend(web(app, format!("/albums/{id}"))); v }); }
             });
             part(ui, r, "songs", |ui| {
                 ui.multiply_opacity((g2 * 1.4).min(1.0));
@@ -715,6 +718,7 @@ impl View {
                 let mut v = Vec::new();
                 if !block { v.extend([item("Thumbs up", ic::THUMB_UP, Act::Thumb(t.id.clone(), true)), item("Thumbs down", ic::THUMB_DOWN, Act::Thumb(t.id.clone(), false)), item("Add a memory", ic::PLUS, Act::Remember(t.id.clone(), 1)), item("Remove a memory", ic::MINUS, Act::Remember(t.id.clone(), -1))]); }
                 if let Some(a) = t.album_id.clone() { v.push(item("Go to album", ic::DISC, Act::Open(a))); }
+                v.extend(web(app, format!("/tracks?track={}", t.id)));
                 v
             });
             if block { self.rate(ui, app, &k, &t.id, pos2(r.left() + side + 12.0 + BLOCK / 2.0, y), 1.0, false); }
@@ -1010,17 +1014,17 @@ impl View {
         if std::mem::take(&mut self.fresh_settings) { self.wheel.stop(); s = s.vertical_scroll_offset(0.0); }
         s.show(ui, |ui| {
             let size = Id::unique("how high the settings are");
-            let mut highs: [f32; 3] = ui.data(|d| d.get_temp(size)).unwrap_or([150.0, 220.0, 260.0]);
+            let mut highs: [f32; 4] = ui.data(|d| d.get_temp(size)).unwrap_or([150.0, 220.0, 130.0, 260.0]);
             let was = highs;
             let (r, _) = ui.allocate_exact_size(vec2(all.width(), HEAD + highs.iter().sum::<f32>() + 28.0 + self.foot()), Sense::hover());
             let x = r.center().x - wide / 2.0;
             let mut y = r.top() + HEAD + (1.0 - g) * 34.0;
             part(ui, r, "settings", |ui| {
                 ui.multiply_opacity((g * 1.4).min(1.0));
-                for i in 0..3 {
+                for i in 0..4 {
                     kit::card(ui.painter(), &k, Rect::from_min_size(pos2(x, y), vec2(wide, highs[i])), k.l.card);
                     let (from, room) = (pos2(x + 22.0, y + 20.0), wide - 44.0);
-                    let end = match i { 0 => self.server(ui, app, from, room), 1 => self.looks(ui, app, from, room), _ => self.times(ui, app, from, room) };
+                    let end = match i { 0 => self.server(ui, app, from, room), 1 => self.looks(ui, app, from, room), 2 => self.about(ui, app, from, room), _ => self.times(ui, app, from, room) };
                     let high = end - y + 20.0;
                     y += highs[i] + 14.0;
                     highs[i] = high;
@@ -1041,12 +1045,12 @@ impl View {
             let n = times::thousands;
             let say = if app.status.is_empty() { format!("{} albums, {} songs", n(app.lib.albums.len()), n(app.lib.tracks().count())) } else { app.status.clone() };
             y += kit::lines(ui.painter(), pos2(x, y), &say, 14.0, 400.0, k.p.muted, wide) + 14.0;
-            if kit::button(ui, &k, pos2(x, y), "Go back to the demo", Some(ic::DISC), false).0.clicked() { app.connect(None); self.album = None; }
+            if kit::button(ui, &k, pos2(x, y), "Disconnect", None, false).0.clicked() { app.connect(None); self.album = None; }
             y + 44.0
         } else {
             kit::text(ui.painter(), pos2(x, y), Align2::LEFT_TOP, "Your server", 16.0, 600.0, k.p.fg, wide);
             y += 25.0;
-            y += kit::lines(ui.painter(), pos2(x, y), "Paste a pairing code from TurboMusic: Settings, Server, Pair a device.", 14.0, 400.0, k.p.muted, wide) + 12.0;
+            y += kit::lines(ui.painter(), pos2(x, y), "Paste a pairing code: in the web app under Settings, Server, Pair a device. The music here until then is made up.", 14.0, 400.0, k.p.muted, wide) + 12.0;
             let q = kit::field(ui, &k, Rect::from_min_size(pos2(x, y), vec2(wide - 112.0, 46.0)), Id::unique("pairing code"), &mut self.code, "Pairing code", false);
             if q.changed() { self.code_error = false; }
             let enter = q.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -1099,6 +1103,33 @@ impl View {
         y + ROW / 2.0 - 6.0
     }
 
+    /// Which version this is, the next one, and what this app cannot do yet.
+    fn about(&mut self, ui: &mut Ui, app: &mut App, at: Pos2, wide: f32) -> f32 {
+        use crate::update::State as S;
+        let k = self.k.clone();
+        let (x, mut y) = (at.x, at.y);
+        let state = app.updates.state();
+        kit::text(ui.painter(), pos2(x, y), Align2::LEFT_TOP, &format!("{} {}", crate::TITLE, crate::VERSION), 16.0, 600.0, k.p.fg, wide);
+        y += 25.0;
+        let say = match &state { S::Off | S::Idle => String::new(), S::Looking => "Looking for a newer one…".into(), S::Newest => "This is the newest".into(), S::Getting(v, n) => format!("Getting {v}: {n}%"), S::Ready(v) => format!("{v} is ready"), S::Asking(_) => "Waiting for your password…".into(), S::Again => "Starting again…".into(), S::Failed(e, None) => e.clone(), S::Failed(e, Some(c)) => format!("{e}. In a terminal: {c}") };
+        if !say.is_empty() { y += kit::lines(ui.painter(), pos2(x, y), &say, 14.0, 400.0, if matches!(state, S::Failed(..)) { k.p.bad } else { k.p.muted }, wide); }
+        y += 12.0;
+        let mut next = x;
+        let press = match &state { S::Ready(_) | S::Asking(_) | S::Again => Some("Restart to update"), S::Failed(_, Some(_)) => Some("Copy the command"), S::Off => None, _ => Some("Look for updates") };
+        if let Some(p) = press {
+            let (q, end) = kit::button(ui, &k, pos2(x, y), p, None, matches!(state, S::Ready(_)));
+            if q.clicked() { match &state { S::Ready(_) => app.updates.install(), S::Failed(_, Some(c)) => ui.ctx().copy_text(c.clone()), S::Asking(_) | S::Again => {} _ => app.updates.look() } }
+            next = end + 8.0;
+        }
+        if app.set.server.is_some() {
+            if kit::button(ui, &k, pos2(next, y), "Open the web app", None, false).0.clicked() { app.web("/"); }
+            y += 58.0;
+            y += kit::lines(ui.painter(), pos2(x, y), "Ranking, stats, playlists, notes, editing and imports are in the web app for now.", 14.0, 400.0, k.p.muted, wide);
+            return y;
+        }
+        y + 44.0
+    }
+
     /// How long things took and what came, to read or to copy.
     fn times(&mut self, ui: &mut Ui, app: &App, at: Pos2, wide: f32) -> f32 {
         let k = self.k.clone();
@@ -1107,7 +1138,8 @@ impl View {
         y += 30.0;
         let mut lines = times::lines(&format!("{} {}", crate::TITLE, crate::VERSION));
         if app.covers.gone() > 0 { lines.push(format!("Covers that could not be had so far: {}", times::thousands(app.covers.gone()))); }
-        for l in &lines { y += kit::lines(ui.painter(), pos2(x, y), l, 13.0, 450.0, k.p.muted, wide) + 6.0; }
+        // the first line, the version, is on the card above; it is there to be copied
+        for l in lines.iter().skip(1) { y += kit::lines(ui.painter(), pos2(x, y), l, 13.0, 450.0, k.p.muted, wide) + 6.0; }
         let now = ui.input(|i| i.time);
         let fresh = now - self.copied < 2.0;
         if fresh { ui.ctx().request_repaint_after_secs(0.5); }

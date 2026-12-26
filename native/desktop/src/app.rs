@@ -4,6 +4,7 @@
 use crate::covers::Covers;
 use crate::eq::Bands;
 use crate::player::{Fade, Heard, Player, Song};
+use crate::update::{self, Updates};
 use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
@@ -29,6 +30,11 @@ pub fn folder(var: &str, home: &str) -> PathBuf {
     let base = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(home));
     base.join(NAME)
 }
+/// What the Electron app left for this one (`handover.ts` in apps/web): the same words as our own settings, and how many songs it kept for offline use. Only read, never changed.
+fn left() -> Option<Value> {
+    let base = folder("XDG_CONFIG_HOME", ".config");
+    ["TurboMusic", "Music Curator"].iter().find_map(|n| serde_json::from_slice::<Value>(&std::fs::read(base.with_file_name(n).join("native.json")).ok()?).ok()).filter(|v| v["v"] == 1)
+}
 /// Written beside it first, so that a crash never leaves half a file. Only the user can read it.
 pub fn save(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
@@ -46,8 +52,14 @@ pub fn save(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 pub struct Settings { pub volume: f32, pub crossfade: f64, pub bands: Bands, pub sort: String, pub down: bool, /** the same for the page of songs */ pub song_sort: String, pub song_down: bool, /** "desktop", "full" or "less" */ pub motion: String, pub zoom: f32, pub palette: String, /** the pages in the dock, in their order */ pub dock: Vec<String>, /** which page of the library was open last */ pub sub: String, pub server: Option<Server> }
 impl Settings {
     fn file() -> PathBuf { folder("XDG_CONFIG_HOME", ".config").join("settings.json") }
-    fn read() -> Settings {
-        let v: Value = std::fs::read(Settings::file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    /// The second answer: songs the app before this one had kept, told once, on the first start.
+    fn read() -> (Settings, u64) {
+        let own = std::fs::read(Settings::file()).ok().and_then(|b| serde_json::from_slice(&b).ok());
+        let kept = if own.is_none() { left() } else { None };
+        let songs = kept.as_ref().and_then(|v| v["kept"].as_u64()).unwrap_or(0);
+        (Settings::of(&own.or(kept).unwrap_or_default()), songs)
+    }
+    fn of(v: &Value) -> Settings {
         let n = |k: &str, or: f64, lo: f64, hi: f64| v[k].as_f64().unwrap_or(or).clamp(lo, hi);
         let mut bands = [0.0; 10];
         for (i, b) in bands.iter_mut().enumerate() { *b = v["bands"][i].as_f64().unwrap_or(0.0).clamp(-12.0, 12.0) as f32; }
@@ -73,7 +85,7 @@ pub struct App {
     /** the queue, by the rules every app has */ pub line: Lineup, seen: Option<Arc<Vec<lineups::Lineup>>>,
     marks: Marks, /** the library this follows, and how the thread that does is spoken to */ link: Arc<Reins>, /** a connection of our own to what is saved: `follow` holds the other */ store: Option<Store>, file: PathBuf, keeps: PathBuf, device: String, /** changes that wait for the server */ pub waiting: usize,
     pub player: Player, playing: u64, next: Option<Next>, /** the player could not get `next`: it is tried again when its turn comes */ later: bool, keys: u64, began: bool, pub over: bool, /** how far the song that plays has come; it goes on there after the server was away */ at: f64,
-    pub covers: Covers, client: Option<Client>,
+    pub covers: Covers, pub updates: Updates, told: bool, client: Option<Client>,
     of: u64, tx: Sender<(u64, News)>, rx: Receiver<(u64, News)>, wake: Wake,
     book: Book, dice: u64,
     /// goes up whenever the library changes
@@ -84,18 +96,22 @@ impl App {
     pub fn new(ctx: &egui::Context, keep: bool) -> App {
         let keeps = if keep { folder("XDG_DATA_HOME", ".local/share") } else { std::env::temp_dir().join(format!("{NAME}-{}", std::process::id())) };
         let device = if keep { marks::device(&keeps) } else { "nowhere".into() };
-        let set = if keep { Settings::read() } else { Settings { server: None, ..Settings::read_defaults() } };
+        let (set, kept) = if keep { Settings::read() } else { (Settings { server: None, ..Settings::read_defaults() }, 0) };
         let (tx, rx) = channel();
         let c = ctx.clone();
         let wake: Wake = Arc::new(move || c.request_repaint());
-        let w = wake.clone();
+        let (w, u) = (wake.clone(), wake.clone());
+        let updates = Updates::new(move || u());
         let player = Player::new(move || w());
         player.volume(loud(set.volume));
         player.bands(set.bands);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0 };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0 };
         me.connect(me.set.server.clone());
+        // what was taken over is ours from now on
+        if keep && !Settings::file().exists() { me.set.write(); }
+        if kept > 0 { me.say(format!("This app plays from your server. {} kept by the old one stay where they are", if kept == 1 { "The song".into() } else { format!("The {} songs", times::thousands(kept as usize)) })); }
         me
     }
 
@@ -227,6 +243,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         else if h.key == 0 && !h.loading && self.began && !self.over && self.next.is_none() { (self.over, self.at) = (true, 0.0); }
         if let Some(n) = &mut self.notice { if n.1 < 0.0 { n.1 = now; } }
         if self.notice.as_ref().is_some_and(|n| now - n.1 > 6.0) { self.notice = None; }
+        if let (false, update::State::Ready(v)) = (self.told, self.updates.state()) { self.told = true; self.say(format!("TurboMusic {v} is ready: see Settings")); }
         self.keep_settings(now);
         h
     }
@@ -238,6 +255,12 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     pub fn write_settings(&mut self) { if self.keep && self.set != self.saved { self.set.write(); } self.saved = self.set.clone(); self.dirty_since = None; }
     pub fn unsaved(&self) -> bool { self.dirty_since.is_some() }
 
+    /// The page of the web app at this address, in the browser: what this app cannot do yet.
+    pub fn web(&mut self, at: &str) {
+        let Some(s) = &self.set.server else { return };
+        let ok = std::process::Command::new("xdg-open").arg(format!("{}{at}", s.url)).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+        match ok { Ok(mut c) => { let _ = std::thread::Builder::new().name("browser".into()).spawn(move || c.wait()); } Err(_) => self.say("There is no browser to open it with") }
+    }
     pub fn title(&self) -> String { self.current().map_or(String::new(), |t| t.title.clone()) }
     pub fn current(&self) -> Option<&turbomusic_core::library::Track> { self.lib.track(self.line.state.current_id.as_deref()?) }
     /// The words of the song that plays, asked for when they are not here. None: on their way.
@@ -365,6 +388,13 @@ mod tests {
     fn wait(a: &mut App, s: f64, ok: impl Fn(&App, &Heard) -> bool) -> Heard {
         let t = std::time::Instant::now();
         loop { let h = a.tick(t.elapsed().as_secs_f64()); if ok(a, &h) { return h; } assert!(t.elapsed().as_secs_f64() < s, "waited too long: {h:?}"); std::thread::sleep(Duration::from_millis(10)); }
+    }
+    #[test] fn what_the_old_app_leaves() {
+        let v = json!({ "v": 1, "server": { "url": "https://x", "token": "t", "access": ["a", "b"] }, "palette": "red", "zoom": 0.8, "volume": 0.5, "crossfade": 4, "bands": [3, 2.5], "kept": 12 });
+        let s = Settings::of(&v);
+        assert_eq!(s.server, Some(Server { url: "https://x".into(), token: "t".into(), access: Some(("a".into(), "b".into())) }));
+        assert_eq!((s.palette.as_str(), s.zoom, s.volume, s.crossfade, s.bands[0], s.bands[1], s.bands[9]), ("red", 0.8, 0.5, 4.0, 3.0, 2.5, 0.0));
+        assert!(Settings::of(&Value::Null).server.is_none());
     }
     #[test] fn dates_and_times() { assert_eq!(day("2026-03-01"), "1 Mar 2026"); assert_eq!(day("2026"), "2026"); assert_eq!(clock(75.4), "1:15"); assert_eq!(clock(3725.0), "1:02:05"); }
     #[test] fn songs_follow_each_other() {

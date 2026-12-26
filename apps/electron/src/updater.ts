@@ -6,6 +6,7 @@ import { app, session } from 'electron';
 import { blockmapRedirect } from './blockmapUrl.ts';
 import { debInstallScript, describePkexec, hasNoNewPrivs, NO_NEW_PRIVS_MESSAGE, outsideTree, installedMatches, manualInstallCommand, TERMINALS, terminalInstallScript } from './debInstall.ts';
 import { describeError } from './updateErrors.ts';
+import { NATIVE_CHANNEL } from './nativeMove.ts';
 
 export type { UpdateState } from './updateErrors.ts';
 import type { UpdateState } from './updateErrors.ts';
@@ -21,14 +22,24 @@ export class Updates {
   private started = false;
   private debFile: string | null = null;
   private installing = false;
+  /** nothing would be lost if the native app took this one's place (nativeMove.ts) */
+  mayMove = false;
+  /** the update that was found is the native app */
+  private moving = false;
+  private trying = false;
+  private token = '';
   constructor(private readonly packaged: boolean, private readonly onState: (s: UpdateState) => void, private readonly channel?: string) {}
 
   /** A GitHub token with read access to the repository's contents: needed only while the repository is private. Empty clears it. */
   setToken(token: string) {
-    const t = token.trim();
+    this.token = token.trim();
+    this.feed(this.channel);
+  }
+  private feed(channel?: string) {
+    const t = this.token;
     // the update feeds are small files on the rolling `updates` release (see build.yml); the repository is public, so a token is only for a private fork
     const url = `https://github.com/${REPO.owner}/${REPO.repo}/releases/download/updates`;
-    autoUpdater.setFeedURL({ provider: 'generic', url, ...(t ? { requestHeaders: { Authorization: `Bearer ${t}` } } : {}), ...(this.channel ? { channel: this.channel } : {}) });
+    autoUpdater.setFeedURL({ provider: 'generic', url, ...(t ? { requestHeaders: { Authorization: `Bearer ${t}` } } : {}), ...(channel ? { channel } : {}) });
   }
 
   private set(s: UpdateState) { this.state = s; this.onState(s); }
@@ -46,11 +57,11 @@ export class Updates {
     // without a polkit agent), also when quitting. Those installs are done by install() below instead; AppImage, Windows and macOS are unchanged.
     autoUpdater.autoInstallOnAppQuit = !this.isDeb();
     autoUpdater.on('checking-for-update', () => this.set({ status: 'checking' }));
-    autoUpdater.on('update-not-available', () => this.set({ status: 'none' }));
+    autoUpdater.on('update-not-available', () => { if (!this.trying) this.set({ status: 'none' }); });
     autoUpdater.on('update-available', (i) => this.set({ status: 'downloading', version: i.version, percent: 0 }));
     autoUpdater.on('download-progress', (p) => this.set({ status: 'downloading', version: this.state.version, percent: Math.round(p.percent) }));
     autoUpdater.on('update-downloaded', (i) => { this.debFile = i.downloadedFile ?? null; this.set({ status: 'ready', version: i.version }); });
-    autoUpdater.on('error', (e) => this.set(describeError(e?.message ?? String(e))));
+    autoUpdater.on('error', (e) => { if (!this.trying) this.set(describeError(e?.message ?? String(e))); });
     setTimeout(() => void this.check(), 15_000);
     setInterval(() => void this.check(), 6 * 3600_000).unref();
   }
@@ -58,9 +69,31 @@ export class Updates {
   async check(): Promise<UpdateState> {
     if (!this.packaged) return this.state;
     if (this.state.status === 'downloading' || this.state.status === 'ready') return this.state;
+    if (await this.lookForNative()) return this.state;
     try { await autoUpdater.checkForUpdates(); } catch (e) { this.set(describeError((e as Error).message)); }
     return this.state;
   }
+
+  /** The native app, when this install may move to it and there is one that is newer. Whatever goes wrong here, the ordinary updates go on. */
+  private async lookForNative(): Promise<boolean> {
+    if (this.moving) { this.moving = false; this.ordinary(); } // the last try did not get to the end
+    if (!this.mayMove || this.channel) return false;
+    this.trying = true;
+    try {
+      this.feed(NATIVE_CHANNEL);
+      autoUpdater.disableDifferentialDownload = true; // nothing in it is like the file that is here
+      const r = await autoUpdater.checkForUpdates();
+      if (!r?.isUpdateAvailable) return false;
+      this.moving = true;
+      autoUpdater.autoInstallOnAppQuit = false; // only by the button, after a last look at what was sent
+      return true;
+    } catch { return false; }
+    finally {
+      this.trying = false;
+      if (!this.moving) this.ordinary();
+    }
+  }
+  private ordinary() { autoUpdater.disableDifferentialDownload = false; autoUpdater.autoInstallOnAppQuit = !this.isDeb(); this.feed(); }
 
   /** electron-builder writes the package type (deb, rpm, ...) next to the app; an AppImage has none and needs no root. */
   private isDeb(): boolean {
@@ -70,6 +103,7 @@ export class Updates {
 
   install() {
     if (this.state.status !== 'ready' || this.installing) return;
+    if (this.moving && !this.mayMove) { this.set({ ...this.state, message: 'Some changes have not reached your server yet. Try again once they are sent.' }); return; }
     if (this.isDeb() && this.debFile && existsSync(this.debFile)) void this.installDeb(this.debFile);
     else autoUpdater.quitAndInstall(false, true);
   }

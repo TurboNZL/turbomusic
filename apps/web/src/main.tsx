@@ -15,6 +15,7 @@ import { startSpotifySdkIfWanted } from './lib/spotifySdk.ts';
 import { startSpotifyMirror } from './lib/spotifyMirror.ts';
 import { startServerAppIfWanted } from './lib/serverApp.ts';
 import { startPresence } from './lib/discordPresence.ts';
+import { startHandover } from './lib/handover.ts';
 import { useStore } from './lib/store.ts';
 import { startHaptics } from './lib/haptics.ts';
 import { startPlugins } from './plugins/registry.ts';
@@ -34,6 +35,7 @@ if (!embedded) {
   startSpotifyMirror();
   startServerAppIfWanted();
   startPresence();
+  startHandover();
 }
 startHaptics();
 startPlugins();
