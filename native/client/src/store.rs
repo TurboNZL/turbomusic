@@ -61,10 +61,17 @@ impl Store {
     pub fn done(&self) -> Res<()> { self.db.execute("INSERT OR IGNORE INTO whole VALUES (1)", []).map(|_| ()) }
 
     /// Saves a page and the place it reaches to, both or neither. Answers which tables changed.
-    pub fn save(&mut self, records: &[Record], cursor: u64) -> Res<BTreeSet<String>> { self.put(records, Some(cursor)) }
-    fn put(&mut self, records: &[Record], cursor: Option<u64>) -> Res<BTreeSet<String>> {
+    pub fn save(&mut self, records: &[Record], cursor: u64) -> Res<BTreeSet<String>> { self.within(|s| s.put(records, Some(cursor))) }
+    /// All of it or nothing, with nobody else writing in between.
+    fn within<T>(&mut self, f: impl FnOnce(&Store) -> Res<T>) -> Res<T> {
+        self.db.execute_batch("BEGIN IMMEDIATE")?;
+        let r = f(self).and_then(|x| self.db.execute_batch("COMMIT").map(|_| x));
+        if r.is_err() { let _ = self.db.execute_batch("ROLLBACK"); }
+        r
+    }
+    fn put(&self, records: &[Record], cursor: Option<u64>) -> Res<BTreeSet<String>> {
         let mut changed = BTreeSet::new();
-        let t = self.db.transaction()?;
+        let t = &self.db;
         {
             let mut old = t.prepare_cached("SELECT at, device FROM records WHERE tbl = ? AND id = ?")?;
             // a record that is replaced keeps its number, so a table stays in the order its records first came
@@ -79,15 +86,32 @@ impl Store {
             }
             if let Some(c) = cursor { t.execute("INSERT INTO reached VALUES (1, ?1) ON CONFLICT (one) DO UPDATE SET cursor = ?1", [c as i64])?; }
         }
-        t.commit()?;
         Ok(changed)
     }
 
     /// Keeps a record made on this device, and has it wait for the server.
     pub fn write(&mut self, r: &Record) -> Res<()> {
-        let sent = json!({ "table": r.table, "id": r.id, "updatedAt": r.updated_at, "deviceId": r.device_id, "deleted": r.deleted, "data": r.data }).to_string();
-        self.db.execute("INSERT INTO outbox (record) VALUES (?)", [sent])?;
-        self.put(std::slice::from_ref(r), None).map(|_| ())
+        self.change(|_| Ok((vec![r.clone()], ())))
+    }
+    /// Reads what is there and keeps what `f` makes of it, as one step, and has that wait for the server.
+    pub fn change<T>(&mut self, f: impl FnOnce(&Store) -> Res<(Vec<Record>, T)>) -> Res<T> {
+        self.within(|s| {
+            let (made, answer) = f(s)?;
+            for r in &made { s.db.prepare_cached("INSERT INTO outbox (record) VALUES (?)")?.execute([json!({ "table": r.table, "id": r.id, "updatedAt": r.updated_at, "deviceId": r.device_id, "deleted": r.deleted, "data": r.data }).to_string()])?; }
+            s.put(&made, None)?;
+            Ok(answer)
+        })
+    }
+    /// one record, deleted or not
+    pub fn get(&self, table: &str, id: &str) -> Res<Option<Record>> {
+        self.db.query_row("SELECT at, device, deleted, data, extra FROM records WHERE tbl = ? AND id = ?", [table, id], |r| {
+            let text = |s: Option<String>| s.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+            Ok(Record { table: table.into(), id: id.into(), updated_at: r.get::<_, i64>(0)? as u64, device_id: r.get(1)?, deleted: r.get(2)?, data: text(r.get(3)?), extra: text(r.get(4)?) })
+        }).optional()
+    }
+    /// The newest recorded memory of a song. None: it has none, or only ones from before their moments were kept.
+    pub fn newest_memory(&self, track: &str) -> Res<Option<String>> {
+        self.db.query_row("SELECT id FROM records WHERE tbl = 'memoryLogs' AND deleted = 0 AND json_extract(data, '$.trackId') = ? ORDER BY json_extract(data, '$.timestamp') DESC, n LIMIT 1", [track], |r| r.get(0)).optional()
     }
     /// what still has to go to the server, the oldest first
     pub fn waiting(&self) -> usize { self.db.query_row("SELECT count(*) FROM outbox", [], |r| r.get::<_, i64>(0)).unwrap_or(0) as usize }

@@ -3,6 +3,7 @@
 pub mod follow;
 pub mod lineup;
 pub mod lyrics;
+pub mod marks;
 pub mod net;
 pub mod offline;
 pub mod pages;

@@ -6,18 +6,19 @@ use crate::store::Store;
 use crate::times;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::{Relaxed, SeqCst}};
 use std::time::{Duration, Instant};
 use turbomusic_core::library::{Library, Tables};
 use turbomusic_core::queue::Rule;
 use turbomusic_core::sync::{self, Record};
 
 /// `Status`: what to say ("" when all is well), and whether the library is still being read for the first time.
-pub enum News { Library(Box<Library>, Vec<Rule>), Status(String, bool), /** how many changes wait to be sent */ Waiting(usize) }
+/// `Library` also says how many of the changes made here (`Reins::made`) are in it.
+pub enum News { Library(Box<Library>, Vec<Rule>, u64), Status(String, bool), /** how many changes wait to be sent */ Waiting(usize) }
 
 /// How a running `follow` is spoken to.
 #[derive(Default)]
-pub struct Reins { /** another server was chosen */ pub stop: AtomicBool, /** read everything once more */ pub again: AtomicBool, /** look now, not in a minute */ pub now: AtomicBool }
+pub struct Reins { /** another server was chosen */ pub stop: AtomicBool, /** read everything once more */ pub again: AtomicBool, /** look now, not in a minute */ pub now: AtomicBool, /** how many changes to the library were made on this device; count one up when it is saved */ pub made: AtomicU64 }
 
 /// Kept, but not taken into the library: nothing in it needs them, and there are more of these than of everything else.
 const LEFT_OUT: [&str; 2] = ["playbackLogs", "memoryLogs"];
@@ -85,6 +86,7 @@ fn keep_up(server: Server, file: PathBuf, reins: &Reins, send: &dyn Fn(News), se
         if kept { let _ = std::fs::remove_file(&old); }
     }
     let show = |store: &Store, without: &[&str], what: Option<&str>| -> f64 {
+        let made_here = reins.made.load(SeqCst); // before reading: what is counted is saved
         let Some((made, read, built)) = from(store, without) else { return 0.0 };
         if let Some(w) = what {
             times::note(format!("{w}: read in {read:.2} s, put together in {built:.2} s"));
@@ -92,11 +94,12 @@ fn keep_up(server: Server, file: PathBuf, reins: &Reins, send: &dyn Fn(News), se
             let hidden = l.albums.iter().filter(|a| a.hidden()).count();
             times::note(format!("  {} albums ({} hidden by you), {} songs ({} on no album, {} without a sound file), {} pre-releases kept out of the lists", n(l.albums.len()), n(hidden), n(l.tracks().count()), n(l.singles().count()), n(l.tracks().filter(|t| t.file.is_none()).count()), n(l.pre_releases().count())));
         }
-        if on() { send(News::Library(Box::new(made.0), made.1)); }
+        if on() { send(News::Library(Box::new(made.0), made.1, made_here)); }
         read + built
     };
     let had = store.count();
     times::note(if had == 0 { "No saved copy yet".into() } else { format!("Found a saved copy with {} records{}", times::thousands(had), if store.whole() { "" } else { ", not known to be complete" }) });
+    let mut made = reins.made.load(SeqCst);
     let mut cost = if had > 0 { show(&store, &LEFT_OUT, Some("Library from the saved copy")) } else { 0.0 };
     let (mut any, mut most, mut asked) = (cost > 0.0, MOST, false);
     // counts only what is read from the very beginning
@@ -112,6 +115,13 @@ fn keep_up(server: Server, file: PathBuf, reins: &Reins, send: &dyn Fn(News), se
             (whole, tally, refused, records, asked) = (false, Some(Tally::default()), 0, 0, false);
             times::note("Everything is read again");
             tell(doing(0, any), true);
+        }
+        // Something was changed here: the ratings are worked out anew once it stays quiet, whether or not the server can be reached.
+        if reins.made.load(SeqCst) != made {
+            for _ in 0..16 { let n = reins.made.load(SeqCst); std::thread::sleep(second * 3 / 5); if reins.made.load(SeqCst) == n || !on() { break; } }
+            made = reins.made.load(SeqCst);
+            let c = show(&store, &LEFT_OUT, None);
+            if c > 0.0 { cost = c; }
         }
         // what was made here goes first, so that the answer to the next question has it in it
         while let Some(batch) = Some(store.to_send(500)).filter(|b| !b.is_empty() && on()) {
@@ -154,7 +164,7 @@ fn keep_up(server: Server, file: PathBuf, reins: &Reins, send: &dyn Fn(News), se
                     times::note("The server has another library than the one kept here: started again");
                     if let Err(e) = store.empty() { eprintln!("library: {e}"); rest(30); continue; }
                     (whole, tally, refused, records, any, asked) = (false, Some(Tally::default()), 0, 0, false, true);
-                    send(News::Library(Box::new(Library::build(Tables::default())), Vec::new()));
+                    send(News::Library(Box::new(Library::build(Tables::default())), Vec::new(), reins.made.load(SeqCst)));
                     tell(doing(0, false), true);
                     continue;
                 }
@@ -179,7 +189,7 @@ fn keep_up(server: Server, file: PathBuf, reins: &Reins, send: &dyn Fn(News), se
                 }
                 if let Err(e) = store.done() { eprintln!("library: {e}"); }
                 // a library without a single album is one all the same
-                if !any { send(News::Library(Box::new(Library::build(Tables::default())), Vec::new())); }
+                if !any { send(News::Library(Box::new(Library::build(Tables::default())), Vec::new(), reins.made.load(SeqCst))); }
                 whole = true;
             }
             tell(String::new(), false);
@@ -238,7 +248,7 @@ mod tests {
         let (mut now, mut said, began) = ((0, 0, true), Vec::new(), Instant::now());
         while !done(now.0, now.1, now.2) {
             assert!(began.elapsed() < Duration::from_secs(25), "stopped at {now:?}: {said:?}");
-            match rx.recv_timeout(Duration::from_millis(50)) { Ok(News::Library(l, _)) => (now.0, now.1) = (l.tracks().count(), l.albums.iter().map(|a| a.track_ids.len()).sum()), Ok(News::Status(s, r)) => { now.2 = r; said.push(s); } _ => {} }
+            match rx.recv_timeout(Duration::from_millis(50)) { Ok(News::Library(l, ..)) => (now.0, now.1) = (l.tracks().count(), l.albums.iter().map(|a| a.track_ids.len()).sum()), Ok(News::Status(s, r)) => { now.2 = r; said.push(s); } _ => {} }
         }
         reins.stop.store(true, Relaxed);
         t.join().unwrap();
@@ -278,6 +288,34 @@ mod tests {
         assert_eq!(songs, 16);
     }
 
+    /// A thumb is in the ratings a moment later, reaches the server when there is one, and is worked out without one just as well.
+    #[test] fn a_thumb_shows_and_arrives() {
+        for there in [true, false] {
+            let f = place(if there { "thumb" } else { "thumb-alone" });
+            let (s, all) = fake(some(10), vec![]);
+            reads(s.clone(), &f, |_, _, reading| !reading);
+            let server = if there { s } else { Server { url: "http://127.0.0.1:9".into(), ..s } };
+            let (tx, rx) = std::sync::mpsc::channel();
+            let reins = Arc::new(Reins::default());
+            let (r, file) = (reins.clone(), f.clone());
+            let t = std::thread::spawn(move || keep_up(server, file, &r, &|n| { let _ = tx.send(n); }, Duration::from_millis(5)));
+            let next = || loop { if let News::Library(l, _, n) = rx.recv_timeout(Duration::from_secs(20)).unwrap() { return (l.track("t1").unwrap().comparisons, l.track("t1").unwrap().memories(), n); } };
+            assert_eq!(next(), (0, 0.0, 0));
+            let (mut mine, mut marks) = (Store::open(&f).unwrap(), crate::marks::Marks::default());
+            marks.thumb(&mut mine, &reins.made, "me", "t1", true).unwrap();
+            marks.remember(&mut mine, &reins.made, "me", "t1", true).unwrap();
+            reins.now.store(true, Relaxed);
+            // it may be shown between the two, but what it says is in it is in it
+            loop { let (votes, memories, n) = next(); assert_eq!((votes as u64, memories as u64), (n.min(1), n.saturating_sub(1))); marks.arrived(n); if n == 2 { break; } }
+            assert_eq!((marks.of("t1").thumbs, marks.of("t1").memories), (0, 0));
+            let began = Instant::now();
+            while there && all.lock().unwrap().len() < 13 { assert!(began.elapsed() < Duration::from_secs(10)); std::thread::sleep(Duration::from_millis(5)); }
+            reins.stop.store(true, Relaxed);
+            t.join().unwrap();
+            assert_eq!(mine.waiting(), if there { 0 } else { 3 });
+            if there { let l = all.lock().unwrap(); assert_eq!(l[10..].iter().map(|r| r["table"].as_str().unwrap()).collect::<Vec<_>>(), ["votes", "tracks", "memoryLogs"]); }
+        }
+    }
     #[test] fn a_play_is_sent_once_and_comes_back() {
         let f = place("sent");
         let (s, all) = fake(some(10), vec![]);

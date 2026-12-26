@@ -2,10 +2,10 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
-use std::time::{SystemTime, UNIX_EPOCH};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lineup::{Lineup, Part};
 use turbomusic_client::lyrics::{self, Book, Words};
+use turbomusic_client::marks::{self, Marks, ms, new_id};
 use turbomusic_client::net::{Client, Server};
 use turbomusic_client::offline::Offline;
 use turbomusic_client::pages::{self, Out, Shown};
@@ -13,7 +13,7 @@ use turbomusic_client::store::Store;
 use turbomusic_client::times;
 use turbomusic_core::library::{Library, Tables, voice};
 use turbomusic_core::queue::{Rule, Source};
-use turbomusic_core::sync::{self, Record};
+use turbomusic_core::sync::Record;
 
 /// The library as it is right now. A new one takes its place whole; whoever still reads the old one keeps it until they are done.
 struct Loaded { lib: Arc<Library>, rules: Vec<Rule>, out: Out, /** goes up with every library */ turn: u64, /** false until the first one has come */ here: bool }
@@ -25,17 +25,15 @@ type Say = dyn Fn(Value) + Send + Sync;
 struct Inside {
     dir: PathBuf, /** pictures: the system may clear this folder */ covers: PathBuf, version: String, device: String, say: Box<Say>,
     now: RwLock<Arc<Loaded>>, hide_vault: RwLock<bool>,
-    lineup: Mutex<Lineup>, link: Mutex<Option<Link>>, status: Mutex<Status>,
+    lineup: Mutex<Lineup>, /** likes and memories given here that the library does not have yet */ marks: Mutex<Marks>, link: Mutex<Option<Link>>, status: Mutex<Status>,
     offline: Offline, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>,
 }
 #[derive(Clone)]
 pub struct Engine(Arc<Inside>);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
-fn ms() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64) }
 fn random<const N: usize>() -> [u8; N] { let mut b = [0; N]; let _ = getrandom::fill(&mut b); b }
 fn chance() -> f64 { (u64::from_le_bytes(random()) >> 11) as f64 / (1u64 << 53) as f64 }
-fn new_id() -> String { sync::new_id(ms(), random()) }
 /// Written beside it first, so that it is never half there.
 fn write(file: &Path, v: &Value) { let part = file.with_extension("part"); if std::fs::write(&part, v.to_string()).is_ok() { let _ = std::fs::rename(part, file); } }
 fn read(file: &Path) -> Value { std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null) }
@@ -48,8 +46,7 @@ impl Engine {
     pub fn open(dir: &Path, cache: &Path, version: &str, say: impl Fn(Value) + Send + Sync + 'static) -> Engine {
         times::start();
         let _ = std::fs::create_dir_all(dir);
-        let name = dir.join("device");
-        let device = std::fs::read_to_string(&name).ok().filter(|s| !s.is_empty()).unwrap_or_else(|| { let id = new_id(); let _ = std::fs::write(&name, &id); id });
+        let device = marks::device(dir);
         let nothing = Loaded { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), out: Out::default(), turn: 0, here: false };
         let inside = Arc::new_cyclic(|me: &std::sync::Weak<Inside>| {
             let (a, b) = (me.clone(), me.clone());
@@ -57,7 +54,7 @@ impl Engine {
             let shelf = offline.clone();
             Inside {
                 dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), hide_vault: RwLock::new(true),
-                lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), link: Mutex::new(None), status: Mutex::default(),
+                lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), marks: Mutex::default(), link: Mutex::new(None), status: Mutex::default(),
                 offline, kept: Box::new(move |h| shelf.has(h)),
                 book: Mutex::new(Book::new(Arc::new(move || if let Some(me) = b.upgrade() { (me.say)(json!({ "t": "lyrics" })) }))),
             }
@@ -86,11 +83,12 @@ impl Engine {
         if let Some(l) = lock(&self.0.link).take() { l.reins.stop.store(true, Relaxed); }
         self.0.offline.client(None);
         lock(&self.0.book).clear();
+        *lock(&self.0.marks) = Marks::default();
         self.wear(Library::build(Tables::default()), Vec::new(), false);
     }
     fn heard(&self, n: News) {
         match n {
-            News::Library(lib, rules) => { self.wear(*lib, rules, true); (self.0.say)(json!({ "t": "library" })); }
+            News::Library(lib, rules, made) => { self.wear(*lib, rules, true); lock(&self.0.marks).arrived(made); (self.0.say)(json!({ "t": "library" })); }
             News::Status(text, reading) => { { let mut s = lock(&self.0.status); if s.text == text && s.reading == reading { return; } (s.text, s.reading) = (text, reading); } (self.0.say)(json!({ "t": "status" })); }
             News::Waiting(n) => { { let mut s = lock(&self.0.status); if s.waiting == n { return; } s.waiting = n; } (self.0.say)(json!({ "t": "status" })); }
         }
@@ -146,6 +144,20 @@ impl Engine {
         let r = Record { table: "playbackLogs".into(), id: new_id(), updated_at: now, device_id: self.0.device.clone(), deleted: false, data, extra: Default::default() };
         match self.store(|s| s.write(&r)) { Some(Err(e)) => eprintln!("history: {e}"), None => eprintln!("history: no library"), _ => {} }
         self.link(|l| l.reins.now.store(true, Relaxed));
+    }
+
+    /// Likes and memories: saved at once, sent with the next look at the server.
+    fn marked<T>(&self, f: impl FnOnce(&mut Marks, &mut Store, &std::sync::atomic::AtomicU64) -> Result<T, String>) -> Result<T, String> {
+        let Some(reins) = self.link(|l| l.reins.clone()) else { return Err("There is no library yet".into()) };
+        let r = self.store(|s| f(&mut lock(&self.0.marks), s, &reins.made)).unwrap_or_else(|| Err("The library on this device cannot be opened".into()))?;
+        reins.now.store(true, Relaxed);
+        (self.0.say)(json!({ "t": "marks" }));
+        Ok(r)
+    }
+    /// How a song stands right now, with what was pressed a moment ago.
+    fn mark(&self, l: &Loaded, id: &str) -> Option<Value> {
+        let (t, m) = (l.lib.track(id)?, lock(&self.0.marks).of(id));
+        Some(json!({ "memories": (t.memories() as i64 + m.memories as i64).max(0), "last": m.last, "pressed": m.thumbs, "badge": pages::badge(t) }))
     }
 
     fn left(&self, q: &Value, skip: bool, source: &Source) { self.played(q["left"].as_str().unwrap_or(""), q["heard"].as_f64().unwrap_or(0.0), q["length"].as_f64().unwrap_or(0.0), skip, source); }
@@ -279,6 +291,16 @@ impl Engine {
             "ended" => { let source = lock(&self.0.lineup).source.clone(); self.left(q, false, &source); json!({ "ok": true }) }
             "at" => { let mut x = lock(&self.0.lineup); if x.current() == Some(id) { (x.at, x.length, x.when) = (q["at"].as_f64().unwrap_or(0.0), q["length"].as_f64().unwrap_or(0.0), ms() as f64); self.save(&x); } json!({ "ok": true }) }
             "song" => s.song(l.lib.track(id)?),
+
+            // ---- thumbs and memories
+            "mark" => self.mark(l, id)?,
+            "thumb" | "memory" => {
+                l.lib.track(id)?;
+                let more = q["more"] != false;
+                match self.marked(|m, s, made| if op == "thumb" { m.thumb(s, made, &self.0.device, id, more) } else { m.remember(s, made, &self.0.device, id, more) }) { Ok(()) => self.mark(l, id)?, Err(e) => json!({ "error": e }) }
+            }
+            // the last of them, taken back
+            "unmark" => match self.marked(|m, s, made| m.undo(s, made, &self.0.device)) { Ok(id) => json!({ "id": id }), Err(e) => json!({ "error": e }) },
 
             "cover" => json!({ "path": self.cover(id)? }),
             // where the sound of a file is right now: on this device, or at the server
@@ -418,6 +440,19 @@ mod tests {
         let again = Engine::open(&dir, &dir.join("cache"), "1", |_| {});
         until("the saved copy", || again.ask("status", &Value::Null)["here"] == true);
         assert_eq!((again.ask("home", &Value::Null)["resume"]["share"].as_f64(), again.ask("window", &Value::Null)["from"].as_f64()), (Some(0.3), Some(30.0)));
+    }
+    #[test] fn likes_and_memories_are_saved_and_taken_back() {
+        let (url, kept) = home();
+        let e = paired(&folder(), &url);
+        assert_eq!(e.ask("mark", &json!({ "id": "t1" })), json!({ "memories": 0, "last": 0, "pressed": 0, "badge": e.ask("song", &json!({ "id": "t1" }))["badge"] }));
+        e.ask("thumb", &json!({ "id": "t1", "more": true }));
+        let m = e.ask("memory", &json!({ "id": "t1", "more": true }));
+        assert_eq!((m["memories"].as_i64(), m["last"].as_i64()), (Some(1), Some(1)));
+        until("both in the library and at the server", || e.ask("mark", &json!({ "id": "t1" }))["pressed"] == 0 && lock(&kept).iter().filter(|r| r["deviceId"] != "web").count() == 3);
+        assert!(e.ask("mark", &json!({ "id": "t1" }))["badge"]["text"] != "?");
+        for _ in 0..2 { assert_eq!(e.ask("unmark", &Value::Null)["id"], "t1"); }
+        assert!(e.ask("unmark", &Value::Null)["id"].is_null());
+        until("it is as before", || { let m = e.ask("mark", &json!({ "id": "t1" })); m["pressed"] == 0 && m["memories"] == 0 && m["badge"]["text"] == "?" });
     }
     #[test] fn pages_lyrics_and_what_is_kept() {
         let (url, _) = home();
