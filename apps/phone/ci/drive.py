@@ -130,6 +130,7 @@ def rows(): return [h for _, h in grips()]
 def evenly(): y = [at for at, _ in grips()]; return max(b - a for a, b in zip(y, y[1:-1])) - min(b - a for a, b in zip(y, y[1:-1])) <= 2
 before = rows(); row = find("Move ", exact=False)
 adb("shell", "input", "swipe", str(row[0]), str(row[1]), str(row[0]), str(row[1] + 420), "1500"); time.sleep(4); shot("15-queue-moved")
+print(adb("shell", "logcat", "-d", "-s", "TMgrip").decode(errors="replace"), flush=True)
 after = rows()
 check(f"the song goes as far as the finger and the others close up: {before[:7]} became {after[:7]}", after[:5] == before[1:6] and after[5] == before[0] and evenly())
 check("the handle moves a song and opens nothing", not on_screen("Remove from the queue"))
