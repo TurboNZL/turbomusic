@@ -143,7 +143,7 @@ The Compose kit is ready: turboengine module `compose-kit`, package `turbonzl.ki
 3. **The rest:** Stats, Recaps, Wrapped, Discover, equaliser, crossfade, Play on a device, all settings, welcome tour, plugins.
 
 **State (2026-12-26): built in part, never run on a real phone.** Code: `apps/phone` (Compose) over `native/phone` and `native/client`. Every build runs in an emulator against a made-up library, with pictures that are looked at. What works there: pairing, Home, the library lists, album, artist, era and playlist pages, search, the queue with its lineups, playback, lyrics and settings. Offline copies are built, but the run does not check them. The rows below stay open until they were used on a phone.
-Not in it yet from 3.1: reading a QR code, similar artists, the address list, cover pool, credits and suggestions on the album page, reordering a playlist, the wallpaper, the switch for hidden albums on the artist page, Shuffle above the albums, Play above the songs, choosing the dock's pages. The car and TurboDroid Auto have not been tried with it.
+Not in it yet from 3.1: reading a QR code, similar artists, the address list, cover pool, credits and suggestions on the album page, reordering a playlist, the wallpaper, the switch for hidden albums on the artist page, Shuffle above the albums, Play above the songs. The car and TurboDroid Auto have not been tried with it.
 
 **Done when:** every row of the checklist is ticked for the phone.
 
@@ -428,6 +428,7 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | **App** | | | | |
 | Six styles, colours, light and dark, wallpaper, interface size | 3.1 on | ☐ | ☐ | ☐ |
 | Page order and layouts | 3.3 | ☐ | ☐ | ☐ |
+| The dock: hold it (or Settings) to choose its pages and their order | 3.1 | ☐ | ☑ | ☐ |
 | Pairing by code, link and QR; address list | 3.1 | ☐ | ☐ | ☐ |
 | Welcome tour | 3.3 | ☐ | ☐ | ☐ |
 | Plugins page, guides, self-update | 3.3 | ☐ | ☐ | ☐ |
