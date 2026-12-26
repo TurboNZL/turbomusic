@@ -50,7 +50,7 @@ pub fn badge(t: &Track) -> Value {
     json!({ "text": text, "band": if r < 0.001 { "none" } else if t.ten_star_rank.is_some() { "top" } else { band(r) }, "count": match t.comparisons { 0 => String::new(), n if n > 999 => "1k+".into(), n => n.to_string() } })
 }
 /// The badge of an average (`AvgChip.tsx`). None: nothing in it is rated.
-fn average(r: f64) -> Option<Value> { (r > 0.001).then(|| json!({ "text": format!("{r:.1}"), "band": band(r), "count": "" })) }
+pub fn average(r: f64) -> Option<Value> { (r > 0.001).then(|| json!({ "text": format!("{r:.1}"), "band": band(r), "count": "" })) }
 /// "Artist · 2019", without what is missing
 fn line<'a>(parts: impl IntoIterator<Item = Option<&'a str>>) -> String { parts.into_iter().flatten().filter(|p| !p.trim().is_empty()).collect::<Vec<_>>().join(" · ") }
 /// The bit rate of a song: what was measured if that was this very file, else what was written down, as the nearest usual one.
