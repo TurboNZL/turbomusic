@@ -425,6 +425,7 @@ private fun QueueList(store: Store) {
             if (by != 0f) state.scrollBy(by)
         }
     }
+    if (held == null) StaysAtStart(state, remember(lines) { lines.map { it.key } })
     val list = remember { Grips() }
     LazyColumn(Modifier.fillMaxWidth().grips(list), state, PaddingValues(bottom = 20.dp)) {
         items(lines.size, { lines[it].key }) { n ->

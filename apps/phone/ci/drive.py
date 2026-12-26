@@ -146,9 +146,13 @@ hold(find("Quiet Summers")); tap("Play next")
 hold(find("Signal Rooms")); tap("Play last")
 tap("Queue", wait=3); shot("17-queue-lineups")
 check("songs put at the front of the queue are one lineup from the artist", on_screen("LINEUP · FROM ARTIST:", exact=False))
+first = rows()[0]; check(f"and stand at its top, in sight: {first}", "Neon Season" in first or "Quiet Summers" in first)
 tap("LINEUP · FROM ALBUM:", exact=False); shot("17-queue-folded"); tap("LINEUP · FROM ALBUM:", exact=False); back()
 adb("shell", "cmd", "media_session", "dispatch", "play"); time.sleep(2)
 tap("Home", wait=2); shot("18-home-playing")
+top, end = find("Recently played")[1], find("Latest additions")[1]
+left = min(int(re.search(r"\d+", n.get("bounds"))[0]) for n in nodes() if any(says(n)) and top + 40 < middle(n)[1] < end - 60)
+check(f"what was played last is first in its row, not cut off (from {left})", left >= 40)
 # the player blurs a whole screen in every picture; without a graphics card the emulator stops answering, so from here on its screen has a quarter of the points
 adb("shell", "wm", "size", "540x1200"); adb("shell", "wm", "density", "210"); time.sleep(8); no_crash("another screen size"); shot("18-small-screen")
 # pulled up with the finger, and down again

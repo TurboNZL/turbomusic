@@ -8,9 +8,11 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -189,13 +191,21 @@ fun Title(text: String, modifier: Modifier = Modifier, more: String? = null, onM
     Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (more != null) Row(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onMore).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(more, style = MaterialTheme.typography.labelLarge, color = LocalPalette.current.accent) }
 }
+/** A list that is at its start stays there when something new comes in front. By itself it would hold on to what was first, and hide the new. */
+@Composable
+fun StaysAtStart(state: LazyListState, what: Any?) {
+    val was = remember(state) { arrayOf(what) }
+    SideEffect { if (was[0] != what) { was[0] = what; if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(0) } }
+}
 /** Covers side by side. It runs to the edges of the screen, past the page's own margin. */
 @Composable
 fun Shelf(store: Store, title: String, all: List<Item>, margin: Dp = 14.dp, sub: (Item) -> String = { it.sub }, press: (Item) -> Unit = { open(store, it) }) {
     if (all.isEmpty()) return
     Column {
         Title(title)
-        LazyRow(Modifier.layoutWide(margin), contentPadding = PaddingValues(horizontal = margin + 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(all, key = { "${it.kind}/${it.id}/${it.release}" }) { Tile(store, it, 132.dp, sub = sub(it)) { press(it) } } }
+        val state = rememberLazyListState()
+        StaysAtStart(state, remember(all) { all.map { "${it.kind}/${it.id}/${it.release}" } })
+        LazyRow(Modifier.layoutWide(margin), state, contentPadding = PaddingValues(horizontal = margin + 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(all, key = { "${it.kind}/${it.id}/${it.release}" }) { Tile(store, it, 132.dp, sub = sub(it)) { press(it) } } }
         Spacer(Modifier.height(10.dp))
     }
 }

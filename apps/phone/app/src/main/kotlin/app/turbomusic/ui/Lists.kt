@@ -43,6 +43,7 @@ fun Home(store: Store, room: PaddingValues) {
     val recent = remember(a) { a?.items("recent").orEmpty() }
     val added = remember(a) { a?.items("added").orEmpty() }
     val resume = remember(a) { a?.optJSONObject("resume")?.let { item(it) to it.optDouble("share", 0.0).toFloat() } }
+    StaysAtStart(state, listOf(store.status.text.isNotEmpty(), resume != null && !Deck.playing, recent.isNotEmpty(), added.isNotEmpty()))
     LazyColumn(Modifier.fillMaxSize(), state, room) {
         // nothing is said while all is well
         if (store.status.text.isNotEmpty()) item("status") { Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { if (store.status.reading) Loading(Modifier.size(24.dp)) else Glyph(R.drawable.ic_cloud_off, null, Modifier.size(20.dp), LocalPalette.current.muted); Small(store.status.text) } }
