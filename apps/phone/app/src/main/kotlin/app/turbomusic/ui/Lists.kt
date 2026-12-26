@@ -69,8 +69,9 @@ private fun Resume(i: Item, share: Float) = Row(Modifier.padding(bottom = 14.dp)
 @Composable
 fun Library(store: Store, e: Entry, room: PaddingValues) {
     val list = Prefs.libraryList
+    val along = rememberScrollState()
     WholeList(store, list, e, room, "library") {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (l in LISTS) Chip(listName(l), l == list) { Prefs.libraryList = l } }
+        Row(Modifier.fillMaxWidth().horizontalScroll(along).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (l in LISTS) Chip(listName(l), l == list) { Prefs.libraryList = l } }
     }
 }
 

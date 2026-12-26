@@ -176,13 +176,13 @@ fun Listing(store: Store, rows: Rows, covers: Boolean, room: PaddingValues, stat
         val wide = maxWidth
         val columns = if (covers) ((wide - 28.dp) / 120.dp).toInt().coerceAtLeast(2) else 1
         val tile = (wide - 28.dp - 12.dp * (columns - 1) - 12.dp) / columns
-        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), state, room, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (covers) 14.dp else 0.dp)) {
+        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), state, room, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             head()
             items(rows.ids.size, key = { "${rows.ids[it]} $it" }, contentType = { covers }) { n ->
                 LaunchedEffect(rows, n / Rows.PAGE) { rows.want(n) }
                 val i = rows.at(n)
-                if (i == null) Spacer(Modifier.height(if (covers) tile + 44.dp else 60.dp))
-                else if (covers) Tile(store, i, tile, Modifier.padding(start = 6.dp), sub = sub?.invoke(i))
+                if (i == null) Spacer(Modifier.height(if (covers) tile + 58.dp else 60.dp))
+                else if (covers) Tile(store, i, tile, Modifier.offset(x = 6.dp - 12.dp * (n % columns) / columns).padding(bottom = 14.dp), sub = sub?.invoke(i))
                 else ListRow(store, i, from = if (i.kind == "song") from?.invoke() else null, sub = sub?.invoke(i))
             }
         }
