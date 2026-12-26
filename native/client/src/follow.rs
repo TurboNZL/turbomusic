@@ -44,6 +44,8 @@ fn from(store: &Store, without: &[&str]) -> Option<((Library, Vec<Rule>), f64, f
     let made = build(t);
     Some((made, read, t0.elapsed().as_secs_f64() - read))
 }
+/// The library out of what is saved, for a store nobody follows (a demo).
+pub fn library(store: &Store) -> Option<(Library, Vec<Rule>)> { from(store, &LEFT_OUT).map(|x| x.0) }
 /// The copy an earlier build kept as one large file is taken over once, and goes when that is done. It says it is complete, but it may not be:
 /// after a failed request those builds went on from where they were with nothing in their hands. So it is shown, and everything is read again.
 fn adopt(store: &mut Store, old: &Path) -> Result<(), String> {

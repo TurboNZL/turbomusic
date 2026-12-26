@@ -1,5 +1,7 @@
 [workspace]
-members = ["core", "browser", "client", "phone"]
+members = ["core", "browser", "client", "phone", "desktop"]
+# the desktop app needs the sound and window libraries of a desktop, so it is only built when it is asked for
+default-members = ["core", "browser", "client", "phone"]
 resolver = "2"
 
 [profile.release]
@@ -13,6 +15,13 @@ strip = true
 [profile.browser]
 inherits = "release"
 opt-level = "s"
+
+# an error while the library is read is caught and said, so this one unwinds too
+[profile.desktop]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+panic = "unwind"
 
 # an error in the core must not take the phone app down with it, so this one unwinds
 [profile.phone]
