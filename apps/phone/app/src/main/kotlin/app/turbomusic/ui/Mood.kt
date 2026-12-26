@@ -26,7 +26,8 @@ import turbonzl.kit.mix
 /** Six colours, the most of the cover first, all of them dark enough for white letters. */
 @Immutable
 data class Mood(val inks: List<Color>, val weights: List<Float>) {
-    val mean: Color = weights.sum().let { all -> fun part(f: (Color) -> Float) = inks.indices.sumOf { (f(inks[it]) * weights[it] / all).toDouble() }.toFloat(); Color(part { it.red }, part { it.green }, part { it.blue }) }
+    private fun part(f: (Color) -> Float): Float { var sum = 0f; for (i in inks.indices) sum += f(inks[i]) * weights[i]; return sum / weights.sum() }
+    val mean: Color = Color(part { it.red }, part { it.green }, part { it.blue })
     companion object { val none = Mood(List(6) { behindText(Color(0.22f, 0.22f, 0.26f)) }, List(6) { 0.17f }) }
 }
 

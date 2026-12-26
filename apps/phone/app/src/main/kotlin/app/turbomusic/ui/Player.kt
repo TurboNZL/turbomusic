@@ -204,7 +204,8 @@ private fun Face(store: Store, s: Song, modifier: Modifier, face: String = store
 private fun BigCover(store: Store, i: Item, modifier: Modifier) = BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
     // it draws back a little while nothing plays
     val share by animateFloatAsState(if (Deck.playing) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 260f), label = "cover")
-    Box(Modifier.sideways(Unit)) { Cover(i, minOf(maxWidth, maxHeight - 24.dp).coerceAtLeast(40.dp), Modifier.graphicsLayer { scaleX = share; scaleY = share; shadowElevation = 22.dp.toPx(); shape = RoundedCornerShape(16.dp); clip = true }, round = 16.dp) }
+    val side = minOf(maxWidth, maxHeight - 24.dp).coerceAtLeast(40.dp)
+    Box(Modifier.sideways(Unit)) { Cover(i, side, Modifier.graphicsLayer { scaleX = share; scaleY = share; shadowElevation = 22.dp.toPx(); shape = RoundedCornerShape(16.dp); clip = true }, round = 16.dp) }
 }
 @Composable
 private fun Names(store: Store, i: Item) = Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
