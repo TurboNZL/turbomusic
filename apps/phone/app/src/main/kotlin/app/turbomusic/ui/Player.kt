@@ -5,6 +5,7 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.interaction.DragInteraction
@@ -37,7 +38,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -98,9 +102,13 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
     val i = current(store, s)
     val menu = { menuOf(store, i) }
     val shape = if (look.grouped) RoundedCornerShape(28.dp, 28.dp, 8.dp, 8.dp) else null
+    val root = LocalView.current.rootView
+    val scope = rememberCoroutineScope()
     Row(Modifier.padding(horizontal = if (look.glass || look.grouped) 0.dp else 8.dp).fillMaxWidth().bar(behind, shape, pane = 2).pointerInput(Unit) {
-        var up = 0f
-        detectVerticalDragGestures(onDragStart = { up = 0f }, onDragEnd = { if (up < -24.dp.toPx()) store.full = true }) { c, d -> up += d; c.consume() }
+        // the player comes up with the finger
+        val high = root.height.toFloat().coerceAtLeast(1f)
+        fun let() { if (store.up.value > 0.1f) store.full = true else scope.launch { store.up.animateTo(0f, spring(stiffness = 500f)) } }
+        detectVerticalDragGestures(onDragEnd = ::let, onDragCancel = ::let) { c, d -> c.consume(); scope.launch { store.up.snapTo((store.up.value - d / high).coerceIn(0f, 1f)) } }
     }.handy(menu, s.title) { store.full = true }.padding(start = 9.dp, end = 6.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).sideways(Unit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             Cover(i, 44.dp)
@@ -127,7 +135,7 @@ private fun PlayKey(size: Dp, ink: Color) = Box(Modifier.size(size), contentAlig
 @Composable
 fun FullPlayer(store: Store) {
     val s = Deck.now
-    val up = remember { Animatable(0f) }
+    val up = store.up
     LaunchedEffect(store.full, s == null) { if (s == null) store.full = false; up.animateTo(if (store.full && s != null) 1f else 0f, spring(dampingRatio = 1f, stiffness = 330f)) }
     val away by remember { derivedStateOf { up.value == 0f } }
     if (s != null && (store.full || !away)) Player(store, s) { up.value }
@@ -226,10 +234,25 @@ private fun Controls(store: Store, s: Song) = Column(Modifier.fillMaxWidth().pad
         PlayKey(88.dp, Color.White)
         IconKey(R.drawable.ic_skip_forward, "Next", size = 66.dp, bare = true, ink = Color.White) { Deck.next() }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        fun turn(to: String) { store.face = if (store.face == to) "cover" else to }
-        IconKey(R.drawable.ic_mic_vocal, "Lyrics", on = store.face == "lyrics") { turn("lyrics") }
-        IconKey(R.drawable.ic_list_music, "Queue", on = store.face == "queue") { turn("queue") }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Faces(store) }
+}
+/** Lyrics or the queue in place of the cover. The mark flows from one to the other, and fades where it is when the one that is on is pressed again. */
+@Composable
+private fun Faces(store: Store) {
+    val on = when (store.face) { "lyrics" -> 0; "queue" -> 1; else -> null }
+    val at = remember { Animatable((on ?: 0).toFloat()) }
+    val seen = remember { Animatable(if (on == null) 0f else 1f) }
+    LaunchedEffect(on) {
+        if (on == null) { seen.animateTo(0f, tween(200)); return@LaunchedEffect }
+        if (seen.value < 0.1f) at.snapTo(on.toFloat()) else launch { at.animateTo(on.toFloat(), spring(dampingRatio = 0.72f, stiffness = 380f)) }
+        seen.animateTo(1f, tween(160))
+    }
+    Box(Modifier.size(112.dp, 46.dp).then(if (LocalLook.current.glass) Modifier.glassy(RoundedCornerShape(100.dp)) else Modifier.clip(RoundedCornerShape(minOf(LocalLook.current.control, 23.dp))).background(Color.White.copy(alpha = 0.12f)))) {
+        Box(Modifier.padding(4.dp).size(52.dp, 38.dp).graphicsLayer { translationX = at.value * 52.dp.toPx(); alpha = seen.value }.clip(RoundedCornerShape(minOf(LocalLook.current.control, 19.dp))).background(Color.White.copy(alpha = 0.24f)))
+        Row(Modifier.fillMaxSize().padding(4.dp)) {
+            for ((n, f) in listOf(Triple("lyrics", "Lyrics", R.drawable.ic_mic_vocal), Triple("queue", "Queue", R.drawable.ic_list_music)).withIndex())
+                Box(Modifier.size(52.dp, 38.dp).semantics { selected = on == n }.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { store.face = if (on == n) "cover" else f.first }, contentAlignment = Alignment.Center) { Glyph(f.third, f.second, Modifier.size(20.dp), Color.White.copy(alpha = if (on == null || on == n) 1f else 0.7f)) }
+        }
     }
 }
 
@@ -329,25 +352,30 @@ fun QueueSheet(store: Store) {
     Sheet({ store.queue = false }, "Queue", whole) { Box(Modifier.weight(1f, fill = false)) { QueueList(store) } }
 }
 
-/** One line of the queue: a heading (`item` null) or a song. `part` and `at`: where the core has it. */
-private class Line(val key: String, val part: String, val at: Int, val item: Item?)
+/** One line of the queue: the heading of a lineup (`item` null) or a song. `part` and `at`: where the core has it. `unseen`: songs of the lineup that are not drawn. */
+private class Line(val key: String, val part: String, val at: Int, val item: Item?, val head: Head? = null)
+private class Head(val text: String, val name: String, val count: Int, val fold: String, val folded: Boolean, val unseen: Int)
 
+/** Every lineup in the order they play. What they are and how they are called is the core's (`library::lineups`). */
 @Composable
 private fun QueueList(store: Store) {
     val a = answer("queue", json("most" to 200), store.queueTurn to store.turn)?.it ?: return
-    val told = remember(a) { buildList {
+    val folds = store.folded.toList()
+    val told = remember(a, folds) { buildList {
         val seen = HashMap<String, Int>()
-        for (part in listOf("user", "list")) {
-            val all = a.items(part)
-            if (all.isNotEmpty()) add(Line("head/$part", part, 0, null))
-            // the same song can wait twice
-            all.forEachIndexed { n, i -> val again = seen.merge(i.id, 1, Int::plus); add(Line("${i.id} $again", part, n, i)) }
+        fun key(of: String) = "$of ${seen.merge(of, 1, Int::plus)}"
+        a.list("lineups").each { g ->
+            val part = g.optString("part"); val from = g.optInt("from"); val count = g.optInt("count")
+            val head = key("lineup/${g.optString("heading")} ${g.optString("name")}")
+            val folded = head in folds
+            val songs = if (folded) emptyList() else g.items("songs")
+            add(Line(head, part, from, null, Head(g.optString("heading"), g.optString("name"), count, head, folded, count - songs.size)))
+            songs.forEachIndexed { n, i -> add(Line(key(i.id), part, from + n, i)) }
         }
     } }
     // one and the same memory all along: a finger that began on an older list still moves this one
     var lines by remember { mutableStateOf(told) }
     LaunchedEffect(told) { lines = told }
-    val aside = remember(a) { a.list("aside").each { Triple(it.optString("title"), it.optInt("count"), it.text("cover")) } }
     val state = rememberLazyListState()
     var held by remember { mutableStateOf<String?>(null) }
     var shift by remember { mutableFloatStateOf(0f) }
@@ -361,7 +389,7 @@ private fun QueueList(store: Store) {
         if (me.index != from) return
         val mid = me.offset + shift + me.size / 2
         val to = shown.firstOrNull { it.key != held && mid >= it.offset && mid <= it.offset + it.size } ?: return
-        // nothing goes above the first heading, or below the last song
+        // nothing goes above the first heading
         if (to.index == 0 || to.index >= lines.size) return
         val next = lines.toMutableList().apply { add(to.index, removeAt(from)) }
         shift += me.offset - if (to.index > from) to.offset + to.size - me.size else to.offset
@@ -372,8 +400,11 @@ private fun QueueList(store: Store) {
         held = null; shift = 0f
         if (n < 0) return
         val l = lines[n]
-        val head = (n downTo 0).first { lines[it].item == null }
-        val (part, at) = lines[head].part to n - head - 1
+        val part = lines[(n downTo 0).first { lines[it].head != null }].part
+        // how many songs of that part come before it, the ones that are not drawn too
+        var at = 0; var unseen = 0; var closed = false
+        for (x in lines.subList(0, n)) if (x.head != null) { if (x.part == part) at += unseen; unseen = if (x.part == part) x.head.unseen else 0; closed = x.head.folded } else if (x.part == part) at++
+        if (closed) at += unseen
         if (part != l.part || at != l.at) Deck.run("queue.move", json("from" to l.part, "a" to l.at, "to" to part, "b" to at))
     }
     // held at an edge, the list moves under it
@@ -394,12 +425,8 @@ private fun QueueList(store: Store) {
             val where = json("from" to l.part, "a" to l.at)
             val mine = held == l.key
             Box((if (mine) Modifier.zIndex(1f).graphicsLayer { translationY = shift; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem()).fillMaxWidth()) {
-                if (l.item == null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Title(if (l.part == "user") "Playing next" else a.text("label")?.let { "From $it" } ?: "Then", Modifier.weight(1f))
-                    if (l.part == "list") IconKey(R.drawable.ic_shuffle, "Shuffle these songs", size = 40.dp, bare = true) { Deck.run("queue.mix", json("from" to l.part)) }
-                    IconKey(R.drawable.ic_x, "Clear these songs", size = 40.dp, bare = true) { Deck.run("queue.clear", json("from" to l.part)) }
-                }
-                else ListRow(store, l.item, first = listOf(MenuItem("Remove from the queue", icon = R.drawable.ic_x) { Deck.run("queue.remove", where) }), end = {
+                if (l.head != null) LineupHead(l.head, { if (!store.folded.remove(l.head.fold)) store.folded.add(l.head.fold) }, json("from" to l.part, "a" to l.at, "count" to l.head.count))
+                else if (l.item != null) ListRow(store, l.item, first = listOf(MenuItem("Remove from the queue", icon = R.drawable.ic_x) { Deck.run("queue.remove", where) }), end = {
                     Box(Modifier.size(44.dp).pointerInput(l.key) { awaitEachGesture {
                         // the handle takes the finger at once: resting on it is not a long press on the row
                         val down = awaitFirstDown(); down.consume()
@@ -409,18 +436,19 @@ private fun QueueList(store: Store) {
                 }) { Deck.run("queue.jump", where) }
             }
         }
-        if (aside.isNotEmpty()) item("aside") { Title("Set aside", Modifier.padding(top = 6.dp)) }
-        items(aside.size, { "aside/$it ${aside[it].first}" }) { n ->
-            val (title, count, cover) = aside[n]
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 14.dp))).clickable(onClickLabel = "Play this list") { Deck.run("queue.take", json("a" to n)) }.heightIn(min = 60.dp).padding(start = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Cover(Item("playlist", "", title, "", cover, emptyList(), false, null, false, 0, true, false, false, 0, null, null, null, null, "", emptyList()), 48.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (count == 1) "1 song" else "$count songs", style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted)
-                }
-                IconKey(R.drawable.ic_x, "Remove $title", size = 40.dp, bare = true) { Deck.run("queue.forget", json("a" to n)) }
-            }
-        }
-        if (lines.isEmpty() && aside.isEmpty()) item("none") { Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) { Text("Nothing is waiting", style = MaterialTheme.typography.bodyLarge, color = LocalPalette.current.muted) } }
+        if (lines.isEmpty()) item("none") { Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) { Text("Nothing is queued after this song", style = MaterialTheme.typography.bodyLarge, color = LocalPalette.current.muted) } }
     }
+}
+/** LINEUP · FROM ALBUM: Love Sick. Pressing it folds the lineup. */
+@Composable
+private fun LineupHead(h: Head, fold: () -> Unit, all: JSONObject) = Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+    val p = LocalPalette.current
+    val turn by animateFloatAsState(if (h.folded) -90f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "fold")
+    Row(Modifier.weight(1f).clip(RoundedCornerShape(minOf(LocalLook.current.card, 14.dp))).clickable(onClickLabel = if (h.folded) "Unfold this lineup" else "Fold this lineup", onClick = fold).padding(vertical = 10.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Glyph(R.drawable.ic_chevron_down, null, Modifier.size(17.dp).graphicsLayer { rotationZ = turn }, p.muted)
+        Text(h.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, color = p.muted, maxLines = 1)
+        Text(h.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    if (h.count > 1) IconKey(R.drawable.ic_shuffle, "Shuffle this lineup", size = 40.dp, bare = true) { Deck.run("queue.mix", all) }
+    IconKey(R.drawable.ic_x, "Clear this lineup", size = 40.dp, bare = true) { Deck.run("queue.clear", all) }
 }

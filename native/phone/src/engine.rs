@@ -40,6 +40,7 @@ fn new_id() -> String { sync::new_id(ms(), random()) }
 fn write(file: &Path, v: &Value) { let part = file.with_extension("part"); if std::fs::write(&part, v.to_string()).is_ok() { let _ = std::fs::rename(part, file); } }
 fn read(file: &Path) -> Value { std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null) }
 fn part(v: &Value, list: &str, at: &str) -> (Part, usize) { (Part::read(v[list].as_str().unwrap_or("")), v[at].as_u64().unwrap_or(u32::MAX as u64) as usize) }
+fn count(v: &Value) -> usize { v["count"].as_u64().unwrap_or(0) as usize }
 fn seconds(t: &turbomusic_core::library::Track) -> f64 { t.data.get("audioCheck").and_then(|c| c["seconds"].as_f64()).or_else(|| t.data.get("sourceSeconds").and_then(Value::as_f64)).unwrap_or(0.0) }
 
 impl Engine {
@@ -165,12 +166,13 @@ impl Engine {
         if q["ids"].is_array() { return turbomusic_core::js::list(&q["ids"]); }
         pages::songs_of(&self.shown(l), q["kind"].as_str().unwrap_or(""), q["id"].as_str().unwrap_or(""), q["release"].as_str())
     }
-    fn source(q: &Value) -> Source {
-        // a song on its own and a page of songs are "search" to the other apps, which name no list for it
-        let kind = q["from"].as_str().or(q["kind"].as_str()).unwrap_or("search");
-        let kind = if matches!(kind, "album" | "playlist" | "search") { kind } else { "search" };
-        Source { kind: kind.into(), id: if kind == "search" { q["name"].as_str() } else { q["fromId"].as_str().or(q["id"].as_str()) }.map(str::to_owned) }
+    /// Where the songs of a question come from: the list they were picked in (`from`, `fromId`, `name`), else the thing itself.
+    fn source(l: &Loaded, q: &Value) -> Source {
+        let s = |k: &str| q[k].as_str();
+        match s("from") { Some(k) => pages::source_of(&l.lib, k, s("fromId").unwrap_or(""), s("name")), None => pages::source_of(&l.lib, s("kind").unwrap_or(""), s("id").unwrap_or(""), s("name")) }
     }
+    /// The same in words, for songs that are queued.
+    fn label(l: &Loaded, q: &Value) -> Option<String> { turbomusic_core::library::lineups::source_label(&l.lib, &Self::source(l, q)) }
     fn hashes(&self, l: &Loaded, q: &Value) -> Vec<String> { self.ids(l, q).iter().filter_map(|i| l.lib.track(i)?.file.clone()).filter(|f| !f.is_empty()).collect() }
     fn shown<'a>(&'a self, l: &'a Loaded) -> Shown<'a> { Shown { lib: &l.lib, out: &l.out, kept: &*self.0.kept } }
 
@@ -249,24 +251,21 @@ impl Engine {
                 let (ids, replace) = (self.ids(l, q), q["replace"] == true);
                 let mut dice = chance;
                 let shuffled: Option<&mut dyn FnMut() -> f64> = if q["shuffle"] == true { Some(&mut dice) } else { None };
-                self.queue(l, q, |x| x.play(&l.lib, &l.rules, &ids, q["first"].as_str(), Self::source(q), replace, shuffled))
+                self.queue(l, q, |x| x.play(&l.lib, &l.rules, &ids, q["first"].as_str(), Self::source(l, q), replace, shuffled))
             }
-            "next" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.next(&l.lib, &l.rules, &ids)) }
-            "last" => { let ids = self.ids(l, q); let label = q["title"].as_str(); self.queue(l, q, |x| x.last(&l.lib, &l.rules, &ids, label)) }
-            "queue.move" => self.queue(l, q, |x| { x.shift(part(q, "from", "a"), part(q, "to", "b")); false }),
+            "next" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.next(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
+            "last" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.last(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
+            "queue.move" => self.queue(l, q, |x| { x.shift(&l.lib, part(q, "from", "a"), part(q, "to", "b")); false }),
             "queue.remove" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.remove(p, i); false }),
-            "queue.clear" => self.queue(l, q, |x| { x.clear(part(q, "from", "a").0); false }),
-            "queue.mix" => self.queue(l, q, |x| { x.mix(&l.rules, part(q, "from", "a").0, &mut chance); false }),
-            "queue.jump" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.jump(p, i) }),
-            "queue.take" => self.queue(l, q, |x| x.take(&l.rules, q["a"].as_u64().unwrap_or(u32::MAX as u64) as usize)),
-            "queue.forget" => self.queue(l, q, |x| { x.forget(q["a"].as_u64().unwrap_or(u32::MAX as u64) as usize); false }),
+            // one lineup: `count` songs from `a` on
+            "queue.clear" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.clear(p, i, count(q)); false }),
+            "queue.mix" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.mix(&l.rules, p, i, count(q), &mut chance); false }),
+            "queue.jump" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.jump(&l.rules, p, i) }),
             "queue" => {
                 let x = lock(&self.0.lineup);
                 let most = q["most"].as_u64().unwrap_or(200) as usize;
-                let rows = |v: &[String]| s.rows("songs", &v[..v.len().min(most)]);
-                json!({ "now": x.current().and_then(|c| l.lib.track(c)).map(|t| s.song(t)), "label": pages::source_label(&l.lib, &x.source.kind, x.source.id.as_deref()), "source": { "kind": x.source.kind, "id": x.source.id },
-                    "user": rows(&x.state.user), "list": rows(&x.state.active), "count": x.state.active.len(),
-                    "aside": x.state.parked.iter().flatten().map(|p| json!({ "title": pages::source_label(&l.lib, &p.source.kind, p.source.id.as_deref()).unwrap_or_else(|| "A list of songs".into()), "count": p.ids.len(), "cover": p.ids.iter().find_map(|i| l.lib.track(i)?.cover.clone()) })).collect::<Vec<_>>() })
+                json!({ "now": x.current().and_then(|c| l.lib.track(c)).map(|t| s.song(t)), "source": { "kind": x.source.kind, "id": x.source.id },
+                    "lineups": x.lineups(&l.lib).iter().map(|g| json!({ "part": g.part.text(), "from": g.from, "count": g.ids.len(), "heading": g.heading(false), "name": g.name, "songs": s.rows("songs", &g.ids[..g.ids.len().min(most)]) })).collect::<Vec<_>>() })
             }
             "window" => self.window(l),
             // the player went on to another song; `left` was heard for `heard` seconds
@@ -408,7 +407,8 @@ mod tests {
         let r = e.ask("moved", &json!({ "id": "t0", "byItself": false, "left": "t1", "heard": 40.5, "length": 200.2 }));
         assert_eq!((titles(&r["window"]["items"])[..3].to_vec(), r["window"]["at"].as_u64()), (vec!["Song 1", "Song 0", "Song 2"], Some(1)));
         let q = e.ask("queue", &Value::Null);
-        assert_eq!((q["now"]["title"].as_str(), q["label"].as_str(), titles(&q["list"]), titles(&q["aside"])), (Some("Song 0"), Some("First"), vec!["Song 2", "Song 3", "Song 4"], vec!["Gym"]));
+        let g = q["lineups"].as_array().unwrap();
+        assert_eq!((q["now"]["title"].as_str(), g.iter().map(|g| format!("{} {}", g["heading"].as_str().unwrap(), g["name"].as_str().unwrap())).collect::<Vec<_>>(), titles(&g[0]["songs"])), (Some("Song 0"), vec!["LINEUP · FROM ALBUM: First".to_string(), "LINEUP · FROM PLAYLIST: Gym".into()], vec!["Song 2", "Song 3", "Song 4"]));
         until("the play on the server", || lock(&kept).last().is_some_and(|r| r["table"] == "playbackLogs"));
         let play = lock(&kept).last().unwrap()["data"].clone();
         assert_eq!((play["trackId"].as_str(), play["duration"].as_f64(), play["length"].as_u64(), play["sourceType"].as_str(), play["sourceId"].as_str(), play["isSkip"].as_bool()), (Some("t1"), Some(40.5), Some(200), Some("album"), Some("x"), Some(true)));

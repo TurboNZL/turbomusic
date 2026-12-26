@@ -6,13 +6,19 @@ import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import app.turbomusic.play.Deck
 import kotlin.math.PI
 import kotlin.math.exp
@@ -79,22 +85,26 @@ fun Palette.within(m: Mood): Palette {
 
 private val AT = listOf(0.36f to 0.30f, 0.90f to 0.92f, 0.98f to 0.12f, 0.04f to 0.95f, 0.62f to 0.62f, 0.05f to 0.10f)
 /** a soft hill, so that no patch has an edge */
-private val HILL = List(9) { it / 8f to exp(-(it / 8f) * (it / 8f) * 4.2f) - 0.015f }
+private val HILL = List(7) { it / 6f to exp(-(it / 6f) * (it / 6f) * 4.2f) - 0.015f }
 
+private const val SMALL = 8f
 @Composable
 fun Patches(m: Mood) {
     val inks = m.inks.map { animateColorAsState(it, tween(1100), label = "patch") }
     var drift by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Deck.playing) { if (Deck.playing && ValueAnimator.areAnimatorsEnabled()) while (true) { delay(50); drift += 0.05f } }
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(inks[0].value)
-        val wide = maxOf(size.width, size.height)
-        for (i in 5 downTo 0) {
-            fun way(slow: Float, off: Float) = sin(drift / slow * 2 * PI.toFloat() + off)
-            val at = Offset(size.width * (AT[i].first + 0.13f * way(31f + 5 * i, i * 1.9f)), size.height * (AT[i].second + 0.15f * way(43f - 4 * i, i * 2.7f + 1)))
-            val r = wide * (0.62f + 0.06f * way(27f + 3 * i, i.toFloat()))
-            val c = inks[i].value
-            drawRect(Brush.radialGradient(*HILL.map { (t, a) -> t to c.copy(alpha = a.coerceIn(0f, 1f) * 0.92f) }.toTypedArray(), center = at, radius = r))
+    // nothing in it is sharp, so it is painted small and made large: a sixty-fourth of the work, twenty times a second
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+        Canvas(Modifier.requiredSize(maxWidth / SMALL + 1.dp, maxHeight / SMALL + 1.dp).align(Alignment.TopStart).graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = SMALL; scaleY = SMALL; compositingStrategy = CompositingStrategy.Offscreen }) {
+            drawRect(inks[0].value)
+            val wide = maxOf(size.width, size.height)
+            for (i in 5 downTo 0) {
+                fun way(slow: Float, off: Float) = sin(drift / slow * 2 * PI.toFloat() + off)
+                val at = Offset(size.width * (AT[i].first + 0.13f * way(31f + 5 * i, i * 1.9f)), size.height * (AT[i].second + 0.15f * way(43f - 4 * i, i * 2.7f + 1)))
+                val r = wide * (0.62f + 0.06f * way(27f + 3 * i, i.toFloat()))
+                val c = inks[i].value
+                drawRect(Brush.radialGradient(*HILL.map { (t, a) -> t to c.copy(alpha = a.coerceIn(0f, 1f) * 0.92f) }.toTypedArray(), center = at, radius = r))
+            }
         }
     }
 }

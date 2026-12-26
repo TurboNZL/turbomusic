@@ -134,7 +134,7 @@ fun ArtistPage(store: Store, id: String, room: PaddingValues) {
         shelf(1)
         if (top.isNotEmpty()) {
             item("songs") { Title("Songs", more = if (songs.size > top.size) "All ${songs.size}" else null) { store.go(Place("songs", id, i.title)) } }
-            items(top.size, { "song/${top[it].id}" }) { n -> ListRow(store, top[n], from = json("ids" to songs, "from" to "search", "name" to i.title)) }
+            items(top.size, { "song/${top[it].id}" }) { n -> ListRow(store, top[n], from = json("ids" to songs, "from" to "artist", "fromId" to id, "name" to i.title)) }
         }
         if (features.ids.isNotEmpty()) {
             item("features") { Title("Appears on", Modifier.padding(top = 8.dp), if (features.ids.size > 5) "All ${features.ids.size}" else null) { store.go(Place("features", id, i.title)) } }
@@ -198,7 +198,7 @@ fun SongsPage(store: Store, at: Place, room: PaddingValues) {
     val a = answer("artist", json("id" to at.id), store.turn)
     val ids = remember(a) { a?.it?.list(at.kind)?.texts().orEmpty() }
     val rows = remember(ids) { Rows("songs", ids) }
-    val from = remember(ids) { json("ids" to ids, "from" to "search", "name" to at.title) }
+    val from = remember(ids) { json("ids" to ids, "from" to "artist", "fromId" to at.id, "name" to at.title) }
     val state = rememberLazyGridState()
     ToTop(store) { state.animateScrollToItem(0) }
     Listing(store, rows, false, room, state, { from }) { item("head", { GridItemSpan(maxLineSpan) }) { Title(if (at.kind == "features") "${at.title} appears on" else "Songs by ${at.title}") } }

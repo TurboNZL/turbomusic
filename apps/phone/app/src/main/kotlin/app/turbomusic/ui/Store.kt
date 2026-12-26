@@ -1,6 +1,7 @@
 package app.turbomusic.ui
 
 import android.util.LruCache
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.*
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -18,10 +19,13 @@ import org.json.JSONObject
 data class Item(
     val kind: String, val id: String, val title: String, val sub: String, val cover: String?, val covers: List<String>, val round: Boolean, val rating: String?, val average: Boolean,
     val kbps: Int, val plays: Boolean, val kept: Boolean, val hidden: Boolean, val n: Int, val disc: String?, val note: String?, val release: String?, val albumId: String?, val artist: String, val leads: List<Pair<String, String>>,
+    /** the colour of the rating, and how often the song was compared */
+    val band: String = "none", val count: String = "",
 )
 fun item(o: JSONObject) = Item(
-    o.optString("kind"), o.optString("id"), o.optString("title"), o.text("sub").orEmpty(), o.text("cover"), o.list("covers").texts(), o.optBoolean("round"), o.text("rating"), o.optBoolean("average"),
+    o.optString("kind"), o.optString("id"), o.optString("title"), o.text("sub").orEmpty(), o.text("cover"), o.list("covers").texts(), o.optBoolean("round"), o.optJSONObject("badge")?.text("text"), o.optBoolean("average"),
     o.optInt("kbps"), o.optBoolean("plays"), o.optBoolean("kept"), o.optBoolean("hidden"), o.optInt("n"), o.text("disc"), o.text("note"), o.text("release"), o.text("albumId"), o.text("artist").orEmpty(), o.list("leads").each { it.optString("id") to it.optString("title") },
+    o.optJSONObject("badge")?.optString("band") ?: "none", o.optJSONObject("badge")?.optString("count").orEmpty(),
 ).also { Memory.items.put("${it.kind}/${it.id}", it) }
 fun JSONObject.items(k: String): List<Item> = list(k).each(::item)
 
@@ -92,6 +96,10 @@ class Store : ViewModel() {
     var full by mutableStateOf(false)
     var face by mutableStateOf("cover")
     var queue by mutableStateOf(false)
+    /** how far the player is up: 0 the bar, 1 the whole screen. A finger on the bar pulls it. */
+    val up = Animatable(0f)
+    /** lineups of the queue that are folded away, by their name */
+    val folded = mutableStateListOf<String>()
     var info by mutableStateOf<Item?>(null)
     var notice by mutableStateOf<String?>(null)
     /** a pairing code that was shared to the app */
@@ -134,7 +142,9 @@ class Store : ViewModel() {
         Deck.play(q.apply { if (shuffle) put("shuffle", true) })
     }
     fun of(i: Item) = json("kind" to i.kind, "id" to i.id, "release" to i.release, "title" to i.title, "name" to i.title)
-    fun next(i: Item) { Deck.run("next", of(i)); notice = "${i.title} plays next" }
-    fun last(i: Item) { Deck.run("last", of(i)); notice = "${i.title} plays last" }
+    /** the same, with the list a song was picked in: a lineup says where it is from */
+    private fun out(i: Item, from: JSONObject?) = of(i).apply { if (from != null) { val whole = from.text("from") == null; put("from", from.text(if (whole) "kind" else "from")); put("fromId", from.text(if (whole) "id" else "fromId")); put("name", from.text("name")) } }
+    fun next(i: Item, from: JSONObject? = null) { Deck.run("next", out(i, from)); notice = "${i.title} plays next" }
+    fun last(i: Item, from: JSONObject? = null) { Deck.run("last", out(i, from)); notice = "${i.title} plays last" }
     fun keep(i: Item, on: Boolean) { tell(if (on) "keep" else "drop", of(i)); if (on) notice = "${i.title} is being kept on this phone" }
 }

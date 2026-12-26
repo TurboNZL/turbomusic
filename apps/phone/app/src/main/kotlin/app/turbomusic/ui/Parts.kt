@@ -24,11 +24,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.turbomusic.Prefs
 import app.turbomusic.R
 import app.turbomusic.play.Deck
@@ -43,8 +46,8 @@ fun menuOf(store: Store, i: Item, from: JSONObject? = null, first: List<MenuItem
     if (i.plays) {
         add(MenuItem("Play", group = first.isNotEmpty(), icon = R.drawable.ic_play) { store.play(i, from) })
         if (i.kind != "song") add(MenuItem("Shuffle", icon = R.drawable.ic_shuffle) { store.play(i, shuffle = true) })
-        add(MenuItem("Play next", icon = R.drawable.ic_list_start) { store.next(i) })
-        add(MenuItem("Play last", icon = R.drawable.ic_list_end) { store.last(i) })
+        add(MenuItem("Play next", icon = R.drawable.ic_list_start) { store.next(i, from) })
+        add(MenuItem("Play last", icon = R.drawable.ic_list_end) { store.last(i, from) })
         if (i.kind != "artist" && i.kind != "era") add(if (i.kept) MenuItem("Remove from this phone", group = true, icon = R.drawable.ic_trash_2) { store.keep(i, false) } else MenuItem("Keep on this phone", group = true, icon = R.drawable.ic_arrow_down_to_line) { store.keep(i, true) })
     }
     var group = true
@@ -80,13 +83,18 @@ fun Dots(key: String, menu: () -> List<MenuItem>, name: String, modifier: Modifi
     }
 }
 
-/** A rating. An album's or an artist's is the average of its songs, and says so. */
+/** The rating badge: a star, the number in the colour of its band and, small, how often the song was compared. One size everywhere. An album's or an artist's is the average of its songs, and says so. */
 @Composable
 fun Rated(i: Item) {
     val p = LocalPalette.current
-    if (i.rating != null) Row(Modifier.clip(RoundedCornerShape(minOf(LocalLook.current.control, 8.dp))).background(p.fg.copy(alpha = 0.08f)).padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (i.average) Text("AVG", style = MaterialTheme.typography.labelSmall, color = p.muted)
-        Text(i.rating, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+    val text = i.rating ?: return
+    val ink = when (i.band) { "top" -> p.top; "good" -> p.good; "warn" -> p.warn; "bad" -> p.bad; else -> p.muted }
+    val tight = MaterialTheme.typography.labelMedium.copy(platformStyle = PlatformTextStyle(includeFontPadding = false), lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both), fontFeatureSettings = "tnum")
+    Row(Modifier.width(66.dp).height(26.dp).clip(RoundedCornerShape(100.dp)).background(p.surface.copy(alpha = 0.55f)).border(1.dp, p.line, RoundedCornerShape(100.dp)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        if (i.average) Text("AVG", Modifier.padding(end = 4.dp), style = tight.copy(fontSize = 8.sp), color = p.muted)
+        Glyph(R.drawable.ic_star, null, Modifier.size(11.dp), ink.copy(alpha = 0.6f))
+        Text(text, Modifier.widthIn(min = 26.dp), style = tight.copy(fontSize = 12.sp), fontWeight = FontWeight.Bold, color = ink, textAlign = TextAlign.Center, maxLines = 1)
+        if (i.count.isNotEmpty()) Text(i.count, Modifier.width(15.dp), style = tight.copy(fontSize = when (i.count.length) { 1 -> 10.sp; 2 -> 9.sp; else -> 7.5.sp }), color = p.muted, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
 

@@ -41,6 +41,16 @@ pub fn clock(s: f64) -> String { let s = s.max(0.0) as u64; if s >= 3600 { forma
 fn year(d: Option<&str>) -> Option<&str> { d.and_then(|d| d.get(..4)).filter(|y| y.bytes().all(|b| b.is_ascii_digit())) }
 /// one decimal; nothing for a song or album without a rating
 fn rating(r: f64) -> Option<String> { (r > 0.001).then(|| if r >= 9.95 { "10".into() } else { format!("{r:.1}") }) }
+/// The colour of a rating: every badge in every app has these bands.
+fn band(r: f64) -> &'static str { if r < 0.001 { "none" } else if r >= 7.0 { "good" } else if r >= 4.0 { "warn" } else { "bad" } }
+/// The rating badge of a song, as in the web app's `Rating.tsx`: "?" until it was compared, its place among the tens, else the number; and how often it was compared.
+pub fn badge(t: &Track) -> Value {
+    let r = t.effective_rating;
+    let text = if t.comparisons == 0 { "?".into() } else if let Some(n) = t.ten_star_rank { format!("#{n}") } else { format!("{r:.1}") };
+    json!({ "text": text, "band": if r < 0.001 { "none" } else if t.ten_star_rank.is_some() { "top" } else { band(r) }, "count": match t.comparisons { 0 => String::new(), n if n > 999 => "1k+".into(), n => n.to_string() } })
+}
+/// The badge of an average (`AvgChip.tsx`). None: nothing in it is rated.
+fn average(r: f64) -> Option<Value> { (r > 0.001).then(|| json!({ "text": format!("{r:.1}"), "band": band(r), "count": "" })) }
 /// "Artist · 2019", without what is missing
 fn line<'a>(parts: impl IntoIterator<Item = Option<&'a str>>) -> String { parts.into_iter().flatten().filter(|p| !p.trim().is_empty()).collect::<Vec<_>>().join(" · ") }
 /// The bit rate of a song: what was measured if that was this very file, else what was written down, as the nearest usual one.
@@ -59,16 +69,16 @@ impl Shown<'_> {
 
     pub fn song(&self, t: &Track) -> Value {
         json!({ "kind": "song", "id": t.id, "title": t.title, "sub": line([Some(t.artist_name.as_str()), year(t.release_date.as_deref())]), "artist": t.artist_name, "leads": t.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>(), "album": t.album_title, "albumId": t.album_id, "cover": t.cover,
-            "rating": rating(t.effective_rating), "kbps": kbps(t), "plays": t.file.as_deref().is_some_and(|f| !f.is_empty()), "kept": self.has(t), "seconds": seconds(t) })
+            "badge": badge(t), "kbps": kbps(t), "plays": t.file.as_deref().is_some_and(|f| !f.is_empty()), "kept": self.has(t), "seconds": seconds(t) })
     }
     /// The row of a song on this album, where it can go by another name.
     fn on(&self, t: &Track, album: &str) -> Value { let mut v = self.song(t); if let Some((_, n)) = t.entry_titles.iter().find(|e| e.0 == album) { v["title"] = json!(n); } v["sub"] = json!(t.artist_name); v }
     pub fn album(&self, a: &Album) -> Value {
         let vault = self.out.vault_albums.contains(&a.id);
         let when = if vault { vault_years(&a.data).or(year(a.release_date.as_deref())) } else { year(a.release_date.as_deref()) };
-        json!({ "kind": "album", "id": a.id, "title": a.title, "sub": line([Some(a.artist_name.as_str()), when]), "year": when, "leads": a.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>(), "cover": a.cover, "rating": a.rating.and_then(rating), "average": true, "kept": self.all_kept(&a.track_ids), "plays": a.track_ids.iter().any(|i| self.lib.track(i).is_some_and(|t| t.file.is_some())), "hidden": a.hidden() })
+        json!({ "kind": "album", "id": a.id, "title": a.title, "sub": line([Some(a.artist_name.as_str()), when]), "year": when, "leads": a.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>(), "cover": a.cover, "badge": a.rating.and_then(average), "average": true, "kept": self.all_kept(&a.track_ids), "plays": a.track_ids.iter().any(|i| self.lib.track(i).is_some_and(|t| t.file.is_some())), "hidden": a.hidden() })
     }
-    pub fn artist(&self, r: &sort::ArtistRow) -> Value { json!({ "kind": "artist", "id": r.id, "title": r.name, "sub": "", "cover": r.image, "round": true, "rating": r.rating.and_then(rating), "average": true, "plays": r.tracks > 0 }) }
+    pub fn artist(&self, r: &sort::ArtistRow) -> Value { json!({ "kind": "artist", "id": r.id, "title": r.name, "sub": "", "cover": r.image, "round": true, "badge": r.rating.and_then(average), "average": true, "plays": r.tracks > 0 }) }
     pub fn era(&self, e: &Era) -> Value {
         let cover = js::text(&e.data, "cover").map(str::to_owned).or_else(|| e.album_ids.iter().filter_map(|a| self.lib.album(a)?.cover.clone()).next()).or_else(|| e.track_ids.iter().filter_map(|t| self.lib.track(t)?.cover.clone()).next());
         json!({ "kind": "era", "id": e.id, "title": e.name, "sub": span(e), "cover": cover, "plays": true })
@@ -348,9 +358,8 @@ fn albums_only(d: &js::Data) -> bool { js::text(d, "kind") == Some("albums") }
 fn span(e: &Era) -> String { let y = |k: &str| js::text(&e.data, k).map(|d| d.get(..4).unwrap_or(d)); match (y("from"), y("to")) { (Some(a), Some(b)) if a != b => format!("{a} – {b}"), (Some(a), Some(_)) => a.into(), (Some(a), None) => format!("since {a}"), (None, Some(b)) => format!("until {b}"), _ => String::new() } }
 /// the time inside a UUIDv7; 0 for older ids, which are random
 fn made(id: &str) -> f64 { let b = id.as_bytes(); if b.len() == 36 && b[14] == b'7' { u64::from_str_radix(&format!("{}{}", &id[..8], &id[9..13]), 16).unwrap_or(0) as f64 } else { 0.0 } }
-const LIKED: &str = "quick:liked";
-const DISLIKED: &str = "quick:disliked";
-fn quick(id: &str) -> Option<&'static str> { match id { LIKED => Some("Thumbs up"), DISLIKED => Some("Thumbs down"), _ => None } }
+use turbomusic_core::library::lineups::{DISLIKED, LIKED, own_label, quick};
+use turbomusic_core::queue::Source;
 /// key, name, whether it starts with the highest
 type Order = (&'static str, &'static str, bool);
 /// The orders of a list; the first is the one it opens with. The web app's own names.
@@ -376,15 +385,16 @@ pub fn songs_of(s: &Shown, kind: &str, id: &str, release: Option<&str>) -> Vec<S
         _ => Vec::new(),
     }
 }
-/// What the queue says it is playing from.
-pub fn source_label(lib: &Library, kind: &str, id: Option<&str>) -> Option<String> {
-    Some(match (kind, id) {
-        ("album", Some(i)) => lib.album(i)?.title.clone(),
-        ("playlist", Some(i)) => quick(i).map(str::to_owned).or_else(|| lib.playlists.iter().find(|p| p.id == i).map(|p| js::words(&p.data, "name").to_owned()))?,
-        ("shuffle", _) => "Shuffle".into(),
-        ("search", i) => i.filter(|i| !i.is_empty()).unwrap_or("A list of songs").into(),
-        _ => return None,
-    })
+/// The source of what plays when somebody presses Play on a thing. The other apps know albums and playlists by their id and everything else by its words.
+pub fn source_of(lib: &Library, kind: &str, id: &str, name: Option<&str>) -> Source {
+    let words = |k: &str, n: &str| Source { kind: "search".into(), id: Some(format!("{k}: {n}")) };
+    match kind {
+        "album" | "playlist" => Source { kind: kind.into(), id: Some(id.into()) },
+        "artist" => words("Artist", lib.artists.iter().find(|a| a.id == id).map(|a| js::words(&a.data, "name")).or(name).unwrap_or("")),
+        "era" => words("Era", lib.eras.iter().find(|e| e.id == id).map(|e| js::words(&e.data, "name")).or(name).unwrap_or("")),
+        "song" => Source { kind: "search".into(), id: Some(own_label(lib, id)) },
+        _ => Source { kind: "search".into(), id: name.map(str::to_owned) },
+    }
 }
 
 #[cfg(test)]

@@ -85,7 +85,7 @@ private fun topics(store: Store, palettes: List<Palette>, context: Context): Lis
     },
     Topic("look", "Touch", "vibration haptics tick feedback") { Toggle("Vibrate when something is pressed", Prefs.haptics) { Prefs.haptics = it } },
 
-    Topic("playing", "When another list is played", "queue replace set aside new list") { Choices(listOf(false, true), Prefs.replaces, { if (it) "It takes the place of the one before" else "The one before is set aside, to go back to" }) { Prefs.replaces = it } },
+    Topic("playing", "When another list is played", "queue replace set aside new list") { Choices(listOf(false, true), Prefs.replaces, { if (it) "It takes the place of the one before" else "The one before plays after it" }) { Prefs.replaces = it } },
     Topic("playing", "Playing from a search", "results one song all") { Choices(listOf(false, true), Prefs.searchAll, { if (it) "The other songs found follow" else "Only that song plays" }) { Prefs.searchAll = it } },
     Topic("playing", "Lyrics timing", "words early late offset sync correction") { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Timing() } },
     Topic("playing", "In the car", "android auto turbodroid hide player") {

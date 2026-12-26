@@ -7,6 +7,7 @@ mod derive;
 pub mod entities;
 pub mod filters;
 pub mod left_out;
+pub mod lineups;
 pub mod sort;
 pub mod voice;
 
@@ -114,6 +115,11 @@ impl Library {
             "library.sort" => json!(sort::ids(self, q["list"].as_str()?, id, q["key"].as_str()?, q["dir"] == "desc", &q["plays"])?),
             "library.rows" => if q["list"] == "artists" { json!(sort::artist_rows(self).iter().map(sort::ArtistRow::json).collect::<Vec<_>>()) } else { json!(sort::era_rows(self).iter().map(|r| r.json()).collect::<Vec<_>>()) },
             "library.search" => { let r = filters::search(self, q["q"].as_str().unwrap_or(""), &chips()); json!({ "artists": r.artists, "albums": r.albums, "singles": r.singles, "tracks": r.tracks, "eras": r.eras }) }
+            "library.lineups" => {
+                let read = |k: &str| q[k].clone();
+                let (state, source) = (serde_json::from_value(read("queue")).ok()?, serde_json::from_value(read("source")).ok()?);
+                json!(lineups::lineups(self, &state, &source, &serde_json::from_value(read("labels")).unwrap_or_default()).iter().map(lineups::Lineup::json).collect::<Vec<_>>())
+            }
             "library.leftOut" => left_out::left_out(self, js::truthy(q.get("hideVault"))).json(self),
             "library.find" => json!(voice::find(self, q["said"].as_str().unwrap_or("")).map(|h| json!({ "track": h.track, "from": h.from, "say": h.say }))),
             "library.car" => voice::children(self, id)?,

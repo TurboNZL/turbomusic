@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const store = join(root, 'node_modules/.pnpm')
 const lucide = join(store, readdirSync(store).find((d) => d.startsWith('lucide-react@')), 'node_modules/lucide-react/dist/esm/icons')
-const NAMES = 'house library settings search ellipsis-vertical play! pause! skip-forward! skip-back! list-music shuffle mic-vocal chevron-down chevron-right x arrow-down-to-line check disc-3 disc user music clock list-plus list-end list-start info trash-2 star palette sliders-horizontal smartphone server puzzle layout-grid list eye grip-vertical refresh-cw maximize volume-2 cloud-off circle-alert link-2 timer rotate-ccw archive'.split(' ')
+const NAMES = 'house library settings search ellipsis-vertical play! pause! skip-forward! skip-back! list-music shuffle mic-vocal chevron-down chevron-right x arrow-down-to-line check disc-3 disc user music clock list-plus list-end list-start info trash-2 star! thumbs-up thumbs-down plus minus palette sliders-horizontal smartphone server puzzle layout-grid list eye grip-vertical refresh-cw maximize volume-2 cloud-off circle-alert link-2 timer rotate-ccw archive'.split(' ')
 const out = join(root, 'apps/phone/app/src/main/res/drawable')
 const n = (v) => +(+v).toFixed(3)
 function path([tag, a]) {
