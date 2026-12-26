@@ -154,6 +154,7 @@ Mostly drawing, because the core and the screens exist by now. Extra work: windo
 - **Who moves:** 64-bit Linux installs without the server module that are connected to a server and have sent everything. **Who stays on Electron:** Windows (never tried there), installs that run a server inside the app until the server app can take their data folder over, and installs without any server, whose library exists only in the app.
 - **What comes along:** server, token, Cloudflare Access, colour, size, volume, crossfade, equaliser. Songs kept offline do not: the app says so on its first start. The old folder is never touched.
 - **The switch is one file:** as soon as `native-linux.yml` is on the `updates` release, Electron installs that may move are offered the native app. It is not there yet. Putting it there is a release to the owner's own machines, so it waits for their own yes.
+- **Checked (2026-12-26, a fresh Ubuntu 24.04 machine without a graphics card, `native/desktop/ci/move.mjs`):** from the released v2026.12.166 as .deb, and as AppImage from a newer Electron build: the move, an own update, the way back, and that installs with a server inside or without any server stay. **Not checked:** a real desktop session with its password question, Wayland, a real graphics card, and an app that may not ask for more rights (NoNewPrivs).
 - **Way back:** the last Electron release stays downloadable and opens with everything it had.
 - **Not in it yet:** artists, eras, playlists and singles pages, Home, Rank, Stats, recaps, Discover, notes, editing, imports, offline songs, plays in the history, Play on a device, Discord, light mode and the other styles. Editing opens in the web app.
 
@@ -441,7 +442,7 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Car: Android Auto browsing, voice, TurboDroid Auto hooks, hiding the own player there | 3.1 | ☐ | n/a | n/a |
 | TurboDroid Auto hooks in detail: play/pause/next/previous, play a song, album, playlist or artist by name, what is playing, library summary for Gemini (opt-in there) | 3.1 | ☐ | n/a | n/a |
 | Vibration feedback | 3.1 | ☐ | n/a | n/a |
-| Taking the Electron app's place: settings, updates, way back | 4 | n/a | ☐ | n/a |
+| Taking the Electron app's place: settings, updates, way back | 4 | n/a | ☑ | n/a |
 | Discord, tray, window frame, connecting to a server on the same computer | 4 | n/a | ☐ | n/a |
 | OBS and KDE now-playing widgets (served by the node) | 5 | n/a | ☐ | ☐ |
 

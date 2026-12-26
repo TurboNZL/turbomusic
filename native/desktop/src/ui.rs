@@ -1045,7 +1045,7 @@ impl View {
             kit::text(ui.painter(), pos2(x, y), Align2::LEFT_TOP, &host, 16.0, 600.0, k.p.fg, wide);
             y += 25.0;
             let n = times::thousands;
-            let say = if app.status.is_empty() { format!("{} albums, {} songs", n(app.lib.albums.len()), n(app.lib.tracks().count())) } else { app.status.clone() };
+            let say = if app.status.is_empty() { { let many = |c: usize, of: &str| format!("{} {of}{}", n(c), if c == 1 { "" } else { "s" }); format!("{}, {}", many(app.lib.albums.len(), "album"), many(app.lib.tracks().count(), "song")) } } else { app.status.clone() };
             y += kit::lines(ui.painter(), pos2(x, y), &say, 14.0, 400.0, k.p.muted, wide) + 14.0;
             if kit::button(ui, &k, pos2(x, y), "Disconnect", None, false).0.clicked() { app.connect(None); self.album = None; }
             y + 44.0
