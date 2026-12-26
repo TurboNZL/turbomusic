@@ -5,7 +5,22 @@ import base64, json, os, re, subprocess, sys, time, urllib.request, xml.etree.El
 APP = "app.turbomusic.next"
 os.makedirs("shots", exist_ok=True)
 
-def adb(*args): return subprocess.run(["adb", *args], check=True, capture_output=True).stdout
+def adb(*args, wait=60):
+    try: return subprocess.run(["adb", *args], check=True, capture_output=True, timeout=wait).stdout
+    except subprocess.TimeoutExpired: stuck(" ".join(args)[:120])
+
+def stuck(what):
+    """Something never answered: say what every part of the app was doing, instead of waiting for the job to end."""
+    print(f"FAIL no answer to: {what}", flush=True)
+    def ask(*a):
+        try: return subprocess.run(["adb", *a], capture_output=True, text=True, errors="replace", timeout=40).stdout
+        except subprocess.TimeoutExpired: return "(no answer)"
+    print("\n".join("note " + l for l in ask("shell", "top -b -n 1 -m 12").splitlines()[:20]), flush=True)
+    ask("root"); time.sleep(4)
+    pid = ask("shell", "pidof", APP).strip()
+    print("\n".join("note " + l for l in ask("shell", "debuggerd", "-b", pid).splitlines()[:70]), flush=True)
+    print("\n".join("note " + l for l in ask("logcat", "-d", "-t", "60").splitlines()), flush=True)
+    sys.exit(1)
 
 def no_crash(where):
     log = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
@@ -21,16 +36,31 @@ def no_crash(where):
 def shot(name):
     no_crash(name)
     open(f"shots/{name}.png", "wb").write(adb("exec-out", "screencap", "-p"))
+    print(f"     {time.strftime('%H:%M:%S')} {name}", flush=True)
+
+def media(what): adb("shell", "cmd", "media_session", "dispatch", what)
 
 def nodes():
+    held = []
+    try: return read(held)
+    finally:
+        if held: media("play")
+
+def read(held):
     for _ in range(5):
         try:
-            adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+            adb("shell", "rm", "-f", "/sdcard/ui.xml")
+            said = subprocess.run(["adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml"], capture_output=True, text=True, timeout=60)
+            if "dumped to" not in said.stdout:
+                # a song that plays keeps the screen moving, and Android only reads one that stands still
+                if held: time.sleep(1); continue
+                media("pause"); held.append(1); time.sleep(1); continue
             seen = list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
             wait = next((n for n in seen if n.get("text") == "Wait"), None)
             if wait is not None and any("isn't responding" in n.get("text", "") for n in seen):
                 print("note Android called something hanging"); press(middle(wait)); time.sleep(5); continue
             return seen
+        except subprocess.TimeoutExpired: stuck("reading the screen")
         except (subprocess.CalledProcessError, ET.ParseError): time.sleep(2)
     return []
 
