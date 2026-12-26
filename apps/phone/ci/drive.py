@@ -194,7 +194,8 @@ for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
     tap(style, last=True, wait=2.5)
     slug = style.lower()
     tap("Library", wait=3); shot(f"40-{slug}-library")
-    tap("Songs", wait=2); shot(f"41-{slug}-songs"); tap("Albums", wait=2)
+    tap("Songs", wait=2); shot(f"41-{slug}-songs")
+    y = find("Songs")[1]; swipe((300, y), (1000, y)); tap("Albums", wait=2) # the row stays where it was left, and Albums can be past its edge
     bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"42-{slug}-player"); back()
     tap("Settings", wait=2)
 # closed and opened again: the song is still there
