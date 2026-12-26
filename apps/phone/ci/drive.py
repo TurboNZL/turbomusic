@@ -23,13 +23,16 @@ def stuck(what):
     sys.exit(1)
 
 def no_crash(where):
-    log = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+    log = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True, errors="replace", timeout=60).stdout
     if APP not in log: return
     # the app is minified: its own mapping turns the names back
     retrace = os.path.join(os.environ.get("ANDROID_HOME", ""), "cmdline-tools/latest/bin/retrace")
     text = re.sub(r"^.*(AndroidRuntime|DEBUG *): ?", "", log, flags=re.M)
     if os.path.exists("out/mapping.txt") and os.path.exists(retrace):
-        text = subprocess.run([retrace, "out/mapping.txt"], input=text, capture_output=True, text=True).stdout or text
+        print("\n".join("CRASH raw " + l for l in text.splitlines()[:40]), flush=True)
+        open("out/crash.txt", "w").write(text)
+        try: text = subprocess.run([retrace, "out/mapping.txt", "out/crash.txt"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=240).stdout or text
+        except subprocess.TimeoutExpired: print("note retrace did not answer")
     print(f"CRASH before or at {where}\n" + "\n".join("CRASH " + l for l in text.splitlines()[:80]))
     sys.exit(1)
 
