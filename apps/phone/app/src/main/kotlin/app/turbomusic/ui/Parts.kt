@@ -5,10 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -259,27 +256,28 @@ private fun Thumb(state: LazyGridState, modifier: Modifier) {
     }
 }
 
-/** What stays where it is while something in it is moved: the finger is measured against it. */
-class Ground { internal var at: LayoutCoordinates? = null; val here: Modifier = Modifier.onPlaced { at = it } }
+/** What a finger on a handle moves: how far it is from where it came down, and that it is gone. */
+class Hand(val moved: (Float) -> Unit, val let: () -> Unit)
 
-/**
- * A handle that moves what it is on, up and down in `list`. It takes the finger at once: resting on it is not a long press on the row. `moved` gets how far the
- * finger is from where it came down, and how far it went just now. The handle moves along with the finger, so its own measure of that is not to be trusted.
- */
-@Composable
-fun Modifier.grip(key: Any, list: Ground, taken: () -> Unit, moved: (Float, Float) -> Unit, let: () -> Unit): Modifier {
-    val take by rememberUpdatedState(taken)
-    val move by rememberUpdatedState(moved)
-    val drop by rememberUpdatedState(let)
-    val own = remember { Ground() }
-    return then(own.here).pointerInput(key) {
-        fun along(c: PointerInputChange): Float? { val (a, b) = (list.at ?: return null) to (own.at ?: return null); return if (a.isAttached && b.isAttached) a.localPositionOf(b, c.position).y else null }
-        awaitEachGesture {
-            val down = awaitFirstDown(); down.consume()
-            val from = along(down) ?: return@awaitEachGesture
-            var last = from
-            take()
-            try { drag(down.id) { c -> val y = along(c); c.consume(); if (y != null) { val by = y - last; last = y; move(y - from, by) } } } finally { drop() }
+/** A list whose rows are moved by their handles (`grip`). The list follows the finger, not the handle: the handle moves along, and cannot tell how far. */
+class Grips { internal var hand: Hand? = null }
+fun Modifier.grips(g: Grips): Modifier = pointerInput(g) { awaitEachGesture {
+    // the handle has seen it first and said what it moves
+    val down = awaitFirstDown(requireUnconsumed = false)
+    val hand = g.hand ?: return@awaitEachGesture
+    g.hand = null
+    try {
+        while (true) {
+            val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+            c.consume() // or the list would scroll
+            hand.moved(c.position.y - down.position.y)
+            if (!c.pressed) break
         }
-    }
+    } finally { hand.let() }
+} }
+/** The handle of a row. It takes the finger at once: resting on it is not a long press on the row. */
+@Composable
+fun Modifier.grip(g: Grips, key: Any, taken: () -> Hand): Modifier {
+    val take by rememberUpdatedState(taken)
+    return pointerInput(g, key) { awaitEachGesture { awaitFirstDown().consume(); g.hand = take() } }
 }

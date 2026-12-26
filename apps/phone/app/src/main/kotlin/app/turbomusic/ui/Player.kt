@@ -383,26 +383,28 @@ private fun QueueList(store: Store) {
     LaunchedEffect(told) { lines = told }
     val state = rememberLazyListState()
     var held by remember { mutableStateOf<String?>(null) }
-    var shift by remember { mutableFloatStateOf(0f) }
+    var letting by remember { mutableStateOf(false) }
+    // where the upper edge of the row that is held is, in the list as it is seen
+    var top by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
     val edge = with(LocalDensity.current) { 56.dp.toPx() }
 
-    fun swap() {
+    /** Puts the row where it is held. False: it is there, or that cannot be said before the last move is on the screen. */
+    fun swap(): Boolean {
         val shown = state.layoutInfo.visibleItemsInfo
-        val me = shown.firstOrNull { it.key == held } ?: return
+        val me = shown.firstOrNull { it.key == held } ?: return false
         val from = lines.indexOfFirst { it.key == held }
-        // the last move is not on the screen yet
-        if (me.index != from) return
-        val mid = me.offset + shift + me.size / 2
-        val to = shown.firstOrNull { it.key != held && mid >= it.offset && mid <= it.offset + it.size } ?: return
+        if (me.index != from) return true
+        val mid = top + me.size / 2
+        val to = shown.firstOrNull { it.key != held && mid >= it.offset && mid <= it.offset + it.size } ?: return false
         // nothing goes above the first heading
-        if (to.index == 0 || to.index >= lines.size) return
-        val next = lines.toMutableList().apply { add(to.index, removeAt(from)) }
-        shift += me.offset - if (to.index > from) to.offset + to.size - me.size else to.offset
-        lines = next
+        if (to.index == 0 || to.index >= lines.size) return false
+        lines = lines.toMutableList().apply { add(to.index, removeAt(from)) }
+        return true
     }
     fun drop() {
         val n = lines.indexOfFirst { it.key == held }
-        held = null; shift = 0f
+        held = null; letting = false
         if (n < 0) return
         val l = lines[n]
         val part = lines[(n downTo 0).first { lines[it].head != null }].part
@@ -418,22 +420,26 @@ private fun QueueList(store: Store) {
             withFrameMillis { }
             val v = state.layoutInfo
             val me = v.visibleItemsInfo.firstOrNull { it.key == held } ?: continue
-            val y = me.offset + shift
-            val by = if (y < v.viewportStartOffset + edge * 0.3f) -11f else if (y + me.size > v.viewportEndOffset - edge * 0.3f) 11f else continue
-            val went = state.scrollBy(by)
-            if (went != 0f) { shift += went; swap() }
+            swap()
+            val by = if (letting) 0f else if (top < v.viewportStartOffset + edge * 0.3f) -11f else if (top + me.size > v.viewportEndOffset - edge * 0.3f) 11f else 0f
+            if (by != 0f) state.scrollBy(by)
         }
     }
-    val list = remember { Ground() }
-    LazyColumn(Modifier.fillMaxWidth().then(list.here), state, PaddingValues(bottom = 20.dp)) {
+    val list = remember { Grips() }
+    LazyColumn(Modifier.fillMaxWidth().grips(list), state, PaddingValues(bottom = 20.dp)) {
         items(lines.size, { lines[it].key }) { n ->
             val l = lines[n]
             val where = json("from" to l.part, "a" to l.at)
             val mine = held == l.key
-            Box((if (mine) Modifier.zIndex(1f).graphicsLayer { translationY = shift; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem()).fillMaxWidth()) {
+            Box((if (mine) Modifier.zIndex(1f).graphicsLayer { translationY = top - (state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == l.key }?.offset ?: 0); scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem()).fillMaxWidth()) {
                 if (l.head != null) LineupHead(l.head, { if (!store.folded.remove(l.head.fold)) store.folded.add(l.head.fold) }, json("from" to l.part, "a" to l.at, "count" to l.head.count))
                 else if (l.item != null) ListRow(store, l.item, first = listOf(MenuItem("Remove from the queue", icon = R.drawable.ic_x) { Deck.run("queue.remove", where) }), end = {
-                    Box(Modifier.size(44.dp).grip(l.key, list, { held = l.key; shift = 0f }, { _, by -> shift += by; swap() }) { drop() }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${l.item.title}", Modifier.size(19.dp), LocalPalette.current.muted) }
+                    Box(Modifier.size(44.dp).grip(list, l.key) {
+                        val from = (state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == l.key }?.offset ?: 0).toFloat()
+                        top = from; held = l.key; letting = false
+                        // let go, it takes the place it is over, also when the screen is behind the finger
+                        Hand({ gone -> top = from + gone; swap() }) { letting = true; scope.launch { for (i in 0 until 5) { if (held != l.key || !swap()) break; withFrameMillis { } }; if (letting) drop() } }
+                    }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${l.item.title}", Modifier.size(19.dp), LocalPalette.current.muted) }
                 }) { Deck.run("queue.jump", where) }
             }
         }

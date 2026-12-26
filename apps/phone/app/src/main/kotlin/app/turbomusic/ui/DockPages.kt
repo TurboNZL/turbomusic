@@ -83,14 +83,12 @@ fun DockSheet(store: Store) = Sheet({ store.docking = false }, "Dock") {
     val step = with(LocalDensity.current) { high.toPx() }
     val on = dock()
     val all = on + PAGES.map { it.first }.filter { it !in on }
-    val now by rememberUpdatedState(on)
     var held by remember { mutableStateOf<String?>(null) }
     var y by remember { mutableFloatStateOf(0f) }
-    var from by remember { mutableFloatStateOf(0f) }
-    fun move(page: String, to: Int) { if (to in now.indices && now.indexOf(page) != to) { Prefs.dock = now.toMutableList().apply { remove(page); add(to, page) }.joinToString(" "); feel.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
+    fun move(page: String, to: Int) { val now = dock(); if (to in now.indices && now.indexOf(page) != to) { Prefs.dock = now.toMutableList().apply { remove(page); add(to, page) }.joinToString(" "); feel.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-    val list = remember { Ground() }
-    Box(Modifier.fillMaxWidth().height(high * all.size).then(list.here)) {
+    val list = remember { Grips() }
+    Box(Modifier.fillMaxWidth().height(high * all.size).grips(list)) {
         for ((id, page) in PAGES) key(id) {
             val at = all.indexOf(id)
             val chosen = at < on.size
@@ -111,7 +109,11 @@ fun DockSheet(store: Store) = Sheet({ store.docking = false }, "Dock") {
                 Text(page.label, Modifier.alpha(dim).weight(1f), style = MaterialTheme.typography.bodyLarge, color = ink)
                 if (chosen) {
                     Glyph(R.drawable.ic_check, null, Modifier.size(20.dp), if (fixed) p.muted else p.accent)
-                    Box(Modifier.size(44.dp).grip(id, list, { from = now.indexOf(id) * step; y = from; held = id }, { gone, _ -> y = (from + gone).coerceIn(0f, now.lastIndex * step); move(id, (y / step).roundToInt()) }) { held = null }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${page.label}", Modifier.size(19.dp), p.muted) }
+                    Box(Modifier.size(44.dp).grip(list, id) {
+                        val from = dock().indexOf(id) * step
+                        y = from; held = id
+                        Hand({ gone -> y = (from + gone).coerceIn(0f, dock().lastIndex * step); move(id, (y / step).roundToInt()) }) { held = null }
+                    }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${page.label}", Modifier.size(19.dp), p.muted) }
                 }
             }
             // let go, it goes on from where the finger had it
