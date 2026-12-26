@@ -8,6 +8,7 @@ import { ALBUM_SORTS, ARTIST_SORTS, artistRows, ERA_ITEM_SORTS, ERA_SORTS, eraRo
 import { sortTracks, TRACK_SORTS } from '../src/lib/trackSort.ts';
 import { notesFor, noteParts, noteTextPlain, resolveEntity } from '../src/lib/entities.ts';
 import { coverPool, droppedCover, planRemoveCover, withCoverKept } from '../src/lib/covers.ts';
+import { lineups } from '../src/lib/queueGroups.ts';
 import { runSearch } from '../src/lib/search.ts';
 import { hiddenTrackIds, isHiddenAlbum, isHiddenArtist } from '../src/lib/unimported.ts';
 
@@ -96,6 +97,15 @@ function questions(tables: Tables, n: number, things: [string, string][]): Vecto
   for (const q of ['', 'e', ' TRACK 9 ', 'zoë', 'artist: x', 'nothing here', 'end']) { const some: Chip[] = pick(2) && chips.length ? [chips[pick(chips.length)]] : []; const f = runSearch(lib, q, some); ask('library.search', { q, chips: some }, Object.fromEntries(Object.entries(f).map(([k, xs]) => [k, xs && (xs as { id: string }[]).map((x) => x.id)]))); }
   for (const hideVault of [false, true]) { const h = hiddenTrackIds(lib, hideVault); ask('library.leftOut', { hideVault }, { tracks: lib.tracks.filter((t) => h.has(t.id)).map((t) => t.id), albums: lib.albums.filter((a) => isHiddenAlbum(lib, a, hideVault)).map((a) => a.id), artists: lib.artists.filter((a) => isHiddenArtist(lib, a)).map((a) => a.id) }); }
   for (const [type, id] of things) { ask('library.entity', { type, id }, resolveEntity(lib, type, id)); ask('library.notesFor', { type, id }, notesFor(lib, type as 'artist', id).map((g) => g.id)); }
+  // the queue as lineups: sources that are gone, songs that are gone, and names that look like a kind but are none
+  const song = () => (pick(12) ? lib.tracks[pick(lib.tracks.length)]?.id ?? 'gone' : 'gone'), some = (k: number) => Array.from({ length: pick(k + 1) }, song);
+  const from = () => ([{ type: 'album', id: lib.albums[pick(lib.albums.length)]?.id ?? null }, { type: 'album', id: 'gone' }, { type: 'playlist', id: lib.playlists[pick(lib.playlists.length)]?.id ?? 'gone' }, { type: 'track', id: null }, { type: 'shuffle', id: null },
+    { type: 'search', id: ['Artist: Zoë', 'Search', null, 'Re:Zero', 'Era:  Two: parts', 'Rock & Roll: x'][pick(6)] }] as const)[pick(6)];
+  for (let i = 0; i < 12; i++) {
+    const user = some(6), words = ['Artist: Zoë', 'Album: X', 'Search', '']; const queue = { user, active: some(4), currentId: null, ...(pick(3) ? { parked: Array.from({ length: pick(4) }, () => ({ source: from(), ids: some(3) })) } : {}) };
+    const labels = Object.fromEntries(user.filter(() => pick(4)).map((id) => [id, words[pick(4)]])), source = from();
+    ask('library.lineups', { queue, source, labels }, lineups(lib, queue, source, labels));
+  }
   for (const g of lib.groups) ask('library.note', { text: g.description }, { parts: noteParts(lib, g.description ?? ''), plain: noteTextPlain(lib, g.description ?? '') });
   return out;
 }
