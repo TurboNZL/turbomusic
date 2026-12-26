@@ -67,10 +67,10 @@ Written 2026-12-25 from the owner's decisions in the planning chat and a read of
 Storage is something the core is handed: SQLite on phone, desktop and node; the browser's own database in the browser.
 
 ## Moving without breaking anything
-1. **The existing apps keep working and keep releasing** until their replacement has parity.
+1. **The existing apps keep working and keep releasing** until their replacement has parity. **Except the desktop app on Linux (owner, 2026-12-26):** the native one takes the Electron app's place before parity ("I did mean no longer beside as well it's good enough and i can wait for parity"). The browser app keeps every feature.
 2. **The sync API stays the same.** New players talk to the current server, and a new node serves the current apps, so nobody has to switch everything at once.
 3. **Same records, same ids.** No conversion of anyone's library. Unknown fields in a record are kept and passed on, so an older app cannot erase what a newer one wrote.
-4. **New native apps install beside the old ones**, with a temporary app id, until the owner says to swap. Test builds go on `TurboNZL/turboui` releases, never on TurboMusic's.
+4. **New native apps install beside the old ones**, with a temporary app id, until the owner says to swap. For the desktop they said so on 2026-12-26 (step 4). Test builds go on `TurboNZL/turboui` releases, never on TurboMusic's.
 5. **New features go in the core from the day a piece exists there.** Until then, write them in `packages/core` or as pure functions in `lib/`, not inside a component.
 
 ## Build order
@@ -144,6 +144,13 @@ The Compose kit is ready: turboengine module `compose-kit`, package `turbonzl.ki
 
 ### Step 4: the desktop app
 Mostly drawing, because the core and the screens exist by now. Extra work: windows, tray, Discord, installers and updates, moving settings over from Electron.
+
+**It replaces the Electron app on Linux, same name, same updates (owner, 2026-12-26).** Code: `native/desktop` (its README explains the move, the names and the packaging), `apps/electron/src/nativeMove.ts` and `apps/web/src/lib/handover.ts`.
+- **Who moves:** 64-bit Linux installs without the server module that are connected to a server and have sent everything. **Who stays on Electron:** Windows (never tried there), installs that run a server inside the app until the server app can take their data folder over, and installs without any server, whose library exists only in the app.
+- **What comes along:** server, token, Cloudflare Access, colour, size, volume, crossfade, equaliser. Songs kept offline do not: the app says so on its first start. The old folder is never touched.
+- **The switch is one file:** as soon as `native-linux.yml` is on the `updates` release, Electron installs that may move are offered the native app. It is not there yet. Putting it there is a release to the owner's own machines, so it waits for their own yes.
+- **Way back:** the last Electron release stays downloadable and opens with everything it had.
+- **Not in it yet:** artists, eras, playlists and singles pages, Home, Rank, Stats, recaps, Discover, notes, editing, imports, offline songs, plays in the history, Play on a device, Discord, light mode and the other styles. Editing opens in the web app.
 
 ### Step 5: the light node
 Replaces the Node.js server, one group of routes at a time, tested by running the same requests against both and comparing the answers. Order: sync and files, then relay and `turbomusic.local`, then health and storage, then imports. Until it is ready, today's server and server app do the job. It can run beside steps 3 and 4.
@@ -380,7 +387,7 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Playback rules, shuffle that keeps pairs together | 3.1 | ☐ | ☐ | ☐ |
 | Crossfade, with per-pair length, position and shape | 3.3 | ☐ | ☐ | ☐ |
 | Ten-band equaliser and presets | 3.3 | ☐ | ☐ | ☐ |
-| Now playing, synced lyrics, screensaver | 3.1 | ☐ | ☐ | ☐ |
+| Now playing, synced lyrics | 3.1 | ☐ | ☐ | ☐ |
 | Media keys, lock screen, notification, Bluetooth | 3.1 | ☐ | ☐ | ☐ |
 | Pick up where you left off after a restart | 3.1 | ☐ | ☐ | ☐ |
 | Lyrics: scroll away and back, tap a line, untimed lyrics, timing correction | 3.1 | ☐ | ☐ | ☐ |
@@ -398,7 +405,9 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Head to head with previews, swipes and keys | 3.2 | ☐ | ☐ | ☐ |
 | Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check | 3.2 | ☐ | ☐ | ☐ |
 | Choosing which part of the ranking to compare | 3.2 | ☐ | ☐ | ☐ |
-| Home page questions, thumbs, memories, stretched rating | 3.2 | ☐ | ☐ | ☐ |
+| Home page questions, stretched rating | 3.2 | ☐ | ☐ | ☐ |
+| Thumbs and memories: on the player bar, in its song menu, in the full-screen player | 3.2 | ☐ | ☑ | ☐ |
+| Taking back the last thumb or memory (desktop: Ctrl+Z) | 3.2 | ☐ | ☑ | ☐ |
 | How votes become ratings: preference fit or Elo | 3.2 | ☐ | ☐ | ☐ |
 | One-handed Rank, only songs with audio | 3.2 | ☐ | ☐ | ☐ |
 | **Looking back** | | | | |
@@ -427,6 +436,7 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Car: Android Auto browsing, voice, TurboDroid Auto hooks, hiding the own player there | 3.1 | ☐ | n/a | n/a |
 | TurboDroid Auto hooks in detail: play/pause/next/previous, play a song, album, playlist or artist by name, what is playing, library summary for Gemini (opt-in there) | 3.1 | ☐ | n/a | n/a |
 | Vibration feedback | 3.1 | ☐ | n/a | n/a |
+| Taking the Electron app's place: settings, updates, way back | 4 | n/a | ☐ | n/a |
 | Discord, tray, window frame, connecting to a server on the same computer | 4 | n/a | ☐ | n/a |
 | OBS and KDE now-playing widgets (served by the node) | 5 | n/a | ☐ | ☐ |
 
