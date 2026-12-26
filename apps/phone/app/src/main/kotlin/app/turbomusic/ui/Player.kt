@@ -424,7 +424,8 @@ private fun QueueList(store: Store) {
             if (went != 0f) { shift += went; swap() }
         }
     }
-    LazyColumn(Modifier.fillMaxWidth(), state, PaddingValues(bottom = 20.dp)) {
+    val list = remember { Still() }
+    LazyColumn(Modifier.fillMaxWidth().then(list.here), state, PaddingValues(bottom = 20.dp)) {
         items(lines.size, { lines[it].key }) { n ->
             val l = lines[n]
             val where = json("from" to l.part, "a" to l.at)
@@ -432,12 +433,7 @@ private fun QueueList(store: Store) {
             Box((if (mine) Modifier.zIndex(1f).graphicsLayer { translationY = shift; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem()).fillMaxWidth()) {
                 if (l.head != null) LineupHead(l.head, { if (!store.folded.remove(l.head.fold)) store.folded.add(l.head.fold) }, json("from" to l.part, "a" to l.at, "count" to l.head.count))
                 else if (l.item != null) ListRow(store, l.item, first = listOf(MenuItem("Remove from the queue", icon = R.drawable.ic_x) { Deck.run("queue.remove", where) }), end = {
-                    Box(Modifier.size(44.dp).pointerInput(l.key) { awaitEachGesture {
-                        // the handle takes the finger at once: resting on it is not a long press on the row
-                        val down = awaitFirstDown(); down.consume()
-                        held = l.key; shift = 0f
-                        try { drag(down.id) { c -> val d = c.positionChange().y; c.consume(); shift += d; swap() } } finally { drop() }
-                    } }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${l.item.title}", Modifier.size(19.dp), LocalPalette.current.muted) }
+                    Box(Modifier.size(44.dp).grip(l.key, list, { held = l.key; shift = 0f }, { _, by -> shift += by; swap() }) { drop() }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${l.item.title}", Modifier.size(19.dp), LocalPalette.current.muted) }
                 }) { Deck.run("queue.jump", where) }
             }
         }

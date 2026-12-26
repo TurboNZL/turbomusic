@@ -2,7 +2,13 @@ package app.turbomusic.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -250,5 +256,30 @@ private fun Thumb(state: LazyGridState, modifier: Modifier) {
             val share = state.firstVisibleItemIndex / (l.totalItemsCount - l.visibleItemsInfo.size).coerceAtLeast(1).toFloat()
             translationY = (high - size.height) * share.coerceIn(0f, 1f); alpha = shown
         }.background(LocalPalette.current.fg.copy(alpha = 0.45f), RoundedCornerShape(4.dp)))
+    }
+}
+
+/** What stays where it is while something in it is moved: the finger is measured against it. */
+class Still { internal var at: LayoutCoordinates? = null; val here: Modifier = Modifier.onPlaced { at = it } }
+
+/**
+ * A handle that moves what it is on, up and down in `list`. It takes the finger at once: resting on it is not a long press on the row. `moved` gets how far the
+ * finger is from where it came down, and how far it went just now. The handle moves along with the finger, so its own measure of that is not to be trusted.
+ */
+@Composable
+fun Modifier.grip(key: Any, list: Still, taken: () -> Unit, moved: (Float, Float) -> Unit, let: () -> Unit): Modifier {
+    val take by rememberUpdatedState(taken)
+    val move by rememberUpdatedState(moved)
+    val drop by rememberUpdatedState(let)
+    val own = remember { Still() }
+    return then(own.here).pointerInput(key) {
+        fun along(c: PointerInputChange): Float? { val (a, b) = (list.at ?: return null) to (own.at ?: return null); return if (a.isAttached && b.isAttached) a.localPositionOf(b, c.position).y else null }
+        awaitEachGesture {
+            val down = awaitFirstDown(); down.consume()
+            val from = along(down) ?: return@awaitEachGesture
+            var last = from
+            take()
+            try { drag(down.id) { c -> val y = along(c); c.consume(); if (y != null) { val by = y - last; last = y; move(y - from, by) } } } finally { drop() }
+        }
     }
 }

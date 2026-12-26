@@ -166,7 +166,13 @@ shot("26-results")
 tap("Clear the search"); tap("Search your music"); type_("genre:in"); shot("27-suggestions"); tap("Indie", last=True, wait=3); back(); shot("28-filtered"); back()
 # held, the dock chooses its pages
 hold(find("Home", last=True)); shot("28-dock-pages"); check("holding the dock opens its pages", on_screen("Move Library"))
-tap("Albums", wait=1); g = find("Move Albums"); swipe(g, (g[0], g[1] - 150), 700); shot("28-dock-changed"); back()
+tap("Albums", wait=3)
+# up two rows and down again, a few times: the row has to go exactly as far as the finger
+def order(): return sorted(["Home", "Library", "Albums", "Settings"], key=lambda n: find("Move " + n)[1])
+right = 0
+for up in [True, False] * 3 + [True]:
+    g = find("Move Albums"); swipe(g, (g[0], g[1] + (-150 if up else 150)), 700); time.sleep(1); right += order().index("Albums") == (0 if up else 2)
+shot("28-dock-changed"); check(f"the row goes as far as the finger ({right} of 7 times)", right == 7); back()
 check("Albums stands first in the dock", find("Albums", last=True)[0] < find("Home", last=True)[0])
 tap("Albums", last=True, wait=3); shot("28-dock-albums"); check("it is the albums and nothing else", not on_screen("Artists"))
 hold(find("Home", last=True)); tap("Albums", wait=1); back(); shot("28-dock-back"); tap("Library", last=True, wait=3); check("taken out again, the library takes its place", on_screen("Artists"))

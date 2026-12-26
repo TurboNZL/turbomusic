@@ -6,7 +6,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -23,7 +22,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -88,9 +86,11 @@ fun DockSheet(store: Store) = Sheet({ store.docking = false }, "Dock") {
     val now by rememberUpdatedState(on)
     var held by remember { mutableStateOf<String?>(null) }
     var y by remember { mutableFloatStateOf(0f) }
+    var from by remember { mutableFloatStateOf(0f) }
     fun move(page: String, to: Int) { if (to in now.indices && now.indexOf(page) != to) { Prefs.dock = now.toMutableList().apply { remove(page); add(to, page) }.joinToString(" "); feel.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-    Box(Modifier.fillMaxWidth().height(high * all.size)) {
+    val list = remember { Still() }
+    Box(Modifier.fillMaxWidth().height(high * all.size).then(list.here)) {
         for ((id, page) in PAGES) key(id) {
             val at = all.indexOf(id)
             val chosen = at < on.size
@@ -111,11 +111,7 @@ fun DockSheet(store: Store) = Sheet({ store.docking = false }, "Dock") {
                 Text(page.label, Modifier.alpha(dim).weight(1f), style = MaterialTheme.typography.bodyLarge, color = ink)
                 if (chosen) {
                     Glyph(R.drawable.ic_check, null, Modifier.size(20.dp), if (fixed) p.muted else p.accent)
-                    Box(Modifier.size(44.dp).pointerInput(id) { awaitEachGesture {
-                        val down = awaitFirstDown(); down.consume()
-                        y = now.indexOf(id) * step; held = id
-                        try { drag(down.id) { c -> y = (y + c.positionChange().y).coerceIn(0f, now.lastIndex * step); c.consume(); move(id, (y / step).roundToInt()) } } finally { held = null }
-                    } }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${page.label}", Modifier.size(19.dp), p.muted) }
+                    Box(Modifier.size(44.dp).grip(id, list, { from = now.indexOf(id) * step; y = from; held = id }, { gone, _ -> y = (from + gone).coerceIn(0f, now.lastIndex * step); move(id, (y / step).roundToInt()) }) { held = null }, contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_grip_vertical, "Move ${page.label}", Modifier.size(19.dp), p.muted) }
                 }
             }
             // let go, it goes on from where the finger had it
