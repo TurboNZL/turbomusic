@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Uses the app on a running emulator as a person would, looks at what happened, and takes pictures. Needs home.py on :47813."""
+import base64, json, os, re, subprocess, sys, time, urllib.request, xml.etree.ElementTree as ET
+
+APP = "app.turbomusic.next"
+os.makedirs("shots", exist_ok=True)
+
+def adb(*args): return subprocess.run(["adb", *args], check=True, capture_output=True).stdout
+
+def no_crash(where):
+    log = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+    if APP not in log: return
+    # the app is minified: its own mapping turns the names back
+    retrace = os.path.join(os.environ.get("ANDROID_HOME", ""), "cmdline-tools/latest/bin/retrace")
+    text = re.sub(r"^.*(AndroidRuntime|DEBUG *): ?", "", log, flags=re.M)
+    if os.path.exists("out/mapping.txt") and os.path.exists(retrace):
+        text = subprocess.run([retrace, "out/mapping.txt"], input=text, capture_output=True, text=True).stdout or text
+    print(f"CRASH before or at {where}\n" + "\n".join("CRASH " + l for l in text.splitlines()[:80]))
+    sys.exit(1)
+
+def shot(name):
+    no_crash(name)
+    open(f"shots/{name}.png", "wb").write(adb("exec-out", "screencap", "-p"))
+
+def nodes():
+    for _ in range(5):
+        try:
+            adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+            seen = list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
+            wait = next((n for n in seen if n.get("text") == "Wait"), None)
+            if wait is not None and any("isn't responding" in n.get("text", "") for n in seen):
+                print("note Android called something hanging"); press(middle(wait)); time.sleep(5); continue
+            return seen
+        except (subprocess.CalledProcessError, ET.ParseError): time.sleep(2)
+    return []
+
+def middle(n):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+def says(n): return (n.get("text", ""), n.get("content-desc", ""))
+def press(at): adb("shell", "input", "tap", str(at[0]), str(at[1]))
+
+def find(label, exact=True, tries=8, last=False):
+    for _ in range(tries):
+        hits = [n for n in nodes() if any(have == label or (not exact and label in have) for have in says(n))]
+        if hits: return middle(hits[-1 if last else 0])
+        time.sleep(1.5)
+    shot("missing")
+    print([says(n) for n in nodes() if any(says(n))])
+    sys.exit(f"nothing on screen says {label!r}")
+def on_screen(label, exact=True): return any(label == h or (not exact and label in h) for n in nodes() for h in says(n))
+def tap(label, exact=True, wait=2.0, last=False): press(find(label, exact, last=last)); time.sleep(wait)
+def hold(at): adb("shell", "input", "swipe", *map(str, (*at, *at)), "900"); time.sleep(1.5)
+def swipe(a, b, ms=350): adb("shell", "input", "swipe", *map(str, (*a, *b, ms))); time.sleep(1.5)
+def type_(text): adb("shell", "input", "text", text.replace(" ", "%s")); time.sleep(2)
+def back(): adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
+def check(what, ok):
+    no_crash(what)
+    print(("ok   " if ok else "FAIL ") + what, flush=True)
+    if not ok: shot("failed"); print([says(n) for n in nodes() if any(says(n))]); sys.exit(1)
+def session(): return adb("shell", "dumpsys", "media_session").decode(errors="replace")
+def playing(): s = session(); at = s.find(APP); return at >= 0 and re.search(r"state=(PLAYING|3)\b|state=PlaybackState \{state=(PLAYING\(3\)|3)", s[at:]) is not None
+
+adb("shell", "cmd", "uimode", "night", "yes")
+adb("install", "-r", "out/app.apk")
+adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
+adb("shell", "am", "start", "-W", "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(5)
+check("it opens and asks for a home", on_screen("Pair with a code"))
+shot("01-pairing")
+code = "CUR1-" + base64.urlsafe_b64encode(json.dumps({"u": "http://10.0.2.2:47813", "t": "testtoken"}).encode()).decode().rstrip("=")
+adb("shell", "am", "start", "-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT", code, "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(3)
+shot("02-offered")
+tap("Pair", last=True, wait=7)
+check("a shared code pairs it", on_screen("Recently played"))
+shot("03-home")
+tap("Library", wait=3); shot("04-albums")
+tap("Songs"); shot("05-songs")
+check("songs have an order", on_screen("Rating"))
+tap("Change the order"); shot("06-order-menu"); back()
+tap("Artists"); shot("07-artists")
+tap("Playlists"); shot("08-playlists")
+tap("Late trains"); shot("09-playlist"); back()
+tap("Eras"); tap("The harbour years"); shot("10-era"); back()
+tap("Albums")
+first = next(n for n in nodes() if "Maren Holt" in says(n)[0])
+press((middle(first)[0], middle(first)[1] - 200)); time.sleep(3); shot("11-album")
+check("an album opens", on_screen("Play") and on_screen("Shuffle"))
+swipe((540, 1700), (540, 500)); swipe((540, 1700), (540, 500)); shot("12-album-below")
+swipe((540, 700), (540, 2000)); swipe((540, 700), (540, 2000))
+tap("Play", wait=6); shot("13-bar")
+check("it plays", playing())
+tap("Queue", wait=3); shot("14-queue")
+row = find("Move ", exact=False)
+adb("shell", "input", "swipe", str(row[0]), str(row[1]), str(row[0]), str(row[1] + 420), "1500"); time.sleep(2); shot("15-queue-moved")
+back()
+tap("Maren Holt", wait=3); shot("16-artist"); swipe((540, 1700), (540, 500)); shot("17-artist-below")
+tap("Home", wait=2); shot("18-home-playing")
+# the bar's song
+bar = find("Queue"); press((bar[0] - 600, bar[1])); time.sleep(3); shot("19-player")
+tap("Lyrics", wait=9); shot("20-lyrics")
+time.sleep(4); shot("21-lyrics-later")
+tap("Queue", wait=3); shot("22-player-queue")
+tap("Queue", wait=2); check("the player still shows the song", on_screen("Place in the song"))
+tap("Next", wait=4); shot("23-next"); check("the next song plays", playing())
+hold(find("More for ", exact=False)); shot("24-player-menu"); back()
+if on_screen("Place in the song"): back()
+check("back closes the player", not on_screen("Place in the song"))
+tap("Search your music"); type_("harb"); shot("25-search"); back()
+shot("26-results")
+tap("Clear the search"); tap("Search your music"); type_("genre:in"); shot("27-suggestions"); tap("Indie", last=True, wait=3); back(); shot("28-filtered"); back()
+tap("Settings", wait=2); shot("29-settings")
+for g in ["Look", "Playing", "On this device", "Your music's home", "Library", "About"]:
+    tap(g, wait=3, last=False) if g != "Library" else press(find("What lists show")) or time.sleep(3)
+    shot("30-" + g.lower().replace(" ", "-").replace("'", "")); back()
+pushed = json.load(urllib.request.urlopen("http://127.0.0.1:47813/pushed"))
+check("what was heard is in the history at home", any(r["table"] == "playbackLogs" and r["deviceId"] != "home" for r in pushed))
+check("only plays were written", all(r["table"] == "playbackLogs" for r in pushed))
+# every style, on the album page and in the player
+tap("Look", wait=3)
+for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
+    if not on_screen(style): continue
+    tap(style, last=True, wait=2.5)
+    slug = style.lower()
+    tap("Library", wait=3); shot(f"40-{slug}-library")
+    tap("Songs", wait=2); shot(f"41-{slug}-songs"); tap("Albums", wait=2)
+    bar = find("Queue"); press((bar[0] - 600, bar[1])); time.sleep(3); shot(f"42-{slug}-player"); back()
+    tap("Settings", wait=2)
+# closed and opened again: the song is still there
+adb("shell", "am", "force-stop", APP); time.sleep(1)
+adb("shell", "am", "start", "-W", "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(6); shot("50-again")
+check("it remembers where you were", on_screen("Play on"))
+no_crash("the end")
+print("all done")

@@ -24,11 +24,11 @@ fn news(vm: &JavaVM, class: &GlobalRef, v: &Value) {
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_turbomusic_core_Core_open(mut env: JNIEnv, class: JClass, dir: JString, version: JString) -> jboolean {
+pub extern "system" fn Java_app_turbomusic_core_Core_open(mut env: JNIEnv, class: JClass, dir: JString, cache: JString, version: JString) -> jboolean {
     let mut text = |s: &JString| env.get_string(s).map(String::from).unwrap_or_default();
-    let (dir, version) = (text(&dir), text(&version));
+    let (dir, cache, version) = (text(&dir), text(&cache), text(&version));
     let (Ok(vm), Ok(class)) = (env.get_java_vm(), env.new_global_ref(class)) else { return 0 };
-    catch_unwind(AssertUnwindSafe(|| { ENGINE.get_or_init(|| Engine::open(dir.as_ref(), &version, move |v| news(&vm, &class, &v))); })).is_ok() as jboolean
+    catch_unwind(AssertUnwindSafe(|| { ENGINE.get_or_init(|| Engine::open(dir.as_ref(), cache.as_ref(), &version, move |v| news(&vm, &class, &v))); })).is_ok() as jboolean
 }
 
 #[unsafe(no_mangle)]

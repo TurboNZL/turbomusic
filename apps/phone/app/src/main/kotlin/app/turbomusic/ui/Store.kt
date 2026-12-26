@@ -1,0 +1,140 @@
+package app.turbomusic.ui
+
+import android.util.LruCache
+import androidx.compose.runtime.*
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.turbomusic.Prefs
+import app.turbomusic.core.*
+import app.turbomusic.play.Deck
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** One thing in a list, whatever it is: a song, an album, an artist, an era or a playlist. The core says what is in it. */
+@Immutable
+data class Item(
+    val kind: String, val id: String, val title: String, val sub: String, val cover: String?, val covers: List<String>, val round: Boolean, val rating: String?, val average: Boolean,
+    val kbps: Int, val plays: Boolean, val kept: Boolean, val hidden: Boolean, val n: Int, val disc: String?, val note: String?, val release: String?, val albumId: String?, val artist: String, val leads: List<Pair<String, String>>,
+)
+fun item(o: JSONObject) = Item(
+    o.optString("kind"), o.optString("id"), o.optString("title"), o.text("sub").orEmpty(), o.text("cover"), o.list("covers").texts(), o.optBoolean("round"), o.text("rating"), o.optBoolean("average"),
+    o.optInt("kbps"), o.optBoolean("plays"), o.optBoolean("kept"), o.optBoolean("hidden"), o.optInt("n"), o.text("disc"), o.text("note"), o.text("release"), o.text("albumId"), o.text("artist").orEmpty(), o.list("leads").each { it.optString("id") to it.optString("title") },
+).also { Memory.items.put("${it.kind}/${it.id}", it) }
+fun JSONObject.items(k: String): List<Item> = list(k).each(::item)
+
+data class Status(val text: String = "", val reading: Boolean = false, val waiting: Int = 0, val paired: Boolean = true, val here: Boolean = false, val turn: Int = 0, val songs: Int = 0, val albums: Int = 0)
+
+/** What was answered lately. A page somebody comes back to is there at once, and is asked for again behind it. */
+object Memory { val answers = LruCache<String, Answer>(60); val items = LruCache<String, Item>(6000) }
+/** `it` is null when there is no such thing (any more). */
+class Answer(val it: JSONObject?)
+
+/** Asks the core, and asks again when `turn` changes. Null: no answer yet. What was there stays on the screen until the new answer is. */
+@Composable
+fun answer(op: String, q: JSONObject, turn: Any?): Answer? {
+    val key = "$op $q"
+    return produceState(Memory.answers.get(key), key, turn) { val a = Answer(withContext(Dispatchers.IO) { Core.get(op, JSONObject(q.toString())) }); Memory.answers.put(key, a); value = a }.value
+}
+
+/** The rows of a list that may be thousands long: they are asked for as they come into view, sixty at a time. */
+@Stable
+class Rows(val list: String, val ids: List<String>) {
+    private val here = mutableStateMapOf<Int, List<Item?>>()
+    private val kind = when (list) { "songs", "singles" -> "song"; else -> list.dropLast(1) }
+    fun at(i: Int): Item? = here[i / PAGE]?.getOrNull(i % PAGE) ?: Memory.items.get("$kind/${ids[i]}")
+    suspend fun want(i: Int) {
+        val page = i / PAGE
+        if (page in here) return
+        val part = ids.subList(page * PAGE, minOf(ids.size, (page + 1) * PAGE))
+        val got = withContext(Dispatchers.IO) { Core.list("rows", json("list" to list, "ids" to part)) } ?: return
+        here[page] = List(part.size) { n -> got.optJSONObject(n)?.let(::item) }
+    }
+    companion object { const val PAGE = 60 }
+}
+
+/** A page: what kind, and of which thing. */
+data class Place(val kind: String, val id: String = "", val title: String = "") { val key get() = "$kind/$id" }
+
+/** A page that is open, with what is in the search field on it. Going back finds both as they were. */
+@Stable
+class Entry(val place: Place, val tab: Int, val depth: Int) {
+    var words by mutableStateOf(TextFieldValue(""))
+    /** filters picked from the suggestions, by their label */
+    val chips = mutableStateListOf<Pair<String, JSONObject>>()
+    /** the one kind of result that is shown whole */
+    var whole by mutableStateOf<String?>(null)
+    val searching get() = words.text.isNotBlank() || chips.isNotEmpty()
+    /** everything is searched, except where the field narrows the page itself */
+    val results get() = searching && place.kind != "library" && place.kind != "settings"
+    fun clear() { words = TextFieldValue(""); chips.clear(); whole = null }
+}
+
+class Store : ViewModel() {
+    private val roots = listOf(Place("home"), Place("library"), Place("settings"))
+    var tab by mutableIntStateOf(0); private set
+    private val stacks = roots.mapIndexed { n, p -> mutableStateListOf(Entry(p, n, 0)) }
+    val here get() = stacks[tab].last()
+    val place get() = here.place
+    /** goes up when the dock is pressed on the page that is open already: it goes to its top */
+    var tops by mutableIntStateOf(0)
+
+    var status by mutableStateOf(read()); private set
+    var queueTurn by mutableIntStateOf(0); private set
+    var offlineTurn by mutableIntStateOf(0); private set
+    var lyricsTurn by mutableIntStateOf(0); private set
+    /** pages are asked for again when the library or what is on this phone changes */
+    val turn get() = status.turn to offlineTurn
+
+    /** the full-screen player */
+    var full by mutableStateOf(false)
+    var face by mutableStateOf("cover")
+    var queue by mutableStateOf(false)
+    var info by mutableStateOf<Item?>(null)
+    var notice by mutableStateOf<String?>(null)
+    /** a pairing code that was shared to the app */
+    var offered by mutableStateOf<String?>(null)
+    var pairing by mutableStateOf(false); private set
+    var pairError by mutableStateOf<String?>(null)
+    /** the small sheet that moves the lyrics earlier or later */
+    var timing by mutableStateOf(false)
+
+    init {
+        viewModelScope.launch { Core.news.collect { when (it) {
+            "queue" -> queueTurn++
+            "offline" -> offlineTurn++
+            "lyrics" -> lyricsTurn++
+            else -> status = withContext(Dispatchers.IO) { read() }
+        } } }
+        viewModelScope.launch { status = withContext(Dispatchers.IO) { read() } }
+    }
+    private fun read() = Core.get("status")!!.let { Status(it.optString("text"), it.optBoolean("reading"), it.optInt("waiting"), it.optBoolean("paired"), it.optBoolean("here"), it.optInt("turn"), it.optInt("songs"), it.optInt("albums")) }
+
+    fun go(to: Place) { full = false; queue = false; info = null; if (to != place || here.results) stacks[tab].add(Entry(to, tab, here.depth + 1)) }
+    fun visit(t: Int) { val s = stacks[t]; if (t != tab) tab = t else if (s.size > 1) s.removeRange(1, s.size) else if (here.searching) here.clear() else tops++ }
+    /** false: there is nothing left to go back from */
+    val canBack get() = here.searching || here.depth > 0 || tab != 0
+    fun back() { val e = here; if (e.whole != null) e.whole = null else if (e.searching) e.clear() else if (e.depth > 0) stacks[tab].removeAt(stacks[tab].lastIndex) else tab = 0 }
+
+    fun tell(op: String, q: JSONObject = JSONObject(), then: (JSONObject?) -> Unit = {}) { viewModelScope.launch { then(withContext(Dispatchers.IO) { Core.get(op, q) }) } }
+    fun sync() { if (status.paired) tell("sync") }
+    fun prefs() { viewModelScope.launch(Dispatchers.IO) { Prefs.tell() } }
+
+    fun pair(q: JSONObject) { pairing = true; pairError = null; tell("pair", q) { a -> pairing = false; pairError = a?.text("error") ?: if (a == null) "The code could not be read" else null; if (pairError == null) { offered = null; Memory.answers.evictAll() } } }
+    fun leave() { Deck.player?.run { stop(); clearMediaItems() }; tell("leave") { Memory.answers.evictAll(); Memory.items.evictAll() } }
+
+    // ---- playing
+
+    /** `from`: the list a song was picked in; it plays on from there. */
+    fun play(i: Item, from: JSONObject? = null, shuffle: Boolean = false) {
+        if (!i.plays) { notice = if (i.kind == "song") "There is no sound file for this song yet" else "There is nothing to play in here yet"; return }
+        val q = if (from != null) JSONObject(from.toString()).put("first", i.id) else of(i)
+        Deck.play(q.apply { if (shuffle) put("shuffle", true) })
+    }
+    fun of(i: Item) = json("kind" to i.kind, "id" to i.id, "release" to i.release, "title" to i.title, "name" to i.title)
+    fun next(i: Item) { Deck.run("next", of(i)); notice = "${i.title} plays next" }
+    fun last(i: Item) { Deck.run("last", of(i)); notice = "${i.title} plays last" }
+    fun keep(i: Item, on: Boolean) { tell(if (on) "keep" else "drop", of(i)); if (on) notice = "${i.title} is being kept on this phone" }
+}

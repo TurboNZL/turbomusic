@@ -1,0 +1,212 @@
+package app.turbomusic.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.turbomusic.Prefs
+import app.turbomusic.R
+import app.turbomusic.play.Deck
+import org.json.JSONObject
+import turbonzl.kit.*
+
+// The parts every page is made of. The same thing is drawn by the same part everywhere, and answers to the same hand.
+
+/** What can be done to a thing: the same menu in every list, on its own page and in the player. The first group is about playing. */
+fun menuOf(store: Store, i: Item, from: JSONObject? = null, first: List<MenuItem> = emptyList()): List<MenuItem> = buildList {
+    addAll(first)
+    if (i.plays) {
+        add(MenuItem("Play", group = first.isNotEmpty(), icon = R.drawable.ic_play) { store.play(i, from) })
+        if (i.kind != "song") add(MenuItem("Shuffle", icon = R.drawable.ic_shuffle) { store.play(i, shuffle = true) })
+        add(MenuItem("Play next", icon = R.drawable.ic_list_start) { store.next(i) })
+        add(MenuItem("Play last", icon = R.drawable.ic_list_end) { store.last(i) })
+        if (i.kind != "artist" && i.kind != "era") add(if (i.kept) MenuItem("Remove from this phone", group = true, icon = R.drawable.ic_trash_2) { store.keep(i, false) } else MenuItem("Keep on this phone", group = true, icon = R.drawable.ic_arrow_down_to_line) { store.keep(i, true) })
+    }
+    var group = true
+    if (i.kind == "song" && i.albumId != null && store.place != Place("album", i.albumId)) { add(MenuItem("Go to the album", group = group, icon = R.drawable.ic_disc_3) { store.go(Place("album", i.albumId)) }); group = false }
+    for ((id, name) in i.leads.take(4)) if (store.place.key != "artist/$id") { add(MenuItem(if (i.leads.size == 1) "Go to the artist" else name, group = group, icon = R.drawable.ic_user) { store.go(Place("artist", id)) }); group = false }
+    if (i.kind == "song") add(MenuItem("Info", group = group, icon = R.drawable.ic_info) { store.info = i })
+}
+fun open(store: Store, i: Item) { if (i.kind == "song") store.play(i) else store.go(Place(i.kind, i.id)) }
+
+/** Pressing does what the thing is for; holding opens its menu at the finger. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.handy(menu: () -> List<MenuItem>, title: String, source: MutableInteractionSource? = null, press: () -> Unit): Modifier {
+    val menus = LocalMenus.current
+    val finger = remember { Finger() }
+    val spot = remember { Spot() }
+    val shown = if (source == null) LocalIndication.current else null
+    return spot(spot).follow(finger).combinedClickable(source ?: remember { MutableInteractionSource() }, shown, onLongClick = {
+        val at = spot.rect.topLeft + finger.at
+        menus.open = MenuSpec(Rect(at, Size(1f, 1f)), menu(), title)
+    }, onClick = press)
+}
+
+/** The three dots at the end of a row: the same menu, for who does not know about holding. */
+@Composable
+fun Dots(key: String, menu: () -> List<MenuItem>, name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, bare: Boolean = true) {
+    val menus = LocalMenus.current
+    val spot = remember { Spot() }
+    Box(modifier.spot(spot)) {
+        IconKey(R.drawable.ic_ellipsis_vertical, "More for $name", if (bare) Modifier else Modifier.lent(key), size = size, bare = bare) {
+            menus.open = if (menus.open?.key == key) null else MenuSpec(spot.rect, menu(), key = key, glassy = !bare)
+        }
+    }
+}
+
+/** A rating. An album's or an artist's is the average of its songs, and says so. */
+@Composable
+fun Rated(i: Item) {
+    val p = LocalPalette.current
+    if (i.rating != null) Row(Modifier.clip(RoundedCornerShape(minOf(LocalLook.current.control, 8.dp))).background(p.fg.copy(alpha = 0.08f)).padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (i.average) Text("AVG", style = MaterialTheme.typography.labelSmall, color = p.muted)
+        Text(i.rating, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The one row of every list. `lead`: a number in place of the picture (an album's songs). `sub` null: what the thing says of itself. */
+@Composable
+fun ListRow(store: Store, i: Item, modifier: Modifier = Modifier, from: JSONObject? = null, numbered: Boolean = false, sub: String? = null, first: List<MenuItem> = emptyList(), end: (@Composable () -> Unit)? = null, press: () -> Unit = { if (from != null && i.kind == "song") store.play(i, from) else open(store, i) }) {
+    val p = LocalPalette.current
+    val on = i.kind == "song" && Deck.now?.id == i.id
+    val menu = { menuOf(store, i, from, first) }
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 14.dp))).handy(menu, i.title, press = press).heightIn(min = 60.dp).padding(start = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val pale = if (i.plays) 1f else 0.45f
+        if (numbered) Box(Modifier.width(28.dp).alpha(pale), contentAlignment = Alignment.Center) { if (on) Playing() else Text("${i.n}", style = MaterialTheme.typography.bodyMedium, color = p.muted) }
+        else Box(Modifier.alpha(pale), contentAlignment = Alignment.Center) { Cover(i, 48.dp); if (on) Box(Modifier.size(48.dp).clip(RoundedCornerShape(6.7.dp)).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) { Playing(Color.White) } }
+        Column(Modifier.weight(1f).alpha(pale)) {
+            Text(i.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = if (on) p.accent else p.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val under = sub ?: i.sub
+            if (under.isNotEmpty() || i.kept) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (i.kept) Glyph(R.drawable.ic_arrow_down_to_line, "On this phone", Modifier.size(12.dp), p.accent)
+                Text(under, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (Prefs.bitrates && i.kbps > 0) Text("${i.kbps}", style = MaterialTheme.typography.labelSmall, color = p.muted.copy(alpha = 0.7f), maxLines = 1)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) { Rated(i); if (end != null) end() else Dots("${i.kind}/${i.id}", menu, i.title) }
+    }
+}
+
+/** Three bars that move while the song does. */
+@Composable
+fun Playing(ink: Color = LocalPalette.current.accent) {
+    val t by produceState(0f, Deck.playing) { if (Deck.playing) while (true) withFrameMillis { value = it % 100_000 / 1000f } }
+    Row(Modifier.size(16.dp, 14.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+        for (n in 0..2) Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer { val h = if (t == 0f) 0.3f else 0.35f + 0.6f * kotlin.math.abs(kotlin.math.sin(t * (4.1f + n * 1.7f) + n)); scaleY = h; translationY = (1 - h) * size.height / 2 }.background(ink, RoundedCornerShape(1.dp)))
+    }
+}
+
+/** A cover with its name under it, for shelves and grids. No box around it. */
+@Composable
+fun Tile(store: Store, i: Item, size: Dp, modifier: Modifier = Modifier, sub: String? = null, press: () -> Unit = { open(store, i) }) {
+    val source = remember { MutableInteractionSource() }
+    val p = LocalPalette.current
+    val menu = { menuOf(store, i) }
+    Column(modifier.width(size).squeeze(source).handy(menu, i.title, source, press), horizontalAlignment = if (i.round) Alignment.CenterHorizontally else Alignment.Start) {
+        Cover(i, size)
+        Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (i.kept) Glyph(R.drawable.ic_arrow_down_to_line, "On this phone", Modifier.size(12.dp), p.accent)
+            Text(i.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (i.round) TextAlign.Center else null)
+        }
+        val under = sub ?: i.sub
+        if (under.isNotEmpty()) Text(under, style = MaterialTheme.typography.bodySmall, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun Title(text: String, modifier: Modifier = Modifier, more: String? = null, onMore: () -> Unit = {}) = Row(modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (more != null) Row(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onMore).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text(more, style = MaterialTheme.typography.labelLarge, color = LocalPalette.current.accent) }
+}
+/** Covers side by side. It runs to the edges of the screen, past the page's own margin. */
+@Composable
+fun Shelf(store: Store, title: String, all: List<Item>, margin: Dp = 14.dp, sub: (Item) -> String = { it.sub }, press: (Item) -> Unit = { open(store, it) }) {
+    if (all.isEmpty()) return
+    Column {
+        Title(title)
+        LazyRow(Modifier.layoutWide(margin), contentPadding = PaddingValues(horizontal = margin + 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(all, key = { "${it.kind}/${it.id}/${it.release}" }) { Tile(store, it, 132.dp, sub = sub(it)) { press(it) } } }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+private fun Modifier.layoutWide(margin: Dp) = layout { m, c ->
+    val more = margin.roundToPx() * 2
+    val box = m.measure(c.copy(minWidth = 0, maxWidth = c.maxWidth + more))
+    layout(c.maxWidth, box.height) { box.place(-margin.roundToPx(), 0) }
+}
+
+/** Something of the core's that did not come. */
+@Composable
+fun Nothing(text: String, icon: Int = R.drawable.ic_music) = Column(Modifier.fillMaxWidth().padding(top = 70.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Glyph(icon, null, Modifier.size(38.dp), LocalPalette.current.muted)
+    Text(text, Modifier.widthIn(max = 280.dp), style = MaterialTheme.typography.bodyMedium, color = LocalPalette.current.muted, textAlign = TextAlign.Center)
+}
+
+/**
+ * A list of any length, as rows or as covers, with what stands above it in `head`. Both are one grid, so a page is built in one way only.
+ */
+@Composable
+fun Listing(store: Store, rows: Rows, covers: Boolean, room: PaddingValues, state: LazyGridState, from: (() -> JSONObject)? = null, sub: ((Item) -> String)? = null, head: LazyGridScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth
+        val columns = if (covers) ((wide - 28.dp) / 120.dp).toInt().coerceAtLeast(2) else 1
+        val tile = (wide - 28.dp - 12.dp * (columns - 1) - 12.dp) / columns
+        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), state, room, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (covers) 14.dp else 0.dp)) {
+            head()
+            items(rows.ids.size, key = { "${rows.ids[it]} $it" }, contentType = { covers }) { n ->
+                LaunchedEffect(rows, n / Rows.PAGE) { rows.want(n) }
+                val i = rows.at(n)
+                if (i == null) Spacer(Modifier.height(if (covers) tile + 44.dp else 60.dp))
+                else if (covers) Tile(store, i, tile, Modifier.padding(start = 6.dp), sub = sub?.invoke(i))
+                else ListRow(store, i, from = if (i.kind == "song") from?.invoke() else null, sub = sub?.invoke(i))
+            }
+        }
+        if (rows.ids.size > 80) Thumb(state, Modifier.align(Alignment.TopEnd).padding(top = room.calculateTopPadding(), bottom = room.calculateBottomPadding()))
+    }
+}
+
+/** Where a long list is, and a way to get anywhere in it: it shows while the list moves and can be dragged. */
+@Composable
+private fun Thumb(state: LazyGridState, modifier: Modifier) {
+    var held by remember { mutableStateOf(false) }
+    var lately by remember { mutableStateOf(false) }
+    var goal by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.isScrollInProgress, held) { if (state.isScrollInProgress || held) lately = true else { kotlinx.coroutines.delay(1200); lately = false } }
+    LaunchedEffect(goal) { if (goal >= 0) state.scrollToItem(goal) }
+    val shown by animateFloatAsState(if (lately) 1f else 0f, label = "thumb")
+    BoxWithConstraints(modifier.fillMaxHeight().width(26.dp)) {
+        val high = constraints.maxHeight.toFloat()
+        fun to(y: Float) { val n = state.layoutInfo.totalItemsCount; goal = (y / high * n).toInt().coerceIn(0, (n - 1).coerceAtLeast(0)) }
+        Box(Modifier.fillMaxSize().then(if (lately) Modifier.pointerInput(high) { detectVerticalDragGestures({ held = true; to(it.y) }, { held = false }, { held = false }) { c, _ -> to(c.position.y); c.consume() } } else Modifier))
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 4.dp).size(if (held) 7.dp else 4.dp, 48.dp).graphicsLayer {
+            val l = state.layoutInfo
+            val share = state.firstVisibleItemIndex / (l.totalItemsCount - l.visibleItemsInfo.size).coerceAtLeast(1).toFloat()
+            translationY = (high - size.height) * share.coerceIn(0f, 1f); alpha = shown
+        }.background(LocalPalette.current.fg.copy(alpha = 0.45f), RoundedCornerShape(4.dp)))
+    }
+}

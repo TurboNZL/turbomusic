@@ -1,0 +1,5 @@
+.gradle/
+build/
+# the core, built from native/phone
+app/src/main/jniLibs/
+local.properties

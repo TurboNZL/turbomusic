@@ -23,7 +23,7 @@ struct Status { text: String, reading: bool, waiting: usize }
 
 type Say = dyn Fn(Value) + Send + Sync;
 struct Inside {
-    dir: PathBuf, version: String, device: String, say: Box<Say>,
+    dir: PathBuf, /** pictures: the system may clear this folder */ covers: PathBuf, version: String, device: String, say: Box<Say>,
     now: RwLock<Arc<Loaded>>, hide_vault: RwLock<bool>,
     lineup: Mutex<Lineup>, link: Mutex<Option<Link>>, status: Mutex<Status>,
     offline: Offline, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>,
@@ -43,8 +43,8 @@ fn part(v: &Value, list: &str, at: &str) -> (Part, usize) { (Part::read(v[list].
 fn seconds(t: &turbomusic_core::library::Track) -> f64 { t.data.get("audioCheck").and_then(|c| c["seconds"].as_f64()).or_else(|| t.data.get("sourceSeconds").and_then(Value::as_f64)).unwrap_or(0.0) }
 
 impl Engine {
-    /// `dir`: the app's own folder. `say`: news for the app, `{ "t": library | status | offline | lyrics | queue }`; it can come from any thread.
-    pub fn open(dir: &Path, version: &str, say: impl Fn(Value) + Send + Sync + 'static) -> Engine {
+    /// `dir`: the app's own folder; `cache`: one the system may empty. `say`: news for the app, `{ "t": library | status | offline | lyrics | queue }`; it can come from any thread.
+    pub fn open(dir: &Path, cache: &Path, version: &str, say: impl Fn(Value) + Send + Sync + 'static) -> Engine {
         times::start();
         let _ = std::fs::create_dir_all(dir);
         let name = dir.join("device");
@@ -55,13 +55,16 @@ impl Engine {
             let offline = Offline::open(&dir.join("songs"), move || if let Some(me) = a.upgrade() { (me.say)(json!({ "t": "offline" })) });
             let shelf = offline.clone();
             Inside {
-                dir: dir.into(), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), hide_vault: RwLock::new(true),
+                dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), hide_vault: RwLock::new(true),
                 lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), link: Mutex::new(None), status: Mutex::default(),
                 offline, kept: Box::new(move |h| shelf.has(h)),
                 book: Mutex::new(Book::new(Arc::new(move || if let Some(me) = b.upgrade() { (me.say)(json!({ "t": "lyrics" })) }))),
             }
         });
         let me = Engine(inside);
+        let _ = std::fs::create_dir_all(&me.0.covers);
+        let covers = me.0.covers.clone();
+        let _ = std::thread::Builder::new().name("covers".into()).spawn(move || tidy(&covers, 300 << 20));
         let s = read(&me.0.dir.join("server.json"));
         if let Some(server) = server(&s) { me.connect(server); }
         me
@@ -103,16 +106,19 @@ impl Engine {
 
     fn save(&self, q: &Lineup) { write(&self.0.dir.join("queue.json"), &q.json()); }
     /// Changes the queue. The answer says whether another song is on now, so that the player starts it.
-    fn queue(&self, l: &Loaded, f: impl FnOnce(&mut Lineup) -> bool) -> Value {
-        let mut q = lock(&self.0.lineup);
-        let start = f(&mut q);
-        self.save(&q);
-        let any = q.current().is_some();
-        drop(q);
+    /// `left`, `heard` and `length` in the question: the song that was on, which counts as skipped when another one starts.
+    fn queue(&self, l: &Loaded, q: &Value, f: impl FnOnce(&mut Lineup) -> bool) -> Value {
+        let mut x = lock(&self.0.lineup);
+        let source = x.source.clone();
+        let start = f(&mut x);
+        self.save(&x);
+        let any = x.current().is_some();
+        drop(x);
+        if start { self.left(q, true, &source); }
         (self.0.say)(json!({ "t": "queue" }));
         json!({ "start": start, "any": any, "window": self.window(l) })
     }
-    /// What the player should hold: a few songs around the one that is on. A song on this device comes with its `path`.
+    /// What the player should hold: a few songs around the one that is on.
     fn window(&self, l: &Loaded) -> Value {
         let q = lock(&self.0.lineup);
         let (ids, at) = q.window(&l.lib, &l.rules);
@@ -128,8 +134,7 @@ impl Engine {
     fn sound(&self, l: &Loaded, id: &str) -> Option<Value> {
         let t = l.lib.track(id)?;
         let file = t.file.as_deref()?;
-        let path = if self.0.offline.has(file) { self.0.offline.path(file) } else { None };
-        Some(json!({ "id": t.id, "title": t.title, "artist": t.artist_name, "album": t.album_title, "cover": t.cover, "file": file, "path": path }))
+        Some(json!({ "id": t.id, "title": t.title, "artist": t.artist_name, "album": t.album_title, "cover": t.cover, "file": file }))
     }
     /// A play goes to the history like the other apps write it: a record that is only ever added, so it can never undo a change made elsewhere.
     fn played(&self, id: &str, heard: f64, length: f64, skip: bool, source: &Source) {
@@ -140,6 +145,20 @@ impl Engine {
         let r = Record { table: "playbackLogs".into(), id: new_id(), updated_at: now, device_id: self.0.device.clone(), deleted: false, data, extra: Default::default() };
         match self.store(|s| s.write(&r)) { Some(Err(e)) => eprintln!("history: {e}"), None => eprintln!("history: no library"), _ => {} }
         self.link(|l| l.reins.now.store(true, Relaxed));
+    }
+
+    fn left(&self, q: &Value, skip: bool, source: &Source) { self.played(q["left"].as_str().unwrap_or(""), q["heard"].as_f64().unwrap_or(0.0), q["length"].as_f64().unwrap_or(0.0), skip, source); }
+
+    /// A picture, from the folder or fetched into it.
+    fn cover(&self, hash: &str) -> Option<PathBuf> {
+        if hash.len() < 8 || !hash.bytes().all(|b| b.is_ascii_alphanumeric()) { return None; }
+        let file = self.0.covers.join(hash);
+        if file.exists() { return Some(file); }
+        let got = self.link(|k| k.client.clone())?.file(hash).ok()?;
+        let part = self.0.covers.join(format!("{hash}.{:?}", std::thread::current().id()));
+        std::fs::write(&part, got).ok()?;
+        std::fs::rename(part, &file).ok()?;
+        Some(file)
     }
 
     fn ids(&self, l: &Loaded, q: &Value) -> Vec<String> {
@@ -230,17 +249,17 @@ impl Engine {
                 let (ids, replace) = (self.ids(l, q), q["replace"] == true);
                 let mut dice = chance;
                 let shuffled: Option<&mut dyn FnMut() -> f64> = if q["shuffle"] == true { Some(&mut dice) } else { None };
-                self.queue(l, |x| x.play(&l.lib, &l.rules, &ids, q["first"].as_str(), Self::source(q), replace, shuffled))
+                self.queue(l, q, |x| x.play(&l.lib, &l.rules, &ids, q["first"].as_str(), Self::source(q), replace, shuffled))
             }
-            "next" => { let ids = self.ids(l, q); self.queue(l, |x| x.next(&l.lib, &l.rules, &ids)) }
-            "last" => { let ids = self.ids(l, q); let label = q["title"].as_str(); self.queue(l, |x| x.last(&l.lib, &l.rules, &ids, label)) }
-            "queue.move" => self.queue(l, |x| { x.shift(part(q, "from", "a"), part(q, "to", "b")); false }),
-            "queue.remove" => self.queue(l, |x| { let (p, i) = part(q, "from", "a"); x.remove(p, i); false }),
-            "queue.clear" => self.queue(l, |x| { x.clear(part(q, "from", "a").0); false }),
-            "queue.mix" => self.queue(l, |x| { x.mix(&l.rules, part(q, "from", "a").0, &mut chance); false }),
-            "queue.jump" => self.queue(l, |x| { let (p, i) = part(q, "from", "a"); x.jump(p, i) }),
-            "queue.take" => self.queue(l, |x| x.take(&l.rules, q["a"].as_u64().unwrap_or(u32::MAX as u64) as usize)),
-            "queue.forget" => self.queue(l, |x| { x.forget(q["a"].as_u64().unwrap_or(u32::MAX as u64) as usize); false }),
+            "next" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.next(&l.lib, &l.rules, &ids)) }
+            "last" => { let ids = self.ids(l, q); let label = q["title"].as_str(); self.queue(l, q, |x| x.last(&l.lib, &l.rules, &ids, label)) }
+            "queue.move" => self.queue(l, q, |x| { x.shift(part(q, "from", "a"), part(q, "to", "b")); false }),
+            "queue.remove" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.remove(p, i); false }),
+            "queue.clear" => self.queue(l, q, |x| { x.clear(part(q, "from", "a").0); false }),
+            "queue.mix" => self.queue(l, q, |x| { x.mix(&l.rules, part(q, "from", "a").0, &mut chance); false }),
+            "queue.jump" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.jump(p, i) }),
+            "queue.take" => self.queue(l, q, |x| x.take(&l.rules, q["a"].as_u64().unwrap_or(u32::MAX as u64) as usize)),
+            "queue.forget" => self.queue(l, q, |x| { x.forget(q["a"].as_u64().unwrap_or(u32::MAX as u64) as usize); false }),
             "queue" => {
                 let x = lock(&self.0.lineup);
                 let most = q["most"].as_u64().unwrap_or(200) as usize;
@@ -254,13 +273,18 @@ impl Engine {
             "moved" => {
                 let by_itself = q["byItself"] == true;
                 let source = lock(&self.0.lineup).source.clone();
-                self.played(q["left"].as_str().unwrap_or(""), q["heard"].as_f64().unwrap_or(0.0), q["length"].as_f64().unwrap_or(0.0), !by_itself, &source);
-                self.queue(l, |x| { x.moved(&l.rules, id, by_itself); false })
+                self.left(q, !by_itself, &source);
+                self.queue(l, q, |x| { x.moved(&l.rules, id, by_itself); false })
             }
-            // a song was left for another one that was chosen, or the last one is over
-            "played" => { let source = Source { kind: q["from"].as_str().unwrap_or("search").into(), id: q["fromId"].as_str().map(str::to_owned) }; self.played(id, q["heard"].as_f64().unwrap_or(0.0), q["length"].as_f64().unwrap_or(0.0), q["skip"] == true, &source); json!({ "ok": true }) }
+            // the last song is over: it stays on, at its end
+            "ended" => { let source = lock(&self.0.lineup).source.clone(); self.left(q, false, &source); json!({ "ok": true }) }
             "at" => { let mut x = lock(&self.0.lineup); if x.current() == Some(id) { (x.at, x.length, x.when) = (q["at"].as_f64().unwrap_or(0.0), q["length"].as_f64().unwrap_or(0.0), ms() as f64); self.save(&x); } json!({ "ok": true }) }
             "song" => s.song(l.lib.track(id)?),
+
+            "cover" => json!({ "path": self.cover(id)? }),
+            // where the sound of a file is right now: on this device, or at the server
+            // (`stream`: at the server, although it is on this device too)
+            "file" => match self.0.offline.path(id).filter(|_| q["stream"] != true) { Some(p) => json!({ "path": p }), None => self.link(|k| json!({ "url": format!("{}/api/files/{id}", k.server.url), "headers": k.server.headers().into_iter().collect::<std::collections::BTreeMap<_, _>>() }))? },
 
             // ---- songs on this device
             "keep" => { self.0.offline.keep(&self.hashes(l, q)); json!({ "ok": true }) }
@@ -275,7 +299,7 @@ impl Engine {
                 let mut ids = voice::songs_of(&l.lib, place);
                 if !ids.iter().any(|i| i == song) { ids = vec![song.into()]; }
                 let source = match place.split_once('/') { Some((k @ ("album" | "playlist"), i)) => Source { kind: k.into(), id: Some(i.into()) }, _ => Source { kind: "search".into(), id: Some(if place == "singles" { "Singles".into() } else { "Songs".into() }) } };
-                self.queue(l, |x| x.play(&l.lib, &l.rules, &ids, Some(song), source, q["replace"] == true, None))
+                self.queue(l, q, |x| x.play(&l.lib, &l.rules, &ids, Some(song), source, q["replace"] == true, None))
             }
             "car.find" => { let h = voice::find(&l.lib, q["said"].as_str().unwrap_or(""))?; json!({ "id": format!("t/{}/{}", h.track, h.from), "say": h.say }) }
             "car.summary" => json!({ "text": voice::summary(&l.lib, q["limit"].as_u64().unwrap_or(20_000) as usize, chance) }),
@@ -292,6 +316,14 @@ fn server(v: &Value) -> Option<Server> {
 }
 /// What the core says about itself starts in small letters; on the screen it is a sentence.
 fn upper(s: &str) -> String { let mut c = s.chars(); c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str()) }
+
+/// Drops the oldest pictures once there are more than `most` bytes of them.
+fn tidy(dir: &Path, most: u64) {
+    let mut all: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|f| { let m = f.metadata().ok()?; Some((m.modified().ok()?, m.len(), f.path())) }).collect();
+    let mut size: u64 = all.iter().map(|f| f.1).sum();
+    all.sort();
+    for (_, n, path) in all { if size <= most { break; } if std::fs::remove_file(path).is_ok() { size -= n; } }
+}
 
 #[cfg(test)]
 mod tests {
@@ -342,7 +374,7 @@ mod tests {
     fn until(what: &str, mut f: impl FnMut() -> bool) { let t = Instant::now(); while !f() { assert!(t.elapsed() < Duration::from_secs(20), "waited too long for: {what}"); std::thread::sleep(Duration::from_millis(20)); } }
     fn titles(v: &Value) -> Vec<&str> { v.as_array().unwrap().iter().map(|x| x["title"].as_str().unwrap_or("-")).collect() }
     fn paired(dir: &Path, url: &str) -> Engine {
-        let e = Engine::open(dir, "1", |_| {});
+        let e = Engine::open(dir, &dir.join("cache"), "1", |_| {});
         assert!(e.ask("pair", &json!({ "url": url, "token": "key" }))["ok"] == true);
         until("the library", || { let s = e.ask("status", &Value::Null); s["here"] == true && s["reading"] == false });
         e
@@ -351,7 +383,7 @@ mod tests {
     #[test] fn pairing_takes_only_what_works() {
         let (url, _) = home();
         let dir = folder();
-        let e = Engine::open(&dir, "1", |_| {});
+        let e = Engine::open(&dir, &dir.join("cache"), "1", |_| {});
         assert_eq!(e.ask("status", &Value::Null)["paired"], false);
         for bad in [json!({ "code": "hello" }), json!({ "url": url, "token": "wrong" }), json!({ "url": "http://127.0.0.1:1", "token": "key" })] { assert!(e.ask("pair", &bad)["error"].as_str().is_some_and(|x| x.starts_with(char::is_uppercase)), "{bad}"); }
         assert!(!dir.join("server.json").exists());
@@ -359,7 +391,7 @@ mod tests {
         let e = paired(&dir, &url);
         assert_eq!(e.ask("server", &Value::Null)["url"], url);
         // the next start knows it, and has the library before the server says a word
-        let again = Engine::open(&dir, "1", |_| {});
+        let again = Engine::open(&dir, &dir.join("cache"), "1", |_| {});
         until("the saved copy", || again.ask("status", &Value::Null)["here"] == true);
         again.ask("leave", &Value::Null);
         assert_eq!((again.ask("status", &Value::Null)["paired"].clone(), again.ask("list", &json!({ "list": "songs" }))["ids"].clone()), (json!(false), json!([])));
@@ -371,7 +403,7 @@ mod tests {
         let e = paired(&dir, &url);
         let r = e.ask("play", &json!({ "kind": "album", "id": "x", "first": "t1" }));
         assert_eq!((r["start"].as_bool(), titles(&r["window"]["items"])), (Some(true), vec!["Song 1", "Song 2", "Song 3", "Song 4"]));
-        e.ask("last", &json!({ "kind": "playlist", "id": "p", "title": "Gym" }));
+        e.ask("last", &json!({ "kind": "playlist", "id": "p", "title": "Gym", "left": "t1", "heard": 9, "length": 100 }));
         e.ask("next", &json!({ "kind": "song", "id": "t0" }));
         let r = e.ask("moved", &json!({ "id": "t0", "byItself": false, "left": "t1", "heard": 40.5, "length": 200.2 }));
         assert_eq!((titles(&r["window"]["items"])[..3].to_vec(), r["window"]["at"].as_u64()), (vec!["Song 1", "Song 0", "Song 2"], Some(1)));
@@ -383,7 +415,7 @@ mod tests {
         assert_eq!((e.ask("info", &json!({ "id": "t1" }))["lines"].as_array().unwrap().iter().any(|l| l[0] == "Plays" && l[1] == "1"), titles(&e.ask("home", &Value::Null)["recent"])), (true, vec!["First"]));
         // closed in the middle of a song, and opened again
         e.ask("at", &json!({ "id": "t0", "at": 30, "length": 100 }));
-        let again = Engine::open(&dir, "1", |_| {});
+        let again = Engine::open(&dir, &dir.join("cache"), "1", |_| {});
         until("the saved copy", || again.ask("status", &Value::Null)["here"] == true);
         assert_eq!((again.ask("home", &Value::Null)["resume"]["share"].as_f64(), again.ask("window", &Value::Null)["from"].as_f64()), (Some(0.3), Some(30.0)));
     }
@@ -400,7 +432,12 @@ mod tests {
         e.ask("keep", &json!({ "kind": "playlist", "id": "p" }));
         until("two songs", || e.ask("offline", &Value::Null)["songs"] == 2);
         let w = e.ask("play", &json!({ "kind": "playlist", "id": "p" }));
-        assert_eq!(std::fs::read(w["window"]["items"][0]["path"].as_str().unwrap()).unwrap(), b"sound 3");
+        let file = w["window"]["items"][0]["file"].as_str().unwrap().to_owned();
+        assert_eq!(std::fs::read(e.ask("file", &json!({ "id": file }))["path"].as_str().unwrap()).unwrap(), b"sound 3");
+        let other = e.ask("file", &json!({ "id": hash(b"sound 0") }));
+        assert_eq!((other["url"].as_str(), other["headers"]["Authorization"].as_str()), (Some(format!("{url}/api/files/{}", hash(b"sound 0")).as_str()), Some("Bearer key")));
+        assert_eq!(std::fs::read(e.ask("cover", &json!({ "id": hash(b"sound 1") }))["path"].as_str().unwrap()).unwrap(), b"sound 1");
+        assert!(e.ask("cover", &json!({ "id": "../../device" })).is_null());
         e.ask("drop", &json!({ "all": true }));
         assert_eq!(e.ask("offline", &Value::Null)["songs"], 0);
     }

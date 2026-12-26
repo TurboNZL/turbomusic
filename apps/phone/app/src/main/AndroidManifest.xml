@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <queries>
+        <package android:name="turbonzl.turbodroidauto.android" />
+    </queries>
+
+    <application
+        android:name=".TurboMusic"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.TurboMusic"
+        android:usesCleartextTraffic="true">
+
+        <!-- tells Android Auto that this is a media app -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <!-- the small one-colour icon Android Auto shows on media cards -->
+        <meta-data android:name="androidx.car.app.TintableAttributionIcon" android:resource="@drawable/ic_stat_turbomusic" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- a pairing link can be shared to the app -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- the library as Android Auto (and the notification, lock screen, Bluetooth) sees it -->
+        <service android:name=".play.PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- voice commands for TurboDroid Auto (the caller's package and signing certificate are checked in the service) -->
+        <service android:name=".play.MusicHooks" android:exported="true">
+            <intent-filter>
+                <action android:name="turbonzl.droidauto.HOOK" />
+            </intent-filter>
+        </service>
+
+        <!-- covers for Android Auto, which only reads pictures from content:// addresses -->
+        <provider android:name=".play.ArtProvider" android:authorities="${applicationId}.art" android:exported="true" />
+    </application>
+</manifest>

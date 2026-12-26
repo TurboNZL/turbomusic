@@ -58,7 +58,7 @@ impl Shown<'_> {
     fn all_kept(&self, ids: &[String]) -> bool { let mut any = false; ids.iter().filter_map(|i| self.lib.track(i)).filter(|t| t.file.as_deref().is_some_and(|f| !f.is_empty())).all(|t| { any = true; self.has(t) }) && any }
 
     pub fn song(&self, t: &Track) -> Value {
-        json!({ "kind": "song", "id": t.id, "title": t.title, "sub": line([Some(t.artist_name.as_str()), year(t.release_date.as_deref())]), "artist": t.artist_name, "album": t.album_title, "albumId": t.album_id, "cover": t.cover,
+        json!({ "kind": "song", "id": t.id, "title": t.title, "sub": line([Some(t.artist_name.as_str()), year(t.release_date.as_deref())]), "artist": t.artist_name, "leads": t.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>(), "album": t.album_title, "albumId": t.album_id, "cover": t.cover,
             "rating": rating(t.effective_rating), "kbps": kbps(t), "plays": t.file.as_deref().is_some_and(|f| !f.is_empty()), "kept": self.has(t), "seconds": seconds(t) })
     }
     /// The row of a song on this album, where it can go by another name.
@@ -66,7 +66,7 @@ impl Shown<'_> {
     pub fn album(&self, a: &Album) -> Value {
         let vault = self.out.vault_albums.contains(&a.id);
         let when = if vault { vault_years(&a.data).or(year(a.release_date.as_deref())) } else { year(a.release_date.as_deref()) };
-        json!({ "kind": "album", "id": a.id, "title": a.title, "sub": line([Some(a.artist_name.as_str()), when]), "year": when, "cover": a.cover, "rating": a.rating.and_then(rating), "average": true, "kept": self.all_kept(&a.track_ids), "plays": a.track_ids.iter().any(|i| self.lib.track(i).is_some_and(|t| t.file.is_some())), "hidden": a.hidden() })
+        json!({ "kind": "album", "id": a.id, "title": a.title, "sub": line([Some(a.artist_name.as_str()), when]), "year": when, "leads": a.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>(), "cover": a.cover, "rating": a.rating.and_then(rating), "average": true, "kept": self.all_kept(&a.track_ids), "plays": a.track_ids.iter().any(|i| self.lib.track(i).is_some_and(|t| t.file.is_some())), "hidden": a.hidden() })
     }
     pub fn artist(&self, r: &sort::ArtistRow) -> Value { json!({ "kind": "artist", "id": r.id, "title": r.name, "sub": "", "cover": r.image, "round": true, "rating": r.rating.and_then(rating), "average": true, "plays": r.tracks > 0 }) }
     pub fn era(&self, e: &Era) -> Value {
@@ -197,7 +197,6 @@ impl Shown<'_> {
         let known = ids.iter().all(|t| lib.track(t).is_some_and(|t| seconds(t).is_some()));
         let mut v = self.album(a);
         for (k, x) in [
-            ("leads", json!(a.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>())),
             ("date", json!(if vault { vault_years(&a.data).map(str::to_owned) } else { None }.or_else(|| on.and_then(date)).or_else(|| a.release_date.as_deref().map(day)))),
             ("length", json!((known && length > 0.0).then(|| long(length)))),
             ("vault", json!(vault)), ("songs", json!(songs)), ("ids", json!(ids)), ("allSongs", json!(on.is_none())),
@@ -276,7 +275,10 @@ impl Shown<'_> {
         let lib = self.lib;
         let scope = list.and_then(|l| filters::Scope::read(if l == "songs" { "tracks" } else { l }));
         let last = text.trim_start();
-        let Some((key, rest)) = filters::split_typed(last, scope) else {
+        // the filter being typed is the last one; the words before it stay
+        let from = last.rfind(':').map_or(0, |c| last[..c].trim_end().rfind(char::is_whitespace).map_or(0, |i| i + last[i..].chars().next().map_or(1, char::len_utf8)));
+        let (before, typing) = last.split_at(from);
+        let Some((key, rest)) = filters::split_typed(typing, scope) else {
             let w = last.rsplit(' ').next().unwrap_or("").to_lowercase();
             if w.is_empty() { return json!([]); }
             return filters::Key::ALL.iter().filter(|k| k.name().starts_with(&w) && *k != &filters::Key::Tag && scope.is_none_or(|s| k.applies(s))).map(|k| json!({ "label": format!("{}:", k.name()), "text": format!("{}{}: ", &last[..last.len() - w.len().min(last.len())], k.name()) })).collect();
@@ -286,10 +288,10 @@ impl Shown<'_> {
             let mut v: Vec<(bool, String, String)> = names.into_iter().filter(|n| n.1.to_lowercase().contains(&r)).map(|n| (!n.1.to_lowercase().starts_with(&r), n.0, n.1)).collect();
             v.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| lib.by_name(&a.2, &b.2)));
             v.dedup_by(|a, b| a.2 == b.2);
-            v.into_iter().take(8).map(|(_, id, name)| json!({ "label": name, "chip": { "key": key.name(), "value": id, "label": name } })).collect()
+            v.into_iter().take(8).map(|(_, id, name)| json!({ "label": name, "text": before, "chip": { "key": key.name(), "value": id, "label": name } })).collect()
         };
         let same = |xs: Vec<String>| xs.into_iter().map(|x| (x.clone(), x)).collect::<Vec<_>>();
-        let typed = || filters::make_chip(lib, key, rest.trim()).map(|c| vec![json!({ "label": c.label, "chip": c.json() })]).unwrap_or_default();
+        let typed = || filters::make_chip(lib, key, rest.trim()).map(|c| vec![json!({ "label": c.label, "text": before, "chip": c.json() })]).unwrap_or_default();
         json!(match key {
             filters::Key::Artist => pick(lib.artists.iter().map(|a| (a.id.clone(), js::words(&a.data, "name").to_owned())).collect()),
             filters::Key::Album => pick(lib.albums.iter().map(|a| (a.id.clone(), a.title.clone())).collect()),
@@ -462,6 +464,7 @@ mod tests {
         assert_eq!(s.suggest("ar", None)[0]["text"], "artist: ");
         assert_eq!(s.suggest("love ar", None)[0]["text"], "love artist: ");
         assert_eq!(s.suggest("artist: ken", None).as_array().unwrap().iter().map(|x| x["chip"]["value"].as_str().unwrap()).collect::<Vec<_>>(), ["a2", "a1"]);
+        assert_eq!((s.suggest("love artist: ken", None)[0]["text"].as_str(), s.suggest("artist: ken", None)[0]["text"].as_str()), (Some("love "), Some("")));
         assert_eq!((s.suggest("before: 2019", None)[0]["chip"]["value"].as_str(), s.suggest("genre: r", None)[0]["label"].as_str()), (Some("2019"), Some("Rap")));
         assert_eq!(s.suggest("album: ", Some("albums")), json!([]));
     }) }
