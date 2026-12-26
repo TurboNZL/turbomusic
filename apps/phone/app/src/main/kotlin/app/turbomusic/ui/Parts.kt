@@ -268,15 +268,12 @@ fun Modifier.grips(g: Grips): Modifier = pointerInput(g) { awaitEachGesture {
     g.hand = null
     try {
         while (true) {
-            val e = awaitPointerEvent(PointerEventPass.Initial)
-            val c = e.changes.firstOrNull { it.id == down.id }
-            android.util.Log.i("TMgrip", "${e.type} ${c?.position?.y} from ${down.position.y} pressed ${c?.pressed} taken ${c?.isConsumed} at ${c?.uptimeMillis} after ${down.uptimeMillis}, now ${android.os.SystemClock.uptimeMillis()}, android ${e.motionEvent?.action}")
-            if (c == null) break
+            val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
             c.consume() // or the list would scroll
             hand.moved(c.position.y - down.position.y)
             if (!c.pressed) break
         }
-    } catch (t: Throwable) { android.util.Log.i("TMgrip", "broken off: $t"); throw t } finally { hand.let() }
+    } finally { hand.let() }
 } }
 /** The handle of a row. It takes the finger at once: resting on it is not a long press on the row. */
 @Composable
