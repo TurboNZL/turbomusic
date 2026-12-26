@@ -83,15 +83,16 @@ private fun Modifier.sideways(key: Any?): Modifier {
     val scope = rememberCoroutineScope()
     return pointerInput(key) {
         val far = 64.dp.toPx()
-        detectHorizontalDragGestures(onDragEnd = { scope.launch {
-            val v = x.value
+        // where the finger has it: the drawn value arrives later than a quick swipe ends
+        var at = 0f
+        detectHorizontalDragGestures(onDragStart = { at = x.value }, onDragEnd = { val v = at; scope.launch {
             if (abs(v) > far) {
                 x.animateTo(if (v > 0) size.width.toFloat() else -size.width.toFloat(), tween(140))
                 if (v > 0) Deck.previous() else Deck.next()
                 x.snapTo(if (v > 0) -size.width * 0.4f else size.width * 0.4f)
             }
             x.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
-        } }, onDragCancel = { scope.launch { x.animateTo(0f) } }) { c, d -> c.consume(); scope.launch { x.snapTo(x.value + d) } }
+        } }, onDragCancel = { scope.launch { x.animateTo(0f) } }) { c, d -> c.consume(); at += d; val to = at; scope.launch { x.snapTo(to) } }
     }.graphicsLayer { translationX = x.value; alpha = 1f - (abs(x.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f) * 0.9f }
 }
 
@@ -107,8 +108,9 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
     Row(Modifier.padding(horizontal = if (look.glass || look.grouped) 0.dp else 8.dp).fillMaxWidth().bar(behind, shape, pane = 2).pointerInput(Unit) {
         // the player comes up with the finger
         val high = root.height.toFloat().coerceAtLeast(1f)
-        fun let() { if (store.up.value > 0.1f) store.full = true else scope.launch { store.up.animateTo(0f, spring(stiffness = 500f)) } }
-        detectVerticalDragGestures(onDragEnd = ::let, onDragCancel = ::let) { c, d -> c.consume(); scope.launch { store.up.snapTo((store.up.value - d / high).coerceIn(0f, 1f)) } }
+        var at = 0f
+        fun let() { if (at > 0.1f) store.full = true else scope.launch { store.up.animateTo(0f, spring(stiffness = 500f)) } }
+        detectVerticalDragGestures(onDragStart = { at = store.up.value }, onDragEnd = ::let, onDragCancel = ::let) { c, d -> c.consume(); at = (at - d / high).coerceIn(0f, 1f); val to = at; scope.launch { store.up.snapTo(to) } }
     }.handy(menu, s.title) { store.full = true }.padding(start = 9.dp, end = 6.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).sideways(Unit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             Cover(i, 44.dp)
@@ -166,7 +168,8 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
             val round = 34.dp.toPx() * maxOf(1 - open, (pull.value / 60.dp.toPx()).coerceIn(0f, 1f))
             shape = RoundedCornerShape(round); clip = round > 0.5f
         }.pointerInput(Unit) {
-            detectVerticalDragGestures(onDragEnd = { if (pull.value > 110.dp.toPx()) store.full = false else scope.launch { pull.animateTo(0f, spring(stiffness = 500f)) } }, onDragCancel = { scope.launch { pull.animateTo(0f) } }) { c, d -> c.consume(); scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } }
+            var at = 0f
+            detectVerticalDragGestures(onDragStart = { at = pull.value }, onDragEnd = { if (at > 110.dp.toPx()) store.full = false else scope.launch { pull.animateTo(0f, spring(stiffness = 500f)) } }, onDragCancel = { scope.launch { pull.animateTo(0f) } }) { c, d -> c.consume(); at = (at + d).coerceAtLeast(0f); val to = at; scope.launch { pull.snapTo(to) } }
         }) {
             Patches(m)
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {

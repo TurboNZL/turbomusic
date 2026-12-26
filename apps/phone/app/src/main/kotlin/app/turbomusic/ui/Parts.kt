@@ -124,9 +124,9 @@ fun Marking(store: Store, i: Item) {
             IconKey(R.drawable.ic_plus, "Add a memory", size = 40.dp, bare = true, ink = p.fg) { store.remember(i, true, quiet = true) }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            IconKey(R.drawable.ic_thumbs_down, "Thumbs down", size = 40.dp, bare = true, ink = if (last < 0) p.bad else p.fg) { store.thumb(i, false, quiet = true) }
+            IconKey(if (last < 0) R.drawable.ic_thumbs_down_on else R.drawable.ic_thumbs_down, "Thumbs down", size = 40.dp, bare = true, ink = if (last < 0) p.bad else p.fg) { store.thumb(i, false, quiet = true) }
             Rated(i, m?.optInt("pressed") ?: 0)
-            IconKey(R.drawable.ic_thumbs_up, "Thumbs up", size = 40.dp, bare = true, ink = if (last > 0) p.good else p.fg) { store.thumb(i, true, quiet = true) }
+            IconKey(if (last > 0) R.drawable.ic_thumbs_up_on else R.drawable.ic_thumbs_up, "Thumbs up", size = 40.dp, bare = true, ink = if (last > 0) p.good else p.fg) { store.thumb(i, true, quiet = true) }
         }
     }
 }
