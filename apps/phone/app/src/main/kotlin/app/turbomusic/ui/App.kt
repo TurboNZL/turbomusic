@@ -143,8 +143,8 @@ private fun Shell(store: Store, palettes: List<Palette>) {
         Search(store, behind, nowhere, Modifier.align(Alignment.TopCenter).then(under).onSizeChanged { top = it.height })
         Column(Modifier.align(Alignment.BottomCenter).then(under).onSizeChanged { bottom = it.height }.imePadding().then(if (typing || attached) Modifier else Modifier.navigationBarsPadding()).then(if (attached) Modifier else Modifier.padding(start = if (look.grouped) 8.dp else 12.dp, end = if (look.grouped) 8.dp else 12.dp, bottom = 8.dp)), verticalArrangement = Arrangement.spacedBy(if (look.grouped) 2.dp else 8.dp)) {
             val message = store.notice ?: Deck.trouble
-            LaunchedEffect(message) { if (message != null) { delay(4000); store.notice = null; Deck.trouble = null } }
-            Box(Modifier.padding(horizontal = if (attached) 8.dp else 0.dp).padding(bottom = if (look.grouped) 6.dp else 0.dp)) { Notice(message, behind, "", null) { store.notice = null; Deck.trouble = null } }
+            LaunchedEffect(store.said, message) { if (message != null) { delay(4000); store.notice = null; Deck.trouble = null } }
+            Box(Modifier.padding(horizontal = if (attached) 8.dp else 0.dp).padding(bottom = if (look.grouped) 6.dp else 0.dp)) { Notice(message, behind, "Undo", store.said?.undo) { store.notice = null; Deck.trouble = null } }
             // with the keyboard up, what you are looking for gets the room
             if (!typing) {
                 Deck.now?.let { PlayerBar(store, it, behind) }

@@ -91,6 +91,7 @@ def check(what, ok):
     no_crash(what)
     print(("ok   " if ok else "FAIL ") + what, flush=True)
     if not ok: shot("failed"); print([says(n) for n in nodes() if any(says(n))]); sys.exit(1)
+def memories(): return next((int(h.split()[0]) for n in nodes() for h in says(n) if re.fullmatch(r"\d+ memor(y|ies)", h)), None)
 def session(): return adb("shell", "dumpsys", "media_session").decode(errors="replace")
 def playing(): s = session(); at = s.find(APP); return at >= 0 and re.search(r"state=(PLAYING|3)\b|state=PlaybackState \{state=(PLAYING\(3\)|3)", s[at:]) is not None
 
@@ -129,6 +130,9 @@ adb("shell", "input", "swipe", str(row[0]), str(row[1]), str(row[0]), str(row[1]
 check("the handle moves a song and opens nothing", not on_screen("Remove from the queue"))
 back()
 tap("Maren Holt", wait=3); shot("16-artist"); swipe((540, 1700), (540, 500)); shot("17-artist-below")
+for _ in range(4):
+    if on_screen("Neon Season"): break
+    swipe((540, 1500), (540, 1000), 900)
 # the songs clear of the player bar, and a queue that does not move on by itself meanwhile
 swipe((540, 1500), (540, 900), 900); adb("shell", "cmd", "media_session", "dispatch", "pause"); time.sleep(2)
 hold(find("Neon Season", exact=False)); tap("Play next")
@@ -147,6 +151,8 @@ check("a finger pulls the player up", on_screen("Place in the song")); swipe((27
 check("and down again", not on_screen("Place in the song"))
 # the bar's song
 bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot("19-player")
+before = memories(); tap("Thumbs up", wait=1); tap("Add a memory", wait=1); tap("Add a memory", wait=1); tap("Remove a memory", wait=2); shot("19-thumbs")
+check("a memory added twice and removed once is one more", memories() == before + 1)
 tap("Lyrics", wait=9); shot("20-lyrics")
 time.sleep(4); shot("21-lyrics-later")
 tap("Queue", wait=3, last=True); shot("22-player-queue")
@@ -164,7 +170,11 @@ for g in ["Look", "Playing", "On this device", "Your music's home", "Library", "
     shot("30-" + g.lower().replace(" ", "-").replace("'", "")); back()
 pushed = json.load(urllib.request.urlopen("http://127.0.0.1:47813/pushed"))
 check("what was heard is in the history at home", any(r["table"] == "playbackLogs" and r["deviceId"] != "home" for r in pushed))
-check("only plays were written", all(r["table"] == "playbackLogs" for r in pushed))
+own = [r for r in pushed if r["deviceId"] != "home"]
+check("only plays, thumbs and memories were written", all(r["table"] in ("playbackLogs", "votes", "memoryLogs", "tracks") for r in own))
+votes = [r for r in own if r["table"] == "votes" and not r.get("deleted")]
+check("the thumb reached home", len(votes) == 1 and votes[0]["data"].get("boost") == 1)
+check("so did the memories", {r["id"]: r for r in own if r["table"] == "memoryLogs"} and any(r["table"] == "tracks" and r["data"].get("memories") == before + 1 for r in own))
 # every style, on the album page and in the player
 tap("Look", wait=3)
 for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:

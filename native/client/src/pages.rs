@@ -68,7 +68,7 @@ impl Shown<'_> {
     fn all_kept(&self, ids: &[String]) -> bool { let mut any = false; ids.iter().filter_map(|i| self.lib.track(i)).filter(|t| t.file.as_deref().is_some_and(|f| !f.is_empty())).all(|t| { any = true; self.has(t) }) && any }
 
     pub fn song(&self, t: &Track) -> Value {
-        json!({ "kind": "song", "id": t.id, "title": t.title, "sub": line([Some(t.artist_name.as_str()), year(t.release_date.as_deref())]), "artist": t.artist_name, "leads": t.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>(), "album": t.album_title, "albumId": t.album_id, "cover": t.cover,
+        json!({ "kind": "song", "id": t.id, "title": t.title, "sub": line([Some(t.artist_name.as_str()), year(t.release_date.as_deref())]), "artist": t.artist_name, "leads": t.leads.iter().map(|l| json!({ "id": l.id, "title": l.name })).collect::<Vec<_>>(), "album": t.album_title, "albumId": t.album_id, "memories": t.memories(), "cover": t.cover,
             "badge": badge(t), "kbps": kbps(t), "plays": t.file.as_deref().is_some_and(|f| !f.is_empty()), "kept": self.has(t), "seconds": seconds(t) })
     }
     /// The row of a song on this album, where it can go by another name.

@@ -100,7 +100,7 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
     val p = LocalPalette.current
     val look = LocalLook.current
     val i = current(store, s)
-    val menu = { menuOf(store, i) }
+    val menu = { menuOf(store, i, marks = Marks.ALL) }
     val shape = if (look.grouped) RoundedCornerShape(28.dp, 28.dp, 8.dp, 8.dp) else null
     val root = LocalView.current.rootView
     val scope = rememberCoroutineScope()
@@ -169,9 +169,11 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
             detectVerticalDragGestures(onDragEnd = { if (pull.value > 110.dp.toPx()) store.full = false else scope.launch { pull.animateTo(0f, spring(stiffness = 500f)) } }, onDragCancel = { scope.launch { pull.animateTo(0f) } }) { c, d -> c.consume(); scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } }
         }) {
             Patches(m)
-            val menu = { menuOf(store, i).drop(if (i.plays) 1 else 0) + MenuItem("Lyrics timing", group = true, icon = R.drawable.ic_timer) { store.timing = true } }
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
                 val flat = maxWidth > maxHeight
+                // the thumbs and memories stand beside the name while it has enough room left; otherwise they are in the menu
+                val beside = store.face == "cover" && (if (flat) (maxWidth - 80.dp) * 0.55f else maxWidth - 48.dp) >= MARKING + 160.dp
+                val menu = { menuOf(store, i, marks = if (beside) Marks.NONE else Marks.ALL).drop(if (i.plays) 1 else 0) + MenuItem("Lyrics timing", group = true, icon = R.drawable.ic_timer) { store.timing = true } }
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         IconKey(R.drawable.ic_chevron_down, "Close the player") { store.full = false }
@@ -181,7 +183,7 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
                         BigCover(store, i, Modifier.weight(0.8f).fillMaxHeight())
                         Column(Modifier.weight(1f)) {
                             if (store.face == "cover") Spacer(Modifier.weight(1f)) else Face(store, s, Modifier.weight(1f))
-                            Names(store, i); Controls(store, s)
+                            Names(store, i, beside); Controls(store, s)
                         }
                     }
                     else {
@@ -198,7 +200,7 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
                                 Face(store, s, Modifier.weight(1f), face)
                             }
                         }
-                        AnimatedVisibility(store.face == "cover") { Names(store, i) }
+                        AnimatedVisibility(store.face == "cover") { Names(store, i, beside) }
                         Controls(store, s)
                     }
                 }
@@ -217,14 +219,14 @@ private fun BigCover(store: Store, i: Item, modifier: Modifier) = BoxWithConstra
     Box(Modifier.sideways(Unit)) { Cover(i, side, Modifier.graphicsLayer { scaleX = share; scaleY = share; shadowElevation = 22.dp.toPx(); shape = RoundedCornerShape(16.dp); clip = true }, round = 16.dp) }
 }
 @Composable
-private fun Names(store: Store, i: Item) = Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Names(store: Store, i: Item, beside: Boolean) = Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
         val album = i.albumId
         Text(i.title, Modifier.clip(RoundedCornerShape(8.dp)).then(if (album != null) Modifier.clickable(onClickLabel = "Go to the album") { store.go(Place("album", album)) } else Modifier), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val by = i.leads.firstOrNull()
         Text(i.artist, Modifier.clip(RoundedCornerShape(8.dp)).then(if (by != null) Modifier.clickable(onClickLabel = "Go to the artist") { store.go(Place("artist", by.first)) } else Modifier).padding(vertical = 3.dp), style = MaterialTheme.typography.titleMedium, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    Rated(i)
+    if (beside) Marking(store, i) else Rated(i)
 }
 @Composable
 private fun Controls(store: Store, s: Song) = Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
@@ -450,5 +452,5 @@ private fun LineupHead(h: Head, fold: () -> Unit, all: JSONObject) = Row(Modifie
         Text(h.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (h.count > 1) IconKey(R.drawable.ic_shuffle, "Shuffle this lineup", size = 40.dp, bare = true) { Deck.run("queue.mix", all) }
-    IconKey(R.drawable.ic_x, "Clear this lineup", size = 40.dp, bare = true) { Deck.run("queue.clear", all) }
+    IconKey(R.drawable.ic_trash_2, "Clear this lineup", size = 40.dp, bare = true) { Deck.run("queue.clear", all) }
 }

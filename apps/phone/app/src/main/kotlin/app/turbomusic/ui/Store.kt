@@ -21,11 +21,12 @@ data class Item(
     val kbps: Int, val plays: Boolean, val kept: Boolean, val hidden: Boolean, val n: Int, val disc: String?, val note: String?, val release: String?, val albumId: String?, val artist: String, val leads: List<Pair<String, String>>,
     /** the colour of the rating, and how often the song was compared */
     val band: String = "none", val count: String = "",
+    val memories: Int = 0,
 )
 fun item(o: JSONObject) = Item(
     o.optString("kind"), o.optString("id"), o.optString("title"), o.text("sub").orEmpty(), o.text("cover"), o.list("covers").texts(), o.optBoolean("round"), o.optJSONObject("badge")?.text("text"), o.optBoolean("average"),
     o.optInt("kbps"), o.optBoolean("plays"), o.optBoolean("kept"), o.optBoolean("hidden"), o.optInt("n"), o.text("disc"), o.text("note"), o.text("release"), o.text("albumId"), o.text("artist").orEmpty(), o.list("leads").each { it.optString("id") to it.optString("title") },
-    o.optJSONObject("badge")?.optString("band") ?: "none", o.optJSONObject("badge")?.optString("count").orEmpty(),
+    o.optJSONObject("badge")?.optString("band") ?: "none", o.optJSONObject("badge")?.optString("count").orEmpty(), o.optInt("memories"),
 ).also { Memory.items.put("${it.kind}/${it.id}", it) }
 fun JSONObject.items(k: String): List<Item> = list(k).each(::item)
 
@@ -76,6 +77,8 @@ class Entry(val place: Place, val tab: Int, val depth: Int) {
     fun clear() { words = TextFieldValue(""); chips.clear(); whole = null }
 }
 
+class Said(val text: String, val undo: (() -> Unit)? = null)
+
 class Store : ViewModel() {
     private val roots = listOf(Place("home"), Place("library"), Place("settings"))
     var tab by mutableIntStateOf(0); private set
@@ -89,6 +92,8 @@ class Store : ViewModel() {
     var queueTurn by mutableIntStateOf(0); private set
     var offlineTurn by mutableIntStateOf(0); private set
     var lyricsTurn by mutableIntStateOf(0); private set
+    /** goes up when a thumb or a memory was given or taken back */
+    var markTurn by mutableIntStateOf(0); private set
     /** pages are asked for again when the library or what is on this phone changes */
     val turn get() = status.turn to offlineTurn
 
@@ -101,7 +106,11 @@ class Store : ViewModel() {
     /** lineups of the queue that are folded away, by their name */
     val folded = mutableStateListOf<String>()
     var info by mutableStateOf<Item?>(null)
-    var notice by mutableStateOf<String?>(null)
+    /** what is said at the bottom for a moment, and how to undo it if it can be */
+    var said by mutableStateOf<Said?>(null)
+    var notice: String?
+        get() = said?.text
+        set(v) { said = v?.let { Said(it) } }
     /** a pairing code that was shared to the app */
     var offered by mutableStateOf<String?>(null)
     var pairing by mutableStateOf(false); private set
@@ -114,6 +123,7 @@ class Store : ViewModel() {
             "queue" -> queueTurn++
             "offline" -> offlineTurn++
             "lyrics" -> lyricsTurn++
+            "marks" -> markTurn++
             else -> status = withContext(Dispatchers.IO) { read() }
         } } }
         viewModelScope.launch { status = withContext(Dispatchers.IO) { read() } }
@@ -146,5 +156,16 @@ class Store : ViewModel() {
     private fun out(i: Item, from: JSONObject?) = of(i).apply { if (from != null) { val whole = from.text("from") == null; put("from", from.text(if (whole) "kind" else "from")); put("fromId", from.text(if (whole) "id" else "fromId")); put("name", from.text("name")) } }
     fun next(i: Item, from: JSONObject? = null) { Deck.run("next", out(i, from)); notice = "${i.title} plays next" }
     fun last(i: Item, from: JSONObject? = null) { Deck.run("last", out(i, from)); notice = "${i.title} plays last" }
+
+    // ---- thumbs and memories
+
+    /** `quiet`: what was pressed shows it by itself */
+    fun thumb(i: Item, up: Boolean, quiet: Boolean = false) = marked("thumb", i, up, if (quiet) null else if (up) "Thumbs up for ${i.title}" else "Thumbs down for ${i.title}")
+    fun remember(i: Item, more: Boolean, quiet: Boolean = false) = marked("memory", i, more, if (quiet) null else if (more) "A memory added to ${i.title}" else "A memory removed from ${i.title}")
+    private fun marked(op: String, i: Item, more: Boolean, words: String?) = tell(op, json("id" to i.id, "more" to more)) { a ->
+        val wrong = a?.text("error")
+        if (wrong != null) notice = wrong else if (a != null && words != null) said = Said(words) { said = null; tell("unmark") { b -> b?.text("error")?.let { notice = it } } }
+    }
+
     fun keep(i: Item, on: Boolean) { tell(if (on) "keep" else "drop", of(i)); if (on) notice = "${i.title} is being kept on this phone" }
 }
