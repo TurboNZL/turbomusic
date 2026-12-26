@@ -72,7 +72,7 @@ row("eras", "er0", name="The harbour years", description="", albumIds=["al0", "a
 row("groups", "g0", name="How it was made", description="Recorded in a boathouse over one long winter, with the windows open. " * 6, type="note")
 row("groupMembers", "gm0", groupId="g0", entityType="album", entityId="al0")
 for p in range(12):
-    row("playbackLogs", f"pb{p}", trackId=f"t{p * 3}-0", timestamp=1790000000000 + p * 1000000, duration=140, length=150, sourceType="album", sourceId=f"al{p * 3}", isSkip=False)
+    row("playbackLogs", f"019b0000-000{p:x}-7000-8000-000000000000", trackId=f"t{p * 3}-0", timestamp=1790000000000 + p * 1000000, duration=140, length=150, sourceType="album", sourceId=f"al{p * 3}", isSkip=False)
 
 LINES = ["I left the harbour with the lights still on", "You said the tide would know my name", "", "And every window in the town was gold", "And every window in the town was gold",
          "So hold the line until the morning comes", "Hold it for me", "The radio plays what we never said", "Static and summer, salt and thread", "Oh, let it run", "Let it run until the river sleeps", "And I will find the road you keep"]
