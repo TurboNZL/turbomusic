@@ -121,6 +121,8 @@ A throwaway-sized egui app: one album list, one player bar in Liquid Glass (copi
 - Test build 5 (2026-12-25): fills holes in a saved library; opening something closes what it would cover; Settings has its place in the dock; the volume button works like today's; no lines across round buttons. The holes came from builds 1 and 2: after a failed request they went on from the middle and saved the rest as complete. This was found in the code and recreated in tests; that it is what the owner saw is likely, not proven.
 - The same made-up library in the web app and the trial (hidden, vault, never imported, pre-release, linked, deleted and orphaned entries): both hold the same 19 songs and 7 albums. **The lists differ the other way round:** the web app leaves 6 songs and 4 albums out behind its Hidden switch, the trial shows all the songs and hides only the one album that was hidden by hand. That rule is in the core now (`library::left_out`, question `library.leftOut`, same answers as `lib/unimported.ts` and `lib/vault.ts`); the phone starts with it and the trial follows with its next build.
 
+**Out of trial (2026-12-26):** the code moved to `native/desktop` here and is the start of step 4. The trial folder in turboui stays only as history.
+
 **What worked here and belongs in the phone and desktop apps (2026-12-25).** Measured with a made-up library of 464,297 records (400,000 of them plays) behind a 60 ms, 2.5 MB/s link; the owner is often on Tailscale. First start: albums after 1.0 s instead of 72.6 s. Later starts: 0.6 s instead of 5.9 s, and 546 MB of memory instead of 2.9 GB.
 - **Save every page as it arrives, in one transaction with its cursor** (SQLite). Closing half way loses nothing, and the next start goes on from there. Do not write one large file at the end.
 - **Show albums as soon as there are any**, then renew the list while the rest arrives. A renewed list never plays its entrance again and never jumps: the album that was looked at stays where it is.
@@ -139,6 +141,9 @@ The Compose kit is ready: turboengine module `compose-kit`, package `turbonzl.ki
 1. **Listen:** library, album, artist and playlist pages, search, queue, playback, now playing with lyrics, offline copies, pairing. Keep the current playback service so the car, notification and Bluetooth carry on.
 2. **Yours:** Rank in all its modes, thumbs, memories, notes, journal, editing, playlists, library health.
 3. **The rest:** Stats, Recaps, Wrapped, Discover, equaliser, crossfade, Play on a device, all settings, welcome tour, plugins.
+
+**State (2026-12-26): built in part, never run on a real phone.** Code: `apps/phone` (Compose) over `native/phone` and `native/client`. Every build runs in an emulator against a made-up library, with pictures that are looked at. What works there: pairing, Home, the library lists, album, artist, era and playlist pages, search, the queue with its lineups, playback, lyrics and settings. Offline copies are built, but the run does not check them. The rows below stay open until they were used on a phone.
+Not in it yet from 3.1: reading a QR code, similar artists, the address list, cover pool, credits and suggestions on the album page, reordering a playlist, the wallpaper, the switch for hidden albums on the artist page, Shuffle above the albums, Play above the songs, choosing the dock's pages. The car and TurboDroid Auto have not been tried with it.
 
 **Done when:** every row of the checklist is ticked for the phone.
 
