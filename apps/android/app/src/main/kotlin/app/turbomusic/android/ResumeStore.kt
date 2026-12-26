@@ -47,7 +47,7 @@ class ResumeStore(ctx: Context) {
                 o.optString("key").takeIf { it.isNotEmpty() }?.let { builder.setCustomCacheKey(it) }
                 val md = MediaMetadata.Builder().setTitle(o.optString("title")).setArtist(o.optString("artist")).setAlbumTitle(o.optString("album"))
                     .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                o.optString("art").takeIf { it.isNotEmpty() }?.let { md.setArtworkUri(android.net.Uri.parse(it)) }
+                o.optString("art").takeIf { it.isNotEmpty() }?.let { md.setArtworkUri(ArtProvider.uri(it)) }
                 builder.setMediaMetadata(md.build()).build()
             }
             if (items.isEmpty()) null

@@ -60,7 +60,8 @@ class PlaybackService : MediaLibraryService() {
         val prefsForHeaders = ServerPrefs(this)
         val upstream = ResolvingDataSource.Factory(DefaultDataSource.Factory(this)) { spec ->
             val extra = prefsForHeaders.accessHeaders()
-            if (extra.isEmpty()) spec else spec.withAdditionalHeaders(extra)
+            // only for the library server: another app can ask this player for any address, and must not receive the token there
+            if (extra.isEmpty() || !AccessRoute.isServerRequest(prefsForHeaders.serverUrl, spec.uri.toString())) spec else spec.withAdditionalHeaders(extra)
         }
         val sources = CacheDataSource.Factory().setCache(simpleCache).setUpstreamDataSourceFactory(upstream)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
