@@ -1,5 +1,5 @@
 //! What the app knows and does, between the window and `turbomusic-client`, which keeps the library, the queue, the likes and memories, and the lyrics.
-//! Likes, dislikes and memories are all it changes; it writes no plays to the history yet.
+//! Likes, dislikes, memories and plays are all it saves.
 
 use crate::covers::Covers;
 use crate::eq::Bands;
@@ -9,6 +9,7 @@ use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Mark, Marks};
+use turbomusic_client::plays::{self, Play};
 use turbomusic_client::net::{self, Client, Server};
 use turbomusic_client::store::Store;
 use turbomusic_client::times;
@@ -22,7 +23,7 @@ use turbomusic_client::lineup::Lineup;
 pub use turbomusic_client::lineup::Part;
 use turbomusic_core::library::lineups;
 use turbomusic_core::queue::{self, Rule, Source, State};
-use turbomusic_core::sync;
+use turbomusic_core::sync::{self, Record};
 
 type Wake = Arc<dyn Fn() + Send + Sync>;
 
@@ -85,6 +86,7 @@ pub struct App {
     /** the queue, by the rules every app has */ pub line: Lineup, seen: Option<Arc<Vec<lineups::Lineup>>>,
     marks: Marks, /** the library this follows, and how the thread that does is spoken to */ link: Arc<Reins>, /** a connection of our own to what is saved: `follow` holds the other */ store: Option<Store>, file: PathBuf, keeps: PathBuf, device: String, /** changes that wait for the server */ pub waiting: usize,
     pub player: Player, playing: u64, next: Option<Next>, /** the player could not get `next`: it is tried again when its turn comes */ later: bool, keys: u64, began: bool, pub over: bool, /** how far the song that plays has come; it goes on there after the server was away */ at: f64,
+    /** this time the song is played, for the history */ play: Option<Play>, /** when it was last noted, and whether it was paused then */ noted: (f64, bool), /** plays the disk would not take yet */ unwritten: Vec<Record>,
     pub covers: Covers, pub updates: Updates, told: bool, client: Option<Client>,
     of: u64, tx: Sender<(u64, News)>, rx: Receiver<(u64, News)>, wake: Wake,
     book: Book, dice: u64,
@@ -107,7 +109,7 @@ impl App {
         player.bands(set.bands);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0 };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, play: None, noted: (0.0, false), unwritten: Vec::new() };
         me.connect(me.set.server.clone());
         // what was taken over is ours from now on
         if keep && !Settings::file().exists() { me.set.write(); }
@@ -117,6 +119,8 @@ impl App {
 
     /// None: the demo library.
     pub fn connect(&mut self, server: Option<Server>) {
+        self.note();
+        (self.play, self.unwritten) = (None, Vec::new());
         self.of += 1;
         let me = self.of;
         self.link.stop.store(true, Relaxed);
@@ -141,6 +145,7 @@ impl App {
         };
         self.lib = Arc::new(Library::build(Tables::default())); self.version += 1;
         self.file = follow::file_for(&self.keeps, &s);
+        plays::recover(&self.file, &self.device);
         let (reins, file, tx, wake) = (self.link.clone(), self.file.clone(), self.tx.clone(), self.wake.clone());
         let _ = std::thread::Builder::new().name("library".into()).stack_size(8 << 20).spawn(move || follow::follow(s, file, &reins, &|n| { let _ = tx.send((me, n)); wake(); }));
     }
@@ -170,6 +175,13 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     }
     fn begin(&mut self, id: &str) { self.begin_at(id, 0.0); }
     fn begin_at(&mut self, id: &str, at: f64) {
+        // the server was away in the middle of a song, and it goes on: that is still the same play
+        let same = at > 0.0 && self.play.as_ref().is_some_and(|p| p.track == id && !p.written());
+        if !same {
+            // a play that was given up (back to the song before) does not come back at the next start
+            if self.client.is_some() && self.unwritten.is_empty() { plays::forget(&self.file); }
+            self.play = Some(Play::new(id, &self.line.source));
+        }
         (self.next, self.seen) = (None, None);
         let Some(song) = self.song(id) else { return };
         (self.playing, self.began, self.over) = (song.key, false, false);
@@ -177,6 +189,38 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         self.player.play(song, at);
         self.prepare();
     }
+    // ---- plays for the history (`plays.rs` in the client has the rules)
+    fn hear(&mut self, h: &Heard, now: f64) {
+        let Some(p) = &mut self.play else { return };
+        p.at(h.pos, h.length);
+        // often enough that little is lost when the app breaks off; `now` starts again with each window
+        let paused = self.player.paused();
+        if h.pos >= 1.0 && (now < self.noted.0 || now > self.noted.0 + 3.0 || paused != self.noted.1) { self.noted = (now, paused); self.note(); }
+    }
+    /// The play so far is kept for the next start, in case the song is never left.
+    fn note(&self) { if self.client.is_some() && let Some(p) = &self.play { p.note(&self.file); } }
+    /// The song that is on is left, or over. `skip`: somebody chose to. Going back to the song before is no play, as in the web app.
+    fn left(&mut self, skip: bool) {
+        let h = self.player.heard();
+        let Some(p) = &mut self.play else { return };
+        if h.key == self.playing && h.pos > 0.0 { p.at(h.pos, h.length); } else if let Some(at) = self.player.came(self.playing) { p.at(at, 0.0); }
+        let Some(r) = p.left(skip, &self.device) else { return };
+        self.unwritten.push(r);
+        self.write_plays();
+    }
+    fn write_plays(&mut self) {
+        if self.unwritten.is_empty() { return; }
+        if self.store.is_none() { self.store = Store::open(&self.file).map_err(|e| eprintln!("history: {e}")).ok(); }
+        let Some(store) = &mut self.store else { return };
+        let made = &self.unwritten;
+        match store.change(|_| Ok((made.clone(), ()))) {
+            Ok(()) => { self.unwritten.clear(); if self.client.is_some() { plays::forget(&self.file); } self.link.now.store(true, Relaxed); }
+            Err(e) => eprintln!("history: {e}"), // with the next one
+        }
+    }
+    /// The app is closed.
+    pub fn put_away(&mut self) { self.write_settings(); self.write_plays(); let h = self.player.heard(); if h.key != 0 && h.key == self.playing && h.pos > 0.0 && let Some(p) = &mut self.play { p.at(h.pos, h.length); } self.note(); }
+
     /// Works out what comes after this song and hands it to the player, so that it can follow without a gap.
     fn prepare(&mut self) {
         (self.seen, self.later) = (None, false);
@@ -199,10 +243,12 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         self.player.next(Some((song, fade)));
     }
     fn arrive(&mut self, n: Next) {
+        self.left(false);
         self.line.history = queue::push_history(&self.line.history, self.line.state.current_id.as_deref(), 200);
         if let Some(s) = n.source { self.line.source = s; }
         self.line.state = n.state;
         (self.playing, self.began, self.at) = (n.key, true, 0.0);
+        self.play = self.line.state.current_id.as_deref().map(|id| Play::new(id, &self.line.source));
         self.prepare();
     }
 
@@ -237,10 +283,10 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         }
         let h = self.player.heard();
         if h.key != 0 && h.key == self.playing { self.began = true; }
-        if h.key != 0 && h.key == self.playing && h.pos > 0.0 { self.at = h.pos; }
+        if h.key != 0 && h.key == self.playing && h.pos > 0.0 { self.at = h.pos; self.hear(&h, now); }
         if let Some(n) = self.next.take_if(|n| n.key == h.key) { self.arrive(n); }
-        else if h.key == 0 && !h.loading && self.began && !self.over && self.later { self.skip(); }
-        else if h.key == 0 && !h.loading && self.began && !self.over && self.next.is_none() { (self.over, self.at) = (true, 0.0); }
+        else if h.key == 0 && !h.loading && self.began && !self.over && self.later { self.left(false); self.skip(); }
+        else if h.key == 0 && !h.loading && self.began && !self.over && self.next.is_none() { self.left(false); (self.over, self.at) = (true, 0.0); }
         if let Some(n) = &mut self.notice { if n.1 < 0.0 { n.1 = now; } }
         if self.notice.as_ref().is_some_and(|n| now - n.1 > 6.0) { self.notice = None; }
         if let (false, update::State::Ready(v)) = (self.told, self.updates.state()) { self.told = true; self.say(format!("TurboMusic {v} is ready: see Settings")); }
@@ -283,6 +329,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         let ok = self.line.play(&lib, &rules, list, at, source, false, if shuffled { Some(&mut chance) } else { None });
         self.dice = dice;
         if !ok { return self.say("None of these songs has a sound file"); }
+        self.left(true);
         if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); }
     }
     pub fn play_album(&mut self, album: &str, at: Option<&str>, shuffled: bool) { if let Some(a) = self.lib.clone().album(album) { self.play_list(&a.track_ids, at, Source { kind: "album".into(), id: Some(album.into()) }, shuffled); } }
@@ -300,6 +347,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     }
     /// Next: at once, without the fade.
     pub fn skip(&mut self) {
+        self.left(true);
         let Some(n) = self.next.take() else { self.player.stop(); (self.over, self.at) = (true, 0.0); return };
         let id = n.state.current_id.clone();
         self.line.history = queue::push_history(&self.line.history, self.line.state.current_id.as_deref(), 200);
@@ -323,7 +371,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     /// `to` counts without the song itself.
     pub fn shift(&mut self, from: (Part, usize), to: (Part, usize)) { let lib = self.lib.clone(); self.line.shift(&lib, from, to); self.prepare(); }
     pub fn clear(&mut self, p: Part, from: usize, count: usize) { self.line.clear(p, from, count); self.prepare(); }
-    pub fn jump(&mut self, p: Part, i: usize) { let rules = self.rules.clone(); if self.line.jump(&rules, p, i) && let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } }
+    pub fn jump(&mut self, p: Part, i: usize) { let rules = self.rules.clone(); if self.line.jump(&rules, p, i) && let Some(id) = self.line.state.current_id.clone() { self.left(true); self.begin(&id); } }
     pub fn mix(&mut self, p: Part, from: usize, count: usize) { let (rules, mut dice) = (self.rules.clone(), self.dice); self.line.mix(&rules, p, from, count, &mut || roll(&mut dice)); self.dice = dice; self.prepare(); }
 
     // ---- thumbs and memories
@@ -411,6 +459,47 @@ mod tests {
         wait(&mut a, 6.0, |a, _| a.over);
         a.toggle();
         wait(&mut a, 5.0, |a, h| !a.over && h.key == a.playing);
+    }
+    fn plays(a: &App) -> Vec<(String, f64, bool)> { a.store.as_ref().map_or(Vec::new(), |s| { let mut p: Vec<_> = s.to_send(99).into_iter().filter(|r| r.1["table"] == "playbackLogs").map(|r| { let d = &r.1["data"]; (d["trackId"].as_str().unwrap().to_string(), d["duration"].as_f64().unwrap().round(), d["isSkip"] == true) }).collect(); p.dedup(); p }) }
+    #[test] fn every_song_that_was_heard_is_one_play() {
+        let mut a = app();
+        let on = |id: &'static str, s: f64| move |a: &App, h: &Heard| a.line.state.current_id.as_deref() == Some(id) && h.key == a.playing && h.pos > s;
+        let p = |id: &str, s: f64, skip| (id.to_string(), s, skip);
+        a.play_album("album-0", Some("demo-0-3"), false);
+        wait(&mut a, 5.0, on("demo-0-3", 0.1));
+        a.skip(); // too short to count
+        wait(&mut a, 5.0, on("demo-0-4", 0.1));
+        let long = a.player.heard().length;
+        a.seek(long - 1.0);
+        wait(&mut a, 6.0, on("demo-0-5", 0.1)); // it went on by itself
+        assert_eq!(plays(&a), [p("demo-0-4", long.round(), false)]);
+        a.seek(5.0);
+        wait(&mut a, 5.0, on("demo-0-5", 5.1));
+        a.toggle(); a.toggle(); // a pause is not another play
+        a.play_album("album-2", None, false);
+        assert_eq!(plays(&a)[1..], [p("demo-0-5", 5.0, true)]);
+        wait(&mut a, 5.0, on("demo-2-0", 1.2));
+        a.back(); // back to the song before: no play, as in the web app
+        wait(&mut a, 5.0, on("demo-0-5", 0.1));
+        assert_eq!(plays(&a).len(), 2);
+        // the last song ends, and pressing next after it changes nothing
+        a.line.state.active.clear(); a.line.state.user.clear(); a.prepare();
+        let long = a.player.heard().length;
+        a.seek(long - 1.0);
+        wait(&mut a, 6.0, |a, _| a.over);
+        a.skip();
+        assert_eq!(plays(&a)[2..], [p("demo-0-5", long.round(), false)]);
+    }
+    #[test] fn a_song_that_goes_on_after_the_server_was_away_is_one_play() {
+        let mut a = app();
+        a.play_album("album-2", None, false);
+        a.seek(3.0);
+        wait(&mut a, 5.0, |a, h| h.key == a.playing && h.pos > 3.1);
+        a.player.stop(); a.over = true; // as `tick` does it when the server is gone
+        a.toggle();
+        wait(&mut a, 5.0, |a, h| h.key == a.playing && h.pos > 3.2);
+        a.skip();
+        assert_eq!(plays(&a), [("demo-2-0".to_string(), 3.0, true)]);
     }
     #[test] fn the_queue() {
         let mut a = app();

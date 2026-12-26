@@ -6,6 +6,7 @@ use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lineup::{Lineup, Part};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Marks, ms, new_id};
+use turbomusic_client::plays;
 use turbomusic_client::net::{Client, Server};
 use turbomusic_client::offline::Offline;
 use turbomusic_client::pages::{self, Out, Shown};
@@ -13,7 +14,6 @@ use turbomusic_client::store::Store;
 use turbomusic_client::times;
 use turbomusic_core::library::{Library, Tables, voice};
 use turbomusic_core::queue::{Rule, Source};
-use turbomusic_core::sync::Record;
 
 /// The library as it is right now. A new one takes its place whole; whoever still reads the old one keeps it until they are done.
 struct Loaded { lib: Arc<Library>, rules: Vec<Rule>, out: Out, /** goes up with every library */ turn: u64, /** false until the first one has come */ here: bool }
@@ -137,11 +137,7 @@ impl Engine {
     }
     /// A play goes to the history like the other apps write it: a record that is only ever added, so it can never undo a change made elsewhere.
     fn played(&self, id: &str, heard: f64, length: f64, skip: bool, source: &Source) {
-        if heard < 1.0 || id.is_empty() { return; }
-        let now = ms();
-        let data = json!({ "trackId": id, "timestamp": now, "duration": heard, "length": (length > 0.0).then(|| length.round() as u64), "sourceType": source.kind, "sourceId": source.id, "isSkip": skip });
-        let Value::Object(data) = data else { return };
-        let r = Record { table: "playbackLogs".into(), id: new_id(), updated_at: now, device_id: self.0.device.clone(), deleted: false, data, extra: Default::default() };
+        let Some(r) = plays::record(new_id(), id, ms(), heard, length, source, skip, &self.0.device) else { return };
         match self.store(|s| s.write(&r)) { Some(Err(e)) => eprintln!("history: {e}"), None => eprintln!("history: no library"), _ => {} }
         self.link(|l| l.reins.now.store(true, Relaxed));
     }

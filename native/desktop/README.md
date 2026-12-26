@@ -3,7 +3,7 @@
 The native desktop app (step 4 of `docs/development/NATIVE_PLAN.md`). It takes the Electron app's place on Linux, under the same name and through the same updates. This crate is the window, the look and the sound; the library, the queue, saving, lyrics and the connection come from `../client` and `../core`, as in the phone app.
 
 - **Look:** the Compose kit's (`turboengine`, `modules/compose-kit`). `assets/kit/looks.json` and `palettes.json` are its own files, read by `src/kit.rs`: copy newer ones over them, do not retype values.
-- **What it changes:** likes, dislikes and memories, exactly as the web app saves them (`../client/src/marks.rs`), and Ctrl+Z takes the last one back. **Nothing else: no editing, and no plays in the history yet.** What it cannot do yet opens in the web app.
+- **What it changes:** likes, dislikes and memories, exactly as the web app saves them (`../client/src/marks.rs`), and Ctrl+Z takes the last one back; and one record for each song that was heard (`../client/src/plays.rs`). **Nothing else: no editing.** What it cannot do yet opens in the web app.
 - **Its folders:** `~/.config`, `~/.local/share` and `~/.cache`, each with a folder called `TM_NAME`. The token is in `settings.json`, readable by the user only.
 
 ## Names, versions, updates

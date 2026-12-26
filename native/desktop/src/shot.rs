@@ -7,7 +7,7 @@
 use crate::{app::App, glass::Painter, gpu, ui::View};
 use egui::{Event, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, pos2, vec2};
 
-pub struct Shot { ctx: egui::Context, app: App, view: View, paint: Painter, tex: wgpu::Texture, size: [u32; 2], scale: f32, time: f64, events: Vec<Event>, at: Pos2, mods: Modifiers, tree: Option<egui::accesskit::TreeUpdate>, thought: f64, began: std::time::Instant }
+pub struct Shot { ctx: egui::Context, pub app: App, view: View, paint: Painter, tex: wgpu::Texture, size: [u32; 2], scale: f32, time: f64, events: Vec<Event>, at: Pos2, mods: Modifiers, tree: Option<egui::accesskit::TreeUpdate>, thought: f64, began: std::time::Instant }
 
 impl Shot {
     pub fn new(size: [f32; 2], scale: f32, palette: Option<String>, keep: bool) -> Shot {

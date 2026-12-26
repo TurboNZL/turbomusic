@@ -123,7 +123,7 @@ impl Mixer {
 
 struct Mark { at: u64, key: u64, pos: f64, length: f64 }
 #[derive(Default)]
-struct Ring { frames: VecDeque<Frame>, played: u64, marks: VecDeque<Mark>, jumped: bool }
+struct Ring { frames: VecDeque<Frame>, played: u64, marks: VecDeque<Mark>, jumped: bool, /** the song that went over into another one last, and how far it came */ over: (u64, f64) }
 
 struct Shared { ring: Mutex<Ring>, rate: AtomicU32, paused: AtomicBool, volume: AtomicU32, bands: Mutex<Bands>, retuned: AtomicBool, broken: AtomicBool, status: Mutex<Told> }
 #[derive(Default, Clone)]
@@ -157,11 +157,13 @@ impl Player {
     pub fn bands(&self, b: Bands) { *self.shared.bands.lock().expect("bands") = b; self.shared.retuned.store(true, Relaxed); }
     pub fn device(&self) -> String { self.shared.status.lock().expect("status").device.clone() }
     pub fn failures(&self) -> Vec<(u64, String)> { std::mem::take(&mut self.shared.status.lock().expect("status").failed) }
+    /// How far this song came before the next one followed it, or before it ended. Ask `heard` first.
+    pub fn came(&self, key: u64) -> Option<f64> { Some(self.shared.ring.lock().expect("ring").over).filter(|o| o.0 == key && key != 0).map(|o| o.1) }
     pub fn heard(&self) -> Heard {
         let loading = self.shared.status.lock().expect("status").loading;
         let mut r = self.shared.ring.lock().expect("ring");
-        while r.marks.get(1).is_some_and(|m| m.at <= r.played) { r.marks.pop_front(); }
         let rate = self.shared.rate.load(Relaxed) as f64;
+        while let Some(at) = r.marks.get(1).map(|m| m.at).filter(|at| *at <= r.played) { if let Some(m) = r.marks.pop_front() { r.over = (m.key, m.pos + at.saturating_sub(m.at) as f64 / rate); } }
         r.marks.front().map_or(Heard { loading, ..Default::default() }, |m| Heard { key: m.key, pos: if m.key == 0 { 0.0 } else { m.pos + r.played.saturating_sub(m.at) as f64 / rate }, length: m.length, loading })
     }
 }

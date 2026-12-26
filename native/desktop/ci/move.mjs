@@ -131,7 +131,7 @@ for (const [name, more, prepare] of [['a server inside', { serverModule: true },
 sh('sudo dpkg -r turbomusic');
 check('taken away, the command goes too', sh('ls /usr/bin/turbomusic /opt/TurboMusic 2>/dev/null || true') === '');
 // several times: once it did not start, and nobody knew why
-for (const n of ['image', 'image-2', 'image-3', 'image-4']) {
+for (const n of Array.from({ length: +(process.env.TM_TRIES || 4) }, (_, i) => i ? `image-${i + 1}` : 'image')) {
   const at = `${DIR}/${n}-app`, app = `${at}/TurboMusic.AppImage`; fs.mkdirSync(at); fs.copyFileSync(`${FILES}/bridge.AppImage`, app); fs.chmodSync(app, 0o755);
   const env2 = place(n); desk(n);
   start(app, env2, '--no-sandbox');

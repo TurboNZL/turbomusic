@@ -3910,6 +3910,7 @@ dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
  "rusqlite",
+ "serde",
  "serde_json",
  "sha2",
  "turbomusic-core",

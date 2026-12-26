@@ -7,5 +7,6 @@ pub mod marks;
 pub mod net;
 pub mod offline;
 pub mod pages;
+pub mod plays;
 pub mod store;
 pub mod times;

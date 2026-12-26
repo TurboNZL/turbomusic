@@ -157,7 +157,7 @@ impl ApplicationHandler<Said> for Shell {
             None => el.set_control_flow(ControlFlow::Wait),
         }
     }
-    fn exiting(&mut self, _: &ActiveEventLoop) { if let Some(mut l) = self.live.take() { l.app.write_settings(); } }
+    fn exiting(&mut self, _: &ActiveEventLoop) { if let Some(mut l) = self.live.take() { l.app.put_away(); } }
 }
 
 fn main() {
@@ -171,6 +171,7 @@ fn main() {
         let size = word("--size").and_then(|s| s.split_once('x').and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?]))).unwrap_or([1180.0, 760.0]);
         let mut s = shot::Shot::new(size, word("--scale").and_then(|s| s.parse().ok()).unwrap_or(1.0), word("--palette"), args.iter().any(|a| a == "--keep"));
         for step in steps.split(';') { s.step(step); }
+        s.app.put_away();
         if let Some(f) = word("--shot") { s.png(&f); }
         return;
     }

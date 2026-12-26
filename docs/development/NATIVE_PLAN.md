@@ -154,10 +154,11 @@ Mostly drawing, because the core and the screens exist by now. Extra work: windo
 - **Who moves:** 64-bit Linux installs without the server module that are connected to a server and have sent everything. **Who stays on Electron:** Windows (never tried there), installs that run a server inside the app until the server app can take their data folder over, and installs without any server, whose library exists only in the app.
 - **What comes along:** server, token, Cloudflare Access, colour, size, volume, crossfade, equaliser. Songs kept offline do not: the app says so on its first start. The old folder is never touched.
 - **The switch is one file:** as soon as `native-linux.yml` is on the `updates` release, Electron installs that may move are offered the native app. It is not there yet. Putting it there is a release to the owner's own machines, so it waits for their own yes.
-- **Not explained:** in one of three runs the AppImage did not start after the move; it did the other five times. The test keeps the app's messages now (`TM_LOG`), so the next time will say more.
+- **Not explained:** the AppImage did not start by itself after the move once in ten tries; the file had been replaced properly. The test keeps the app's messages (`TM_LOG`) and `TM_TRIES` says how often it tries. Until it is explained or shown to be rare, AppImage installs can be left on Electron.
+- **Plays (owner, 2026-12-26: "desktop app should save plays"):** the rules of the web app, in `native/client/src/plays.rs`, used by the phone too: one record for each time a song is left after a second or more, none for going back to the song before. While the server is away they wait on the computer. A song that was on when the app was closed or broke off is written at the next start. The desktop app has no Play on a device yet; when it gets it, handing a song over must not count it here and there.
 - **Checked (2026-12-26, a fresh Ubuntu 24.04 machine without a graphics card, `native/desktop/ci/move.mjs`):** from the released v2026.12.166 as .deb, and as AppImage from a newer Electron build: the move, an own update, the way back, and that installs with a server inside or without any server stay. **Not checked:** a real desktop session with its password question, Wayland, a real graphics card, and an app that may not ask for more rights (NoNewPrivs).
 - **Way back:** the last Electron release stays downloadable and opens with everything it had.
-- **Not in it yet:** artists, eras, playlists and singles pages, Home, Rank, Stats, recaps, Discover, notes, editing, imports, offline songs, plays in the history, Play on a device, Discord, light mode and the other styles. Editing opens in the web app.
+- **Not in it yet:** artists, eras, playlists and singles pages, Home, Rank, Stats, recaps, Discover, notes, editing, imports, offline songs, Play on a device, Discord, light mode and the other styles. Editing opens in the web app.
 
 ### Step 5: the light node
 Replaces the Node.js server, one group of routes at a time, tested by running the same requests against both and comparing the answers. Order: sync and files, then relay and `turbomusic.local`, then health and storage, then imports. Until it is ready, today's server and server app do the job. It can run beside steps 3 and 4.
@@ -405,6 +406,7 @@ From the pages, settings and server routes in the code. **P** phone, **D** deskt
 | Play on a device: pull, push, both, remote control | 3.3 | ☐ | ☐ | ☐ |
 | Spotify devices and Soloist | plugin | ☐ | ☐ | ☐ |
 | **Home** | | | | |
+| Plays go into the listening history, also after being offline or a crash | 3.1 | ☐ | ☑ | ☐ |
 | Pick up where you left off, recently played, latest additions | 3.1 | ☐ | ☐ | ☐ |
 | Something new, rediscover, on this day, the last 30 days | 3.3 | ☐ | ☐ | ☐ |
 | Recap announcements, dismissed on every device | 3.3 | ☐ | ☐ | ☐ |
