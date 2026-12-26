@@ -8,7 +8,7 @@ use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Mark, Marks};
-use turbomusic_client::net::{Client, Server};
+use turbomusic_client::net::{self, Client, Server};
 use turbomusic_client::store::Store;
 use turbomusic_client::times;
 use serde_json::{Value, json};
@@ -72,7 +72,7 @@ pub struct App {
     pub set: Settings, saved: Settings, dirty_since: Option<f64>, keep: bool,
     /** the queue, by the rules every app has */ pub line: Lineup, seen: Option<Arc<Vec<lineups::Lineup>>>,
     marks: Marks, /** the library this follows, and how the thread that does is spoken to */ link: Arc<Reins>, /** a connection of our own to what is saved: `follow` holds the other */ store: Option<Store>, file: PathBuf, keeps: PathBuf, device: String, /** changes that wait for the server */ pub waiting: usize,
-    pub player: Player, playing: u64, next: Option<Next>, keys: u64, began: bool, pub over: bool,
+    pub player: Player, playing: u64, next: Option<Next>, /** the player could not get `next`: it is tried again when its turn comes */ later: bool, keys: u64, began: bool, pub over: bool, /** how far the song that plays has come; it goes on there after the server was away */ at: f64,
     pub covers: Covers, client: Option<Client>,
     of: u64, tx: Sender<(u64, News)>, rx: Receiver<(u64, News)>, wake: Wake,
     book: Book, dice: u64,
@@ -94,7 +94,7 @@ impl App {
         player.bands(set.bands);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, keys: 0, began: false, over: true, covers, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0 };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0 };
         me.connect(me.set.server.clone());
         me
     }
@@ -152,16 +152,18 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         let client = self.client.clone();
         Some(Song { key: self.key(), open: Box::new(move || match client { Some(c) => Ok(Box::new(Far(c.stream(&file)?))), None => demo::song(&file) }) })
     }
-    fn begin(&mut self, id: &str) {
+    fn begin(&mut self, id: &str) { self.begin_at(id, 0.0); }
+    fn begin_at(&mut self, id: &str, at: f64) {
         (self.next, self.seen) = (None, None);
         let Some(song) = self.song(id) else { return };
         (self.playing, self.began, self.over) = (song.key, false, false);
-        self.player.play(song, 0.0);
+        self.at = at;
+        self.player.play(song, at);
         self.prepare();
     }
     /// Works out what comes after this song and hands it to the player, so that it can follow without a gap.
     fn prepare(&mut self) {
-        self.seen = None;
+        (self.seen, self.later) = (None, false);
         if self.over { return; }
         let (mut s, mut source) = (self.line.state.clone(), None);
         loop {
@@ -184,7 +186,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         self.line.history = queue::push_history(&self.line.history, self.line.state.current_id.as_deref(), 200);
         if let Some(s) = n.source { self.line.source = s; }
         self.line.state = n.state;
-        (self.playing, self.began) = (n.key, true);
+        (self.playing, self.began, self.at) = (n.key, true, 0.0);
         self.prepare();
     }
 
@@ -200,7 +202,13 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         }
         for (key, why) in self.player.failures() {
             if self.over { continue; }
-            if key == self.playing { let t = self.title(); self.say(format!("{t}: {why}")); self.skip(); }
+            if net::for_all(&why) {
+                // every other song would fail too: the queue stays as it is, and play tries this song again
+                eprintln!("{why}");
+                if key == self.playing { self.player.stop(); self.over = true; self.say(upper(net::plain(&why))); }
+                else if self.next.as_ref().is_some_and(|n| n.key == key) { self.later = true; }
+            }
+            else if key == self.playing { let t = self.title(); self.say(format!("{t}: {why}")); self.skip(); }
             else if let Some(n) = self.next.take_if(|n| n.key == key) {
                 let t = n.state.current_id.as_deref().and_then(|i| self.lib.track(i)).map_or(String::new(), |t| t.title.clone());
                 self.say(format!("{t}: {why}"));
@@ -213,8 +221,10 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         }
         let h = self.player.heard();
         if h.key != 0 && h.key == self.playing { self.began = true; }
+        if h.key != 0 && h.key == self.playing && h.pos > 0.0 { self.at = h.pos; }
         if let Some(n) = self.next.take_if(|n| n.key == h.key) { self.arrive(n); }
-        else if h.key == 0 && !h.loading && self.began && !self.over && self.next.is_none() { self.over = true; }
+        else if h.key == 0 && !h.loading && self.began && !self.over && self.later { self.skip(); }
+        else if h.key == 0 && !h.loading && self.began && !self.over && self.next.is_none() { (self.over, self.at) = (true, 0.0); }
         if let Some(n) = &mut self.notice { if n.1 < 0.0 { n.1 = now; } }
         if self.notice.as_ref().is_some_and(|n| now - n.1 > 6.0) { self.notice = None; }
         self.keep_settings(now);
@@ -261,13 +271,13 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         if woke { if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } } else { self.say(if first { "Plays next" } else { "Plays last" }); self.prepare(); }
     }
     pub fn toggle(&mut self) {
-        if self.over { if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } return; }
+        if self.over { let at = std::mem::take(&mut self.at); if let Some(id) = self.line.state.current_id.clone() { self.begin_at(&id, at); } return; }
         let p = !self.player.paused();
         self.player.pause(p);
     }
     /// Next: at once, without the fade.
     pub fn skip(&mut self) {
-        let Some(n) = self.next.take() else { self.player.stop(); self.over = true; return };
+        let Some(n) = self.next.take() else { self.player.stop(); (self.over, self.at) = (true, 0.0); return };
         let id = n.state.current_id.clone();
         self.line.history = queue::push_history(&self.line.history, self.line.state.current_id.as_deref(), 200);
         if let Some(s) = n.source { self.line.source = s; }
@@ -387,6 +397,29 @@ mod tests {
         a.play_album("album-5", None, true);
         assert_eq!(a.line.state.user, ["demo-2-1", "demo-3-0"]);
         assert_eq!(a.line.state.active.len(), 3);
+    }
+    #[test] fn a_server_that_is_away_leaves_the_queue_alone() {
+        let mut a = app();
+        a.client = Some(Client::new(Server { url: "http://127.0.0.1:1".into(), token: "t".into(), access: None }));
+        a.play_album("album-2", None, false);
+        wait(&mut a, 5.0, |a, _| a.over);
+        assert_eq!((a.line.state.current_id.as_deref(), a.line.state.active.len()), (Some("demo-2-0"), 4));
+        assert_eq!(a.notice.as_ref().map(|n| n.0.as_str()), Some("The server cannot be reached"));
+        // back again: the same song, then the rest
+        a.client = None;
+        a.at = 9.0;
+        a.toggle();
+        wait(&mut a, 5.0, |a, h| h.key == a.playing && h.pos >= 9.0);
+        // away while a song plays: what comes next waits for its turn
+        a.client = Some(Client::new(Server { url: "http://127.0.0.1:1".into(), token: "t".into(), access: None }));
+        a.next = None; a.player.next(None);
+        a.prepare();
+        let long = a.player.heard().length;
+        a.seek(long - 5.0);
+        wait(&mut a, 5.0, |a, _| a.later);
+        assert_eq!(a.line.state.active.len(), 4);
+        a.client = None;
+        wait(&mut a, 9.0, |a, h| a.line.state.current_id.as_deref() == Some("demo-2-1") && h.key == a.playing);
     }
     #[test] fn thumbs_and_memories_in_the_demo() {
         let mut a = app();

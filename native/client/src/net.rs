@@ -47,6 +47,11 @@ fn why(e: ureq::Error) -> String {
     }
 }
 
+/// Whether this went wrong because of the server or the way to it, so that every other song would fail the same way.
+pub fn for_all(why: &str) -> bool { ["the server cannot be reached", "the server refused", "the server answered 5", "the download "].iter().any(|s| why.starts_with(s)) }
+/// The same in plain words for a small message; the reason in brackets is for the settings.
+pub fn plain(why: &str) -> &str { why.split(" (").next().unwrap_or(why) }
+
 #[derive(Clone)]
 pub struct Client { agent: ureq::Agent, server: Arc<Server> }
 

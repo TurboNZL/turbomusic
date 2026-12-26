@@ -674,7 +674,7 @@ impl View {
         let n = app.memories(id);
         ui.add_enabled_ui(n > 0, |ui| if kit::key(ui, k, counter - vec2(end, 0.0), 28.0 * big, ic::MINUS, "Remove a memory", false, true).clicked() { app.remember(id, -1); });
         let r = kit::text(ui.painter(), counter, Align2::CENTER_CENTER, &n.to_string(), 13.0 * big, 650.0, k.p.fg, 60.0);
-        ui.interact(r.expand(6.0), Id::unique(("memories", beside)), Sense::hover()).on_hover_text("Memories").widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{n} memories")));
+        ui.interact(r.expand(6.0), Id::unique(("memories", beside)), Sense::hover()).on_hover_text("Memories").widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, if n == 1 { "1 memory".into() } else { format!("{n} memories") }));
         if kit::key(ui, k, counter + vec2(end, 0.0), 28.0 * big, ic::PLUS, "Add a memory", false, true).clicked() { app.remember(id, 1); }
     }
     fn mute(ctx: &Context, app: &mut App) {
