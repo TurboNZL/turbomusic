@@ -20,11 +20,11 @@ Set when it is built:
 
 ## Taking the Electron app's place
 1. The Electron app keeps `native.json` in its own folder: server, token, Cloudflare Access, colour, size, volume, crossfade, equaliser, and how many songs it kept offline (`apps/web/src/lib/handover.ts`).
-2. It looks at `native-linux.yml` before its own list, but only on 64-bit Linux, without the server module, connected to a server, with every change and upload sent (`apps/electron/src/nativeMove.ts`). Everyone else goes on with Electron. While that file does not exist, nothing changes for anybody.
+2. It looks at `native-deb-linux.yml` before its own list, but only as a .deb on 64-bit Linux, without the server module, connected to a server, with every change and upload sent (`apps/electron/src/nativeMove.ts`). Everyone else, AppImages too, goes on with Electron. Each release brings both under one number, and the native app is offered to an Electron install that has that number already. **Never publish a `native-linux.yml`:** AppImages of v2026.12.167 look there and would get stuck.
 3. The package has the same name and the same path (`/opt/TurboMusic/turbomusic`), because the old app starts that path after an update.
 4. On its first start this app reads `native.json`. **The old folder is never changed or deleted**, so installing the last Electron release brings it back as it was.
 
-`ci/move.mjs` does all of it on a fresh machine, from the released v2026.12.166 on: the move, an own update, the way back, the installs that must stay, and the AppImage. It runs on turboui's `claude/turbomusic-desktop` branch.
+`ci/move.mjs` does all of it on a fresh machine, from the released v2026.12.166 on: the move, an own update, the way back, the installs that must stay (the AppImage too). It runs on turboui's `claude/turbomusic-desktop` branch.
 
 ## Where things are
 | File | What |

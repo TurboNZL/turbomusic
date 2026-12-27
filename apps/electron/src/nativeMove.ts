@@ -3,13 +3,16 @@ import { join } from 'node:path';
 
 /**
  * The move to the native desktop app (native/desktop): it takes this app's place through this app's own updates, under the same name. Its feed is
- * `native-linux.yml`, beside `latest-linux.yml`. An install only looks there when nothing can be lost: see `mayMove`. Everything else goes on as before.
+ * `native-deb-linux.yml`, beside `latest-linux.yml`. An install only looks there when nothing can be lost: see `mayMove`. Everything else goes on as before.
+ * Never publish a `native-linux.yml`: AppImages of v2026.12.167 look there, and one without an AppImage in it would keep them from every later update.
  */
-export const NATIVE_CHANNEL = 'native';
+export const NATIVE_CHANNEL = 'native-deb';
+/** Said beside the button, before anybody presses it. */
+export const MOVE_NOTE = 'This update is the new TurboMusic for Linux. Your server and look come along. Ranking, stats, playlists, notes, editing, imports, songs kept offline and Discord are not in it yet: use TurboMusic in the browser for those.';
 export const HANDOVER_FILE = 'native.json';
 
-export interface Situation { platform: string; arch: string; edition: 'full' | 'app'; /** this app runs a library server */ serverModule: boolean; /** the page: connected to a server and every change sent (apps/web/src/lib/handover.ts) */ sent: boolean }
-export const mayMove = (s: Situation): boolean => s.platform === 'linux' && s.arch === 'x64' && s.edition === 'full' && !s.serverModule && s.sent;
+export interface Situation { platform: string; arch: string; edition: 'full' | 'app'; /** installed as a .deb; an AppImage stays */ deb: boolean; /** this app runs a library server */ serverModule: boolean; /** the page: connected to a server and every change sent (apps/web/src/lib/handover.ts) */ sent: boolean }
+export const mayMove = (s: Situation): boolean => s.platform === 'linux' && s.arch === 'x64' && s.edition === 'full' && s.deb && !s.serverModule && s.sent;
 
 /** What the page wants the native app to find, checked and written so that only this user can read it (it holds the token). Empty: taken away. */
 export function writeHandover(userData: string, json: unknown): boolean {

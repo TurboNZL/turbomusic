@@ -257,7 +257,7 @@ ipcMain.handle('turbomusic:update-check', () => updates.check());
 ipcMain.on('turbomusic:handover', (_e, json: unknown, sent: unknown) => {
   let written = false;
   try { written = writeHandover(userData(), json); } catch (e) { console.warn(`[turbomusic] the settings for the native app could not be written: ${(e as Error).message}`); }
-  updates.mayMove = written && mayMove({ platform: process.platform, arch: process.arch, edition, serverModule: serverModuleOn(loadDesktopConfig(userData()).serverModule), sent: sent === true });
+  updates.mayMove = written && mayMove({ platform: process.platform, arch: process.arch, edition, deb: updates.isDeb(), serverModule: serverModuleOn(loadDesktopConfig(userData()).serverModule), sent: sent === true });
 });
 ipcMain.on('turbomusic:update-install', () => updates.install());
 ipcMain.on('turbomusic:window', (e, action: string) => {

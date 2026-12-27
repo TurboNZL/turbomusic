@@ -6,7 +6,7 @@ import { app, session } from 'electron';
 import { blockmapRedirect } from './blockmapUrl.ts';
 import { debInstallScript, describePkexec, hasNoNewPrivs, NO_NEW_PRIVS_MESSAGE, outsideTree, installedMatches, manualInstallCommand, TERMINALS, terminalInstallScript } from './debInstall.ts';
 import { describeError } from './updateErrors.ts';
-import { NATIVE_CHANNEL } from './nativeMove.ts';
+import { MOVE_NOTE, NATIVE_CHANNEL } from './nativeMove.ts';
 
 export type { UpdateState } from './updateErrors.ts';
 import type { UpdateState } from './updateErrors.ts';
@@ -60,7 +60,7 @@ export class Updates {
     autoUpdater.on('update-not-available', () => { if (!this.trying) this.set({ status: 'none' }); });
     autoUpdater.on('update-available', (i) => this.set({ status: 'downloading', version: i.version, percent: 0 }));
     autoUpdater.on('download-progress', (p) => this.set({ status: 'downloading', version: this.state.version, percent: Math.round(p.percent) }));
-    autoUpdater.on('update-downloaded', (i) => { this.debFile = i.downloadedFile ?? null; this.set({ status: 'ready', version: i.version }); });
+    autoUpdater.on('update-downloaded', (i) => { this.debFile = i.downloadedFile ?? null; this.set({ status: 'ready', version: i.version, ...(this.moving ? { message: MOVE_NOTE } : {}) }); });
     autoUpdater.on('error', (e) => { if (!this.trying) this.set(describeError(e?.message ?? String(e))); });
     setTimeout(() => void this.check(), 15_000);
     setInterval(() => void this.check(), 6 * 3600_000).unref();
@@ -79,7 +79,11 @@ export class Updates {
     if (this.moving) { this.moving = false; this.ordinary(); } // the last try did not get to the end
     if (!this.mayMove || this.channel) return false;
     this.trying = true;
+    // it is another app, not a later version of this one: it comes out under the same number, and is offered to whoever has that already
+    const me = autoUpdater as unknown as { currentVersion: object };
+    const now = me.currentVersion;
     try {
+      me.currentVersion = new (now.constructor as new (v: string) => object)('0.0.0');
       this.feed(NATIVE_CHANNEL);
       autoUpdater.disableDifferentialDownload = true; // nothing in it is like the file that is here
       const r = await autoUpdater.checkForUpdates();
@@ -90,13 +94,14 @@ export class Updates {
     } catch { return false; }
     finally {
       this.trying = false;
+      me.currentVersion = now;
       if (!this.moving) this.ordinary();
     }
   }
   private ordinary() { autoUpdater.disableDifferentialDownload = false; autoUpdater.autoInstallOnAppQuit = !this.isDeb(); this.feed(); }
 
   /** electron-builder writes the package type (deb, rpm, ...) next to the app; an AppImage has none and needs no root. */
-  private isDeb(): boolean {
+  isDeb(): boolean {
     if (process.platform !== 'linux' || process.env.APPIMAGE) return false;
     try { return readFileSync(join(process.resourcesPath, 'package-type'), 'utf8').trim() === 'deb'; } catch { return false; }
   }
@@ -120,7 +125,7 @@ export class Updates {
       this.installing = true;
       this.set({ status: 'ready', version, installing: true, message: 'A terminal window will ask for your password…' });
       const ran = await this.installInTerminal(file, true);
-      if (ran && this.installedVersion() === version) { this.installing = false; app.relaunch(); app.exit(0); return; }
+      if (ran && this.done(version)) { this.installing = false; app.relaunch(); app.exit(0); return; }
       this.installing = false;
       this.set({ status: 'ready', version, message: NO_NEW_PRIVS_MESSAGE, command: manualInstallCommand(file) });
       return;
@@ -138,7 +143,7 @@ export class Updates {
     if (!result.ok && !result.cancelled) {
       this.set({ status: 'ready', version, installing: true, message: 'No password prompt is available, so a terminal window will ask for your password…' });
       const ran = await this.installInTerminal(file);
-      if (ran && this.installedVersion() === version) { this.installing = false; app.relaunch(); app.exit(0); return; }
+      if (ran && this.done(version)) { this.installing = false; app.relaunch(); app.exit(0); return; }
       this.installing = false;
       this.set({ status: 'ready', version, message: ran ? 'The terminal closed before the update was installed. Install it from a terminal instead:' : `${result.message}${' (The AppImage build updates itself without ever asking for a password.)'}`, command: manualInstallCommand(file) });
       return;
@@ -147,6 +152,9 @@ export class Updates {
     if (result.ok) { app.relaunch(); app.exit(0); return; }
     this.set({ status: 'ready', version, message: result.message });
   }
+
+  /** The update is in place. The native app has the same number as this one may have, but brings none of Electron's files. */
+  private done(version?: string): boolean { return this.moving ? !existsSync(join(process.resourcesPath, 'package-type')) : this.installedVersion() === version; }
 
   /** The version dpkg reports for this app, or '' when it cannot be read. */
   private installedVersion(): string {

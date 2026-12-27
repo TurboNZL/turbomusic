@@ -1,12 +1,13 @@
 #!/bin/bash
 # pack.sh VERSION [deb|appimage|feed URL ...] : packs target/desktop/turbomusic into out/. NAME and TITLE as the program was built with (TM_NAME, TM_TITLE).
+# TM_FILE is what the files are called, when that is not NAME.
 #
 # As `turbomusic` the package takes the Electron app's place: the same package name and the same path (/opt/TurboMusic/turbomusic), because the old app starts that path
 # again after it has installed an update. The old package's postrm takes /usr/bin/turbomusic away while dpkg changes over, so our postinst puts it (back).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 v=$1; what=$2; shift 2
-n=${TM_NAME:-turbomusic-next}; title=${TM_TITLE:-TurboMusic Next}; home=/opt/${title// /}
+n=${TM_NAME:-turbomusic-next}; as=${TM_FILE:-$n}; title=${TM_TITLE:-TurboMusic Next}; home=/opt/${title// /}
 out=desktop/out; mkdir -p $out
 entry() { cat <<X
 [Desktop Entry]
@@ -59,7 +60,7 @@ fi
 exit 0
 X
   chmod 755 "$d" "$d/DEBIAN" "$d/DEBIAN/postinst" "$d/DEBIAN/prerm"
-  dpkg-deb -Zxz --root-owner-group --build "$d" "$out/$n-$v.deb";;
+  dpkg-deb -Zxz --root-owner-group --build "$d" "$out/$as-$v.deb";;
 appimage)
   # needs appimagetool on the path
   d=$(mktemp -d); trap 'rm -r "$d"' EXIT; chmod 755 "$d"
@@ -69,11 +70,11 @@ appimage)
   install -Dm644 ../LICENSE "$d/LICENSE"
   entry turbomusic > "$d/$n.desktop"
   ln -s turbomusic "$d/AppRun"
-  ARCH=x86_64 appimagetool "$d" "$out/$n-$v.AppImage";;
+  ARCH=x86_64 appimagetool "$d" "$out/$as-$v.AppImage";;
 feed)
   # feed URL FILE : the list of updates, in the form electron-updater reads. URL is the folder the files are in; the AppImage comes first, as there.
   url=$1; file=$2
-  line() { f=$out/$n-$v.$1; [ -f "$f" ] || return 0; printf '  - url: %s/%s\n    sha512: %s\n    size: %s\n' "$url" "$(basename "$f")" "$(openssl dgst -sha512 -binary "$f" | base64 -w0)" "$(stat -c%s "$f")"; }
+  line() { f=$out/$as-$v.$1; [ -f "$f" ] || return 0; printf '  - url: %s/%s\n    sha512: %s\n    size: %s\n' "$url" "$(basename "$f")" "$(openssl dgst -sha512 -binary "$f" | base64 -w0)" "$(stat -c%s "$f")"; }
   { echo "version: $v"; echo "files:"; line AppImage; line deb; } > "$file.new"
   f=$(awk '/- url:/ {print $3; exit}' "$file.new"); s=$(awk '/sha512:/ {print $2; exit}' "$file.new")
   { cat "$file.new"; echo "path: $f"; echo "sha512: $s"; echo "releaseDate: '$(date -u +%Y-%m-%dT%H:%M:%S.000Z)'"; } > "$file"; rm "$file.new"

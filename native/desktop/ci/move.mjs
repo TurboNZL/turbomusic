@@ -1,7 +1,7 @@
 // The move from the Electron app to this one, done for real on a fresh Linux (a CI machine: it installs packages with sudo). What it needs, in FILES:
 //   old.deb            the Electron app as it was released (v2026.12.166)
-//   bridge.deb/.AppImage   the Electron app of now, its updates pointed at 127.0.0.1:47555, version 2026.12.901
-//   native-902.* and native-903.*   this app under the real name with the same address for updates
+//   bridge.deb/.AppImage   the Electron app of now, its updates pointed at 127.0.0.1:47555, version 2026.12.902: a release brings both under one number
+//   native-902.deb and native-903.deb   this app under the real name with the same address for updates
 // Run inside a desktop session (Xvfb, dbus-run-session). Pictures go to SHOTS.
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -34,11 +34,11 @@ const feed = `${DIR}/feed`; fs.mkdirSync(feed);
 http.createServer((q, r) => { const f = path.join(feed, path.basename(q.url.split('?')[0])); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-length': fs.statSync(f).size }); fs.createReadStream(f).pipe(r); }).listen(47555, '127.0.0.1');
 const publish = (name, version, base) => {
   let y = `version: ${version}\nfiles:\n`, first;
-  for (const e of ['AppImage', 'deb']) { const f = `turbomusic-${version}.${e}`; fs.copyFileSync(`${FILES}/${base}.${e}`, `${feed}/${f}`); const b = fs.readFileSync(`${feed}/${f}`), s = createHash('sha512').update(b).digest('base64'); first ??= s; y += `  - url: http://127.0.0.1:47555/${f}\n    sha512: ${s}\n    size: ${b.length}\n`; }
-  fs.writeFileSync(`${feed}/${name}`, `${y}path: http://127.0.0.1:47555/turbomusic-${version}.AppImage\nsha512: ${first}\nreleaseDate: '2026-12-26T00:00:00.000Z'\n`);
+  for (const e of name.startsWith('native') ? ['deb'] : ['AppImage', 'deb']) { const f = `turbomusic-${version}.${e}`; fs.copyFileSync(`${FILES}/${base}.${e}`, `${feed}/${f}`); const b = fs.readFileSync(`${feed}/${f}`), s = createHash('sha512').update(b).digest('base64'); first ??= s; y += `  - url: http://127.0.0.1:47555/${f}\n    sha512: ${s}\n    size: ${b.length}\n`; }
+  fs.writeFileSync(`${feed}/${name}`, `${y}path: http://127.0.0.1:47555/turbomusic-${version}.${name.startsWith('native') ? 'deb' : 'AppImage'}\nsha512: ${first}\nreleaseDate: '2026-12-26T00:00:00.000Z'\n`);
 };
-publish('latest-linux.yml', '2026.12.901', 'bridge');
-publish('native-linux.yml', '2026.12.902', 'native-902');
+publish('latest-linux.yml', '2026.12.902', 'bridge');
+publish('native-deb-linux.yml', '2026.12.902', 'native-902');
 
 // ---- a desktop that asks for a password the way a machine with no password would
 fs.mkdirSync(`${DIR}/bin`); fs.writeFileSync(`${DIR}/bin/pkexec`, '#!/bin/sh\nexec sudo "$@"\n', { mode: 0o755 });
@@ -81,12 +81,12 @@ const left = `${DIR}/deb/cfg/TurboMusic/native.json`;
 start(APP, env);
 await until('the bridge leaves the settings', () => fs.existsSync(left));
 if (fs.existsSync(left)) { const h = json(left); check('with the server, the look and the sound', h.server.token === 'seedtoken' && h.palette === 'red' && h.zoom === 0.9 && h.volume === 0.5 && h.crossfade === 3 && h.bands[0] === 4, JSON.stringify({ ...h, server: '…' })); check('for this user only', (fs.statSync(left).mode & 0o777) === 0o600); }
-await until('it finds the native app', async () => { const s = await state(); return s.status === 'ready' && s.version === '2026.12.902'; }, 90);
+await until('it finds the native app', async () => { const s = await state(); return s.status === 'ready' && s.version === '2026.12.902' && s.message.includes('not in it yet'); }, 90);
 shot('2-bridge');
 
 // ---- 3. the button: the native app takes its place
 await page('window.turbomusicDesktop.updates.install()');
-await until('the native app is installed', () => version() === '2026.12.902', 90);
+await until('the native app is installed', () => version() === '2026.12.902' && sh('ls /opt/TurboMusic') === 'turbomusic', 90);
 await until('and started by the old one', () => sh(`ss -xl | grep -c '${DIR}/deb/run/turbomusic.sock' || true`) !== '0', 40);
 await sleep(4); shot('3-native');
 const set = `${DIR}/deb/cfg/turbomusic/settings.json`;
@@ -97,7 +97,7 @@ check('one entry in the menu', sh("grep -l 'Name=TurboMusic' /usr/share/applicat
 check('the old folder is as it was', fs.existsSync(`${DIR}/deb/cfg/TurboMusic/Local Storage`) && fs.existsSync(`${DIR}/deb/cfg/TurboMusic/desktop.json`));
 
 // ---- 4. it brings itself up to date
-publish('native-linux.yml', '2026.12.903', 'native-903');
+publish('native-deb-linux.yml', '2026.12.903', 'native-903');
 await stop(); start(APP, env);
 await until('it fetches its own update', () => fs.existsSync(`${DIR}/deb/cache/turbomusic/updates/turbomusic-2026.12.903.deb`), 40);
 await sleep(8); shot('4-update-ready');
@@ -115,7 +115,7 @@ await until('the last Electron app still opens with everything', () => page('doc
 shot('6-back'); await stop();
 
 // ---- 6. who must not move
-publish('native-linux.yml', '2026.12.902', 'native-902');
+publish('native-deb-linux.yml', '2026.12.902', 'native-902');
 console.log(sh(`sudo dpkg -i ${FILES}/bridge.deb 2>&1 | tail -1`));
 for (const [name, more, prepare] of [['a server inside', { serverModule: true }, connect], ['no server at all', {}, null]]) {
   const e = place(name.replaceAll(' ', '-')); desk(name.replaceAll(' ', '-'), more);
@@ -130,21 +130,19 @@ for (const [name, more, prepare] of [['a server inside', { serverModule: true },
 // ---- 7. the AppImage
 sh('sudo dpkg -r turbomusic');
 check('taken away, the command goes too', sh('ls /usr/bin/turbomusic /opt/TurboMusic 2>/dev/null || true') === '');
-// several times: once it did not start, and nobody knew why
-for (const n of Array.from({ length: +(process.env.TM_TRIES || 4) }, (_, i) => i ? `image-${i + 1}` : 'image')) {
-  const at = `${DIR}/${n}-app`, app = `${at}/TurboMusic.AppImage`; fs.mkdirSync(at); fs.copyFileSync(`${FILES}/bridge.AppImage`, app); fs.chmodSync(app, 0o755);
-  const env2 = place(n); desk(n);
-  start(app, env2, '--no-sandbox');
-  await until(`${n}: the AppImage opens`, () => page('document.readyState === "complete" && !!window.turbomusicDesktop'), 60);
-  await connect();
-  await until(`${n}: it finds the native app`, async () => { const s = await state(); return s.status === 'ready' && s.version === '2026.12.902'; }, 90);
-  await page('window.turbomusicDesktop.updates.install()').catch(() => null);
-  await until(`${n}: the file is the native app now`, () => { const f = fs.readdirSync(at).filter((x) => x.endsWith('.AppImage')); return f.length === 1 && fs.statSync(`${at}/${f[0]}`).size === fs.statSync(`${FILES}/native-902.AppImage`).size; }, 60);
-  if (!await until(`${n}: and runs`, () => fs.existsSync(`${DIR}/${n}/cfg/turbomusic/settings.json`), 40)) {
-    console.log(sh(`ls -la ${at} ${DIR}/${n}/cfg ${DIR}/${n}/run; ps -eo pid,ppid,stat,lstart,args | grep -i '[t]urbomusic' | cut -c1-200; mount | grep -i appimage; sudo dmesg | tail -5; tail -20 ${SHOTS}/native.txt`));
-    console.log(sh(`cd ${at}; timeout 10 ./*.AppImage 2>&1 | head -30 || true`, { env: env2 }));
-  }
-  await sleep(3); shot(`7-${n}`); await stop();
+// it stays on Electron, and goes on getting Electron's updates
+{
+  const at = `${DIR}/image-app`, app = `${at}/TurboMusic.AppImage`; fs.mkdirSync(at); fs.copyFileSync(`${FILES}/bridge.AppImage`, app); fs.chmodSync(app, 0o755);
+  const e = place('image'); desk('image');
+  const open = async (what) => { start(app, e, '--no-sandbox'); await until(`the AppImage ${what}`, () => page('document.readyState === "complete" && !!window.turbomusicDesktop'), 60); };
+  await open('opens'); await connect(); await sleep(3);
+  await until('it looks for updates', async () => ['none', 'ready', 'downloading', 'error'].includes((await state()).status), 60);
+  check('it stays, though it could be moved as a .deb', (await state()).status === 'none' && fs.existsSync(`${DIR}/image/cfg/TurboMusic/native.json`), JSON.stringify(await state()));
+  await stop();
+  publish('latest-linux.yml', '2026.12.903', 'bridge');
+  await open('opens again');
+  await until("and finds Electron's next update", async () => { const s = await state(); return s.status === 'ready' && s.version === '2026.12.903' && !s.message; }, 90);
+  shot('7-image'); await stop();
 }
 
 home.kill();

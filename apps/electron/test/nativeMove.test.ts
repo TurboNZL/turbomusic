@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { HANDOVER_FILE, mayMove, writeHandover, type Situation } from '../src/nativeMove.ts';
 
 describe('the move to the native app', () => {
-  const ok: Situation = { platform: 'linux', arch: 'x64', edition: 'full', serverModule: false, sent: true };
+  const ok: Situation = { platform: 'linux', arch: 'x64', edition: 'full', deb: true, serverModule: false, sent: true };
   it('is only for installs that lose nothing', () => {
     expect(mayMove(ok)).toBe(true);
-    for (const no of [{ platform: 'win32' }, { platform: 'darwin' }, { arch: 'arm64' }, { edition: 'app' as const }, { serverModule: true }, { sent: false }]) expect(mayMove({ ...ok, ...no })).toBe(false);
+    for (const no of [{ platform: 'win32' }, { platform: 'darwin' }, { arch: 'arm64' }, { edition: 'app' as const }, { deb: false }, { serverModule: true }, { sent: false }]) expect(mayMove({ ...ok, ...no })).toBe(false);
   });
   it('leaves a file only this user can read, and takes it away again', () => {
     const d = mkdtempSync(join(tmpdir(), 'tm-move-'));
