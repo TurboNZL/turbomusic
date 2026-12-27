@@ -153,7 +153,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
                 // a finger that rests on the dock chooses its pages. The glass had begun to follow it: the bar starts afresh, on the page that is open.
                 var held by remember { mutableIntStateOf(0) }
                 Box(Modifier.rested { feel.performHapticFeedback(HapticFeedbackType.LongPress); store.docking = true; held++ }) {
-                    key(held) { Dock(places.map { p -> PAGES.first { it.first == p }.second }, places.indexOf(store.tab), behind) { n -> if (!store.docking) places.getOrNull(n)?.let(store::visit) } }
+                    key(held) { Dock(places.map { p -> PAGES.first { it.id == p }.let { DockItem(it.icon.drawable, it.label) } }, places.indexOf(store.tab), behind) { n -> if (!store.docking) places.getOrNull(n)?.let(store::visit) } }
                 }
             }
         }

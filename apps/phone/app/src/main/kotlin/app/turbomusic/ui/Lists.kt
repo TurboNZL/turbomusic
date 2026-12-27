@@ -28,8 +28,6 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 import turbonzl.kit.*
 
-val LISTS = listOf("albums", "artists", "songs", "singles", "eras", "playlists")
-fun listName(list: String) = list.replaceFirstChar { it.uppercase() }
 
 /** Goes to the top of the page when its place in the dock is pressed again. */
 @Composable

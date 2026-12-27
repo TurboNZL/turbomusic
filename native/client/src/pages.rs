@@ -276,7 +276,7 @@ impl Shown<'_> {
         songs.extend(f.singles.unwrap_or_default().into_iter().filter(|s| !have.contains(s)));
         let none = HashSet::new();
         let lists = if chips.is_empty() { self.playlists(words, "name", false) } else { Vec::new() };
-        let groups = [("songs", "Songs", seen(Some(songs), &self.out.tracks)), ("albums", "Albums", seen(f.albums, &self.out.albums)), ("artists", "Artists", seen(f.artists, &self.out.artists)), ("playlists", "Playlists", lists), ("eras", "Eras", seen(f.eras, &none))];
+        let groups = [("songs", "Tracks", seen(Some(songs), &self.out.tracks)), ("albums", "Albums", seen(f.albums, &self.out.albums)), ("artists", "Artists", seen(f.artists, &self.out.artists)), ("playlists", "Playlists", lists), ("eras", "Eras", seen(f.eras, &none))];
         let most = q["most"].as_u64().unwrap_or(6) as usize;
         json!({ "groups": groups.into_iter().filter(|g| !g.2.is_empty()).map(|(list, title, ids)| json!({ "list": list, "title": title, "count": ids.len(), "rows": self.rows(list, &ids[..ids.len().min(most)]), "ids": if list == "songs" { json!(ids) } else { Value::Null } })).collect::<Vec<_>>() })
     }
@@ -361,9 +361,9 @@ fn made(id: &str) -> f64 { let b = id.as_bytes(); if b.len() == 36 && b[14] == b
 use turbomusic_core::library::lineups::{DISLIKED, LIKED, own_label, quick};
 use turbomusic_core::queue::Source;
 /// key, name, whether it starts with the highest
-type Order = (&'static str, &'static str, bool);
+pub type Order = (&'static str, &'static str, bool);
 /// The orders of a list; the first is the one it opens with. The web app's own names.
-fn orders(list: &str) -> Option<&'static [Order]> {
+pub fn orders(list: &str) -> Option<&'static [Order]> {
     const ALBUMS: &[Order] = &[("title", "Title", false), ("artist", "Artist", false), ("rating", "Rating", true), ("released", "Release date", true), ("tracks", "Track count", true), ("memories", "Memories", true)];
     const ARTISTS: &[Order] = &[("tracks", "Track count", true), ("name", "Name", false), ("albums", "Album count", true), ("rating", "Rating", true), ("memories", "Memories", true)];
     const SONGS: &[Order] = &[("rating", "Rating", true), ("title", "Title", false), ("artist", "Artist", false), ("album", "Album", false), ("released", "Release date", true), ("memories", "Memories", true), ("comparisons", "Times compared", true)];

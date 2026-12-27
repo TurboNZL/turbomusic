@@ -36,6 +36,24 @@ pub const PLUS: &str = "M5 12h14|M12 5v14";
 pub const MINUS: &str = "M5 12h14";
 pub const LIBRARY: &str = "m16 6 4 14|M12 6v14|M8 8v12|M4 4v16";
 pub const DISC: &str = "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z|M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0z";
+pub const HOUSE: &str = "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8|M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
+pub const DISC_3: &str = "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z|M6 12c0-1.7.7-3.2 1.8-4.2|M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0z|M18 12c0 1.7-.7 3.2-1.8 4.2";
+pub const USER: &str = "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2|M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0z";
+pub const CLOCK: &str = "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z|M12 6 12 12 16 14";
+pub const LIST_MUSIC: &str = "M21 15V6|M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z|M12 12H3|M16 6H3|M12 18H3";
+pub const ARROW_DOWN_TO_LINE: &str = "M12 17V3|m6 11 6 6 6-6|M19 21H5";
+pub const INFO: &str = "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z|M12 16v-4|M12 8h.01";
+pub const TIMER: &str = "M10 2L14 2|M12 14L15 11|M20 14a8 8 0 1 1-16 0a8 8 0 1 1 16 0z";
+
+/// The core's names for them (`menus::Icon`).
+pub fn of(i: turbomusic_client::menus::Icon) -> &'static str {
+    use turbomusic_client::menus::Icon as I;
+    match i {
+        I::House => HOUSE, I::Library => LIBRARY, I::Disc3 => DISC_3, I::Disc => DISC, I::User => USER, I::Music => SONGS, I::Clock => CLOCK, I::ListMusic => LIST_MUSIC, I::ListOrdered => QUEUE, I::Settings => SETTINGS,
+        I::Play => PLAY, I::Shuffle => SHUFFLE, I::ListEnd => PLAY_LAST, I::ListStart => PLAY_NEXT, I::ArrowDownToLine => ARROW_DOWN_TO_LINE, I::Trash2 => REMOVE, I::ThumbsUp => THUMB_UP, I::ThumbsDown => THUMB_DOWN,
+        I::Plus => PLUS, I::Minus => MINUS, I::Info => INFO, I::ExternalLink => OUT, I::X => CLOSE, I::Timer => TIMER,
+    }
+}
 
 struct Reader<'a> { b: &'a [u8], i: usize }
 impl Reader<'_> {

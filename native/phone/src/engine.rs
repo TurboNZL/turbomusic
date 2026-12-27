@@ -6,6 +6,9 @@ use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lineup::{Lineup, Part};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Marks, ms, new_id};
+use turbomusic_client::menus;
+use turbomusic_client::parity::PHONE;
+use turbomusic_client::places;
 use turbomusic_client::plays;
 use turbomusic_client::net::{Client, Server};
 use turbomusic_client::offline::Offline;
@@ -40,6 +43,8 @@ fn read(file: &Path) -> Value { std::fs::read(file).ok().and_then(|b| serde_json
 fn part(v: &Value, list: &str, at: &str) -> (Part, usize) { (Part::read(v[list].as_str().unwrap_or("")), v[at].as_u64().unwrap_or(u32::MAX as u64) as usize) }
 fn count(v: &Value) -> usize { v["count"].as_u64().unwrap_or(0) as usize }
 fn seconds(t: &turbomusic_core::library::Track) -> f64 { t.data.get("audioCheck").and_then(|c| c["seconds"].as_f64()).or_else(|| t.data.get("sourceSeconds").and_then(Value::as_f64)).unwrap_or(0.0) }
+
+fn tab(t: &places::Tab) -> Value { json!({ "id": t.id, "label": t.label, "icon": t.icon, "list": t.list }) }
 
 impl Engine {
     /// `dir`: the app's own folder; `cache`: one the system may empty. `say`: news for the app, `{ "t": library | status | offline | lyrics | queue }`; it can come from any thread.
@@ -223,6 +228,15 @@ impl Engine {
                 let changed = { let mut h = self.0.hide_vault.write().unwrap_or_else(|e| e.into_inner()); std::mem::replace(&mut *h, hide) != hide };
                 if changed && l.here { let mut n = self.0.now.write().unwrap_or_else(|e| e.into_inner()); *n = Arc::new(Loaded { lib: l.lib.clone(), rules: l.rules.clone(), out: Out::of(&l.lib, hide), turn: n.turn + 1, here: true }); drop(n); (self.0.say)(json!({ "t": "library" })); }
                 json!({ "ok": true })
+            }
+
+            // ---- what is where, and what can be done with it. Quick, nothing is read from the disk: these may be asked while a picture is made
+            "places" => json!(places::PLACES.iter().map(tab).collect::<Vec<_>>()),
+            "dock" => { let set = turbomusic_core::js::list(&q["set"]); json!(match q["do"].as_str() { Some("flip") => places::flip(&set, &PHONE, id), Some("shift") => places::shift(&set, &PHONE, id, q["to"].as_u64()? as usize), _ => places::dock(&set, &PHONE) }) }
+            "dock.choices" => json!(places::choices(&turbomusic_core::js::list(&q["set"]), &PHONE).iter().map(|c| { let mut v = tab(c.tab); (v["on"], v["fixed"], v["full"]) = (json!(c.on), json!(c.fixed), json!(c.full)); v }).collect::<Vec<_>>()),
+            "menu" => {
+                let (s, yes) = (|k: &str| q[k].as_str().unwrap_or(""), |k: &str| q[k] == true);
+                json!(menus::menu(&l.lib, menus::Asked { kind: s("kind"), id, release: q["release"].as_str(), plays: yes("plays"), kept: yes("kept"), memories: q["memories"].as_i64().unwrap_or(0), page: (s("pageKind"), s("pageId")), marks: menus::Marks::read(s("marks")), queued: yes("queued"), buttons: yes("buttons"), player: yes("player") }, &PHONE))
             }
 
             // ---- pages
@@ -471,6 +485,16 @@ mod tests {
         assert!(e.ask("cover", &json!({ "id": "../../device" })).is_null());
         e.ask("drop", &json!({ "all": true }));
         assert_eq!(e.ask("offline", &Value::Null)["songs"], 0);
+    }
+    #[test] fn the_dock_and_the_menus() {
+        let (url, _) = home();
+        let e = paired(&folder(), &url);
+        assert_eq!(e.ask("places", &Value::Null)[4], json!({ "id": "songs", "label": "Tracks", "icon": "Music", "list": true }));
+        assert_eq!((e.ask("dock", &json!({ "set": ["home"] })), e.ask("dock", &json!({ "set": ["home", "library", "settings"], "do": "flip", "id": "eras" }))), (json!(["home", "library", "settings"]), json!(["home", "library", "eras", "settings"])));
+        assert_eq!(e.ask("dock.choices", &json!({ "set": ["home", "library"] })).as_array().unwrap().iter().filter(|c| c["on"] == true).count(), 3);
+        let m = e.ask("menu", &json!({ "kind": "song", "id": "t1", "plays": true, "memories": 1 }));
+        assert_eq!(m.as_array().unwrap().iter().map(|i| i["label"].as_str().unwrap()).collect::<Vec<_>>()[..6], ["Play", "Play last", "Play next", "Keep offline", "Add a memory", "Remove a memory"]);
+        assert_eq!((m[0]["act"]["act"].as_str(), m[0]["icon"].as_str(), m[0]["act"]["of"]["id"].as_str()), (Some("Play"), Some("Play"), Some("t1")));
     }
     #[test] fn the_car_and_a_voice() {
         let (url, _) = home();

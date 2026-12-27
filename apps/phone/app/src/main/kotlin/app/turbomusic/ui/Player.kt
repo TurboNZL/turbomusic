@@ -101,7 +101,7 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
     val p = LocalPalette.current
     val look = LocalLook.current
     val i = current(store, s)
-    val menu = { menuOf(store, i, marks = Marks.ALL) }
+    val menu = { menuOf(store, i, marks = Marks.ALL, buttons = true) }
     val shape = if (look.grouped) RoundedCornerShape(28.dp, 28.dp, 8.dp, 8.dp) else null
     val root = LocalView.current.rootView
     val scope = rememberCoroutineScope()
@@ -176,7 +176,7 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
                 val flat = maxWidth > maxHeight
                 // the thumbs and memories stand beside the name while it has enough room left; otherwise they are in the menu
                 val beside = store.face == "cover" && (if (flat) (maxWidth - 80.dp) * 0.55f else maxWidth - 48.dp) >= MARKING + 160.dp
-                val menu = { menuOf(store, i, marks = if (beside) Marks.NONE else Marks.ALL).drop(if (i.plays) 1 else 0) + MenuItem("Lyrics timing", group = true, icon = R.drawable.ic_timer) { store.timing = true } }
+                val menu = { menuOf(store, i, marks = if (beside) Marks.NONE else Marks.ALL, buttons = true, player = true) }
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         IconKey(R.drawable.ic_chevron_down, "Close the player") { store.full = false }
@@ -434,7 +434,7 @@ private fun QueueList(store: Store) {
             val mine = held == l.key
             Box((if (mine) Modifier.zIndex(1f).graphicsLayer { translationY = top - (state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == l.key }?.offset ?: 0); scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem()).fillMaxWidth()) {
                 if (l.head != null) LineupHead(l.head, { if (!store.folded.remove(l.head.fold)) store.folded.add(l.head.fold) }, json("from" to l.part, "a" to l.at, "count" to l.head.count))
-                else if (l.item != null) ListRow(store, l.item, first = listOf(MenuItem("Remove from the queue", icon = R.drawable.ic_x) { Deck.run("queue.remove", where) }), end = {
+                else if (l.item != null) ListRow(store, l.item, queued = where, end = {
                     Box(Modifier.size(44.dp).grip(list, l.key) {
                         val from = (state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == l.key }?.offset ?: 0).toFloat()
                         top = from; held = l.key; letting = false

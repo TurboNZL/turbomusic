@@ -53,7 +53,7 @@ private fun Head(store: Store, i: Item, by: List<Pair<String, String>>, about: L
         Row(Modifier.padding(top = 14.dp).widthIn(max = 420.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KButton("Play", Modifier.weight(1f), strong = true, enabled = i.plays, onClick = play)
             KButton("Shuffle", Modifier.weight(1f), enabled = i.plays, onClick = shuffle)
-            Dots("page", { menuOf(store, i).drop(if (i.plays) 2 else 0) }, i.title, size = 44.dp, bare = false)
+            Dots("page", { menuOf(store, i, buttons = true) }, i.title, size = 44.dp, bare = false)
         }
     }
 }
@@ -133,7 +133,7 @@ fun ArtistPage(store: Store, id: String, room: PaddingValues) {
         shelf(0)
         shelf(1)
         if (top.isNotEmpty()) {
-            item("songs") { Title("Songs", more = if (songs.size > top.size) "All ${songs.size}" else null) { store.go(Place("songs", id, i.title)) } }
+            item("songs") { Title("Tracks", more = if (songs.size > top.size) "All ${songs.size}" else null) { store.go(Place("songs", id, i.title)) } }
             items(top.size, { "song/${top[it].id}" }) { n -> ListRow(store, top[n], from = json("ids" to songs, "from" to "artist", "fromId" to id, "name" to i.title)) }
         }
         if (features.ids.isNotEmpty()) {

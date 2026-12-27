@@ -84,7 +84,7 @@ class Store : ViewModel() {
     /** the open place of the dock; one that was taken out of it gives way to the library, or to the first */
     val tab: String get() = dock().let { d -> if (asked in d) asked else if ("library" in d) "library" else d.first() }
     // a list that has its own place is the library's page, held to that list
-    private val stacks = PAGES.associate { (p, _) -> p to mutableStateListOf(Entry(if (p in LISTS) Place("library", p) else Place(p), p, 0)) }
+    private val stacks = PAGES.associate { it.id to mutableStateListOf(Entry(if (it.list) Place("library", it.id) else Place(it.id), it.id, 0)) }
     private val pages get() = stacks.getValue(tab)
     val here get() = pages.last()
     /** the sheet that chooses the dock's pages */

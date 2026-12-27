@@ -17,16 +17,43 @@ use crate::wheel::Wheel;
 use egui::{Align2, Color32, Context, CornerRadius, Id, Order, Pos2, Rect, Response, ScrollArea, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::sync::Arc;
 use turbomusic_client::net::Server;
+use turbomusic_client::menus::{self, Asked, Deed, Marks};
+use turbomusic_client::parity::DESKTOP;
+use turbomusic_client::places::{self as chosen, place};
 use turbomusic_client::{pages, times};
 use turbomusic_core::queue::Source;
 
 #[derive(Clone)]
-pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool), Thumb(String, bool), Remember(String, i32), Order(&'static str), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str) }
+pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool), Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str) }
 #[derive(Clone)]
 pub struct Item { label: String, icon: Option<&'static str>, on: bool, act: Act }
 fn item(label: &str, icon: &'static str, act: Act) -> Item { Item { label: label.into(), icon: Some(icon), on: false, act } }
-/// Editing and all else that is not here yet, on this thing's page in the web app.
-fn web(app: &App, at: String) -> Option<Item> { app.set.server.is_some().then(|| item("Edit in the web app", ic::OUT, Act::Web(at))) }
+/// The core's menu of a thing. `from`: the list a song stands in, which plays on from there; `at`: its place in the queue.
+fn menu_of(app: &App, q: Asked, from: Option<(&Arc<Vec<String>>, &Source)>, at: Option<(Part, usize)>) -> Vec<Item> {
+    let lib = &app.lib;
+    let album = (q.kind == "album").then(|| lib.album(q.id)).flatten();
+    let ids = || album.map_or_else(|| vec![q.id.to_owned()], |a| a.track_ids.clone());
+    let queue = |first| Act::Queue(ids(), album.map(|a| format!("Album: {}", a.title)), first);
+    let id = q.id.to_owned();
+    let q = match q.kind { "song" => Asked { plays: app.can_play(q.id), memories: app.memories(q.id), ..q }, _ => Asked { plays: ids().iter().any(|i| app.can_play(i)), ..q } };
+    menus::menu(lib, q, &DESKTOP).into_iter().filter_map(|m| {
+        let act = match m.act.act {
+            Deed::Play if album.is_some() => Act::Album(id.clone(), false),
+            Deed::Play => match from { Some((list, source)) => Act::Song(list.clone(), id.clone(), source.clone()), None => Act::Song(Arc::new(vec![id.clone()]), id.clone(), pages::source_of(lib, "song", &id, None)) },
+            Deed::Shuffle => Act::Album(id.clone(), true),
+            Deed::PlayLast => queue(false), Deed::PlayNext => queue(true),
+            Deed::ThumbUp => Act::Thumb(id.clone(), true), Deed::ThumbDown => Act::Thumb(id.clone(), false),
+            Deed::Remember => Act::Remember(id.clone(), 1), Deed::Forget => Act::Remember(id.clone(), -1),
+            // albums are the only pages here so far, and the core offers no others
+            Deed::Go => Act::Open(m.act.of["id"].as_str()?.to_owned()),
+            Deed::Web => { app.set.server.as_ref()?; Act::Web(m.act.of["path"].as_str()?.to_owned()) }
+            Deed::Unqueue => { let (p, i) = at?; Act::Drop(p, i) }
+            // not here yet: parity.rs says so
+            Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => return None,
+        };
+        Some(Item { label: m.label, icon: Some(ic::of(m.icon)), on: false, act })
+    }).collect()
+}
 fn choice(label: &str, on: bool, act: Act) -> Item { Item { label: label.into(), icon: None, on, act } }
 
 struct Menu { goo: Goo, worn: Id, face: Option<&'static str>, title: String, items: Vec<Item>, back: Option<Id>, fresh: bool }
@@ -38,18 +65,9 @@ pub enum Sheet { Sound, Queue, Dock }
 const WIDE: f32 = 236.0;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Page { Albums, Songs, Queue, Settings }
-/// What can be in the dock: the library as one page, any page of it on its own, the queue, the settings.
-const PLACES: [(&str, Tab); 5] = [("library", Tab { icon: ic::LIBRARY, label: "Library" }), ("albums", Tab { icon: ic::DISC, label: "Albums" }), ("songs", Tab { icon: ic::SONGS, label: "Songs" }), ("queue", Tab { icon: ic::QUEUE, label: "Queue" }), ("settings", Tab { icon: ic::SETTINGS, label: "Settings" })];
-/// The pages of the library, as the switch at the top shows them.
-const SUBS: [(Page, &str, &str); 2] = [(Page::Albums, "albums", "Albums"), (Page::Songs, "songs", "Songs")];
-/// The dock as it is set, without what is unknown; the settings and a way to the music are always in it.
-fn places(set: &[String]) -> Vec<&'static str> {
-    let mut v: Vec<&'static str> = Vec::new();
-    for s in set { if let Some(p) = PLACES.iter().find(|p| p.0 == s) && !v.contains(&p.0) { v.push(p.0); } }
-    if !v.iter().any(|p| matches!(*p, "library" | "albums" | "songs")) { v.insert(0, "library"); }
-    if !v.contains(&"settings") { v.push("settings"); }
-    v
-}
+/// The lists of the library that are here, as the switch at the top shows them; their names are the core's.
+const SUBS: [(Page, &str); 2] = [(Page::Albums, "albums"), (Page::Songs, "songs")];
+fn places(set: &[String]) -> Vec<&'static str> { turbomusic_client::places::dock(set, &DESKTOP) }
 
 const ROW: f32 = 44.0;
 const BAR: f32 = 80.0;
@@ -231,9 +249,9 @@ impl View {
             Act::Queue(ids, from, first) => app.enqueue(&ids, from.as_deref(), first),
             Act::Thumb(id, up) => app.thumb(&id, up),
             Act::Remember(id, by) => app.remember(&id, by),
-            Act::Order(o) if self.page == Page::Songs => { if app.set.song_sort != o { app.set.song_down = matches!(o, "released" | "rating"); } app.set.song_sort = o.into(); }
+            Act::Order(o, down) if self.page == Page::Songs => { if app.set.song_sort != o { app.set.song_down = down; } app.set.song_sort = o.into(); }
             Act::Flip(d) if self.page == Page::Songs => app.set.song_down = d,
-            Act::Order(o) => { if app.set.sort != o { app.set.down = matches!(o, "released" | "rating" | "tracks"); } app.set.sort = o.into(); }
+            Act::Order(o, down) => { if app.set.sort != o { app.set.down = down; } app.set.sort = o.into(); }
             Act::Flip(d) => app.set.down = d,
             Act::Web(at) => app.web(&at),
             Act::Preset(i) => app.bands(eq::PRESETS[i].1),
@@ -344,7 +362,7 @@ impl View {
                         if played { app.play_album(&id, None, false); }
                     }
                     if q.clicked() { self.open_album(ui.ctx(), &id); }
-                    self.context(ui, &q, &a.title, || { let mut v = vec![item("Play", ic::PLAY, Act::Album(id.clone(), false)), item("Shuffle", ic::SHUFFLE, Act::Album(id.clone(), true)), item("Play next", ic::PLAY_NEXT, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), true)), item("Play last", ic::PLAY_LAST, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), false)), item("Open", ic::DISC, Act::Open(id.clone()))]; v.extend(web(app, format!("/albums/{id}"))); v });
+                    self.context(ui, &q, &a.title, || menu_of(app, Asked { kind: "album", id: &id, ..Default::default() }, None, None));
                 });
             }
             // what comes next: a screen and a quarter ahead, nearest first, and half a screen behind
@@ -358,7 +376,7 @@ impl View {
             }
             if songs > 0.0 {
                 let y = r.top() + head + albums;
-                kit::text(ui.painter(), pos2(r.left() + side + 4.0, y + 12.0), Align2::LEFT_TOP, "Songs", 17.0, 650.0, k.p.fg, wide);
+                kit::text(ui.painter(), pos2(r.left() + side + 4.0, y + 12.0), Align2::LEFT_TOP, "Tracks", 17.0, 650.0, k.p.fg, wide);
                 let ids = self.list.1.clone();
                 let box_ = Rect::from_min_size(pos2(r.left() + side, y + 44.0), vec2(wide, ids.len() as f32 * 52.0 + 12.0));
                 self.songs(ui, app, box_, &ids, Source { kind: "search".into(), id: Some(self.words.trim().into()) }, true);
@@ -426,8 +444,8 @@ impl View {
             let under = if has { t.artist_name.clone() } else { format!("{} · no sound file", t.artist_name) };
             kit::text(ui.painter(), pos2(x, y + 10.0), Align2::LEFT_CENTER, &under, 12.5, 400.0, k.p.muted, end - x - rw);
             kit::ring(ui, &k, &q, row.shrink(3.0), k.l.card - 9.0);
-            let list = || Act::Song(ids.clone(), id.clone(), source.clone());
-            let items = || { let mut v = vec![item("Play", ic::PLAY, list()), item("Play next", ic::PLAY_NEXT, Act::Queue(vec![id.clone()], None, true)), item("Play last", ic::PLAY_LAST, Act::Queue(vec![id.clone()], None, false))]; if let Some(a) = t.album_id.clone().filter(|a| self.page != Page::Albums || self.album.as_ref() != Some(a)) { v.push(item("Go to album", ic::DISC, Act::Open(a))); } v.extend(web(app, format!("/tracks?track={id}"))); v };
+            let here = self.album.as_deref().filter(|_| self.page == Page::Albums).unwrap_or("");
+            let items = || menu_of(app, Asked { kind: "song", id, page: ("album", here), ..Default::default() }, Some((ids, &source)), None);
             let made = items();
             let more = self.menu_key(ui, pos2(row.right() - 24.0, y), 36.0, ic::MORE, &format!("More for {}", t.title));
             if more.clicked() { self.from_key(&more, ic::MORE, false, &t.title, made); } else { self.context(ui, &q, &t.title, || made); }
@@ -481,7 +499,7 @@ impl View {
                 if play.clicked() { app.play_album(id, None, false); }
                 if mix.clicked() { app.play_album(id, None, true); }
                 let more = self.menu_key(ui, pos2(end + 8.0 + 22.0, y + 22.0), 44.0, ic::MORE, "More for this album");
-                if more.clicked() { self.from_key(&more, ic::MORE, false, &a.title, { let mut v = vec![item("Play next", ic::PLAY_NEXT, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), true)), item("Play last", ic::PLAY_LAST, Act::Queue(a.track_ids.clone(), Some(format!("Album: {}", a.title)), false))]; v.extend(web(app, format!("/albums/{id}"))); v }); }
+                if more.clicked() { self.from_key(&more, ic::MORE, false, &a.title, menu_of(app, Asked { kind: "album", id, page: ("album", id), buttons: true, ..Default::default() }, None, None)); }
             });
             part(ui, r, "songs", |ui| {
                 ui.multiply_opacity((g2 * 1.4).min(1.0));
@@ -500,7 +518,7 @@ impl View {
         if self.page == Page::Albums && self.album.is_some() {
             let r = Rect::from_min_size(pos2(left, y), Vec2::splat(TOP));
             glass.bar(&k, r, 100.0);
-            if layer(ctx, "back", Order::Middle, r, |ui| kit::key(ui, &k, r.center(), TOP, ic::LEFT, match self.from { Page::Albums => "Back to the albums", Page::Songs => "Back to the songs", Page::Queue => "Back to the queue", Page::Settings => "Back to the settings" }, false, true)).clicked() { self.leave(ctx); }
+            if layer(ctx, "back", Order::Middle, r, |ui| kit::key(ui, &k, r.center(), TOP, ic::LEFT, match self.from { Page::Albums => "Back to the albums", Page::Songs => "Back to the tracks", Page::Queue => "Back to the queue", Page::Settings => "Back to the settings" }, false, true)).clicked() { self.leave(ctx); }
             left += TOP + 8.0;
         }
         else if matches!(self.page, Page::Albums | Page::Songs) && self.spot(&places(&app.set.dock)) == "library" {
@@ -515,11 +533,12 @@ impl View {
                 kit::rim(ui.painter(), lit, 100.0, 1.0, |t| white(0.22 - 0.16 * t));
                 let mut got = None;
                 for (i, s) in SUBS.iter().enumerate() {
+                    let name = place(s.1).map_or("", |p| p.label);
                     let b = Rect::from_min_size(pos2(r.left() + 4.0 + i as f32 * each, r.top() + 4.0), vec2(each, TOP - 8.0));
-                    let q = kit::named(ui, b, Id::unique(("library page", i)), s.2, Some(i == on), Sense::click());
+                    let q = kit::named(ui, b, Id::unique(("library page", i)), name, Some(i == on), Sense::click());
                     if i != on { kit::glow(ui, &k, &q, b, 100.0); }
                     let near = (1.0 - (x - i as f32).abs()).clamp(0.0, 1.0);
-                    kit::text(ui.painter(), b.center(), Align2::CENTER_CENTER, s.2, 14.0, 600.0, blend(k.p.muted, k.p.fg, near), each);
+                    kit::text(ui.painter(), b.center(), Align2::CENTER_CENTER, name, 14.0, 600.0, blend(k.p.muted, k.p.fg, near), each);
                     kit::ring(ui, &k, &q, b, 100.0);
                     if q.clicked() { got = Some(i); }
                 }
@@ -540,7 +559,8 @@ impl View {
             if q.clicked() {
                 let songs = self.page == Page::Songs;
                 let (now, down) = if songs { (app.set.song_sort.clone(), app.set.song_down) } else { (app.set.sort.clone(), app.set.down) };
-                let mut v: Vec<Item> = [("Release date", "released"), ("Title", "title"), ("Artist", "artist"), ("Rating", "rating"), if songs { ("Album", "album") } else { ("Songs", "tracks") }].map(|(l, o)| choice(l, now == o, Act::Order(o))).into();
+                let orders = pages::orders(if songs { "songs" } else { "albums" }).unwrap_or(&[]);
+                let mut v: Vec<Item> = orders.iter().map(|o| choice(o.1, now == o.0, Act::Order(o.0, o.2))).collect();
                 v.push(item("Turn the order round", ic::SORT, Act::Flip(!down)));
                 self.from_key(&q, ic::SORT, true, "Order", v);
             }
@@ -606,7 +626,7 @@ impl View {
         let r = Rect::from_center_size(pos2(all.center().x, all.bottom() - EDGE - dock::HIGH / 2.0), vec2((all.width() - EDGE * 2.0).min(130.0 * dock.len() as f32), dock::HIGH));
         let spot = self.spot(&dock);
         let at = dock.iter().position(|p| *p == spot).unwrap_or(0);
-        let tabs: Vec<Tab> = dock.iter().filter_map(|p| PLACES.iter().find(|x| x.0 == *p)).map(|x| Tab { icon: x.1.icon, label: x.1.label }).collect();
+        let tabs: Vec<Tab> = dock.iter().filter_map(|p| place(p)).map(|x| Tab { icon: ic::of(x.icon), label: x.label }).collect();
         let got = layer(ctx, "dock", Order::Middle, r, |ui| self.dock.draw(ui, &k, glass, r, at, &tabs));
         if let Some(i) = got { self.go(ctx, app, dock[i]); }
         if std::mem::take(&mut self.dock.asked) { self.flip(ctx, Sheet::Dock); }
@@ -615,30 +635,26 @@ impl View {
     fn dock_sheet(&mut self, ui: &mut Ui, app: &mut App, at: Pos2, wide: f32) {
         const HIGH: f32 = 50.0;
         let k = self.k.clone();
-        let mut on = places(&app.set.dock);
-        let n = on.len();
-        let list: Vec<&'static str> = on.iter().copied().chain(PLACES.iter().map(|p| p.0).filter(|p| !on.contains(p))).collect();
+        let list = chosen::choices(&app.set.dock, &DESKTOP);
+        let n = list.iter().filter(|c| c.on).count();
         let (mut done, mut into) = (None, None);
         if let (Some(d), Some(p)) = (&mut self.mover, ui.input(|i| i.pointer.latest_pos())) { d.y = p.y - at.y - d.grab; into = Some(((d.y / HIGH).round().max(0.0) as usize).min(n - 1)); }
         let held = self.mover.as_ref().map(|d| (d.from, d.y));
         for i in (0..list.len()).filter(|i| held.is_none_or(|h| h.0 != *i)).chain(held.map(|h| h.0)) {
-            let id = list[i];
-            let Some((_, tab)) = PLACES.iter().find(|p| p.0 == id) else { continue };
+            let chosen::Choice { tab, on: chosen, fixed, full } = list[i];
+            let id = tab.id;
             let mine = held.is_some_and(|h| h.0 == i);
             let to = match (held, into) { (Some((f, _)), Some(t)) if !mine && i < n => if f < i && i <= t { i - 1 } else if t <= i && i < f { i + 1 } else { i }, _ => i };
             let y = if mine { held.map_or(0.0, |h| h.1) } else { kit::spring(ui.ctx(), Id::unique(("dock page", id)), to as f32 * HIGH, (0.75, 500.0)).x };
             let row = Rect::from_min_size(pos2(at.x, at.y + y), vec2(wide, HIGH));
-            let chosen = i < n;
-            // the settings and one way to the music stay
-            let fixed = id == "settings" || (chosen && id != "queue" && on.iter().filter(|p| matches!(**p, "library" | "albums" | "songs")).count() == 1);
-            let q = kit::named(ui, row, Id::unique(("dock choice", id)), &format!("{}{}", tab.label, if fixed { ", always in the dock" } else { "" }), Some(chosen), if fixed { Sense::hover() } else { Sense::click() });
-            if mine { kit::fill(ui.painter(), row, 16.0, blend(k.p.surface, k.p.fg, 0.10)); kit::rim(ui.painter(), row, 16.0, 1.0, |t| white(0.28 - 0.2 * t)); } else if !fixed { kit::glow(ui, &k, &q, row, 16.0); }
+            let q = kit::named(ui, row, Id::unique(("dock choice", id)), &format!("{}{}", tab.label, if fixed { ", always in the dock" } else { "" }), Some(chosen), if fixed || full { Sense::hover() } else { Sense::click() });
+            if mine { kit::fill(ui.painter(), row, 16.0, blend(k.p.surface, k.p.fg, 0.10)); kit::rim(ui.painter(), row, 16.0, 1.0, |t| white(0.28 - 0.2 * t)); } else if !fixed && !full { kit::glow(ui, &k, &q, row, 16.0); }
             let ink = if chosen { k.p.fg } else { k.p.muted };
-            ic::draw(ui.painter(), tab.icon, Rect::from_center_size(pos2(row.left() + 24.0, row.center().y), Vec2::splat(20.0)), ink);
+            ic::draw(ui.painter(), ic::of(tab.icon), Rect::from_center_size(pos2(row.left() + 24.0, row.center().y), Vec2::splat(20.0)), ink);
             kit::text(ui.painter(), pos2(row.left() + 48.0, row.center().y), Align2::LEFT_CENTER, tab.label, 15.0, 550.0, ink, 160.0);
             if chosen { ic::draw(ui.painter(), ic::CHECK, Rect::from_center_size(pos2(row.right() - 66.0, row.center().y), Vec2::splat(18.0)), if fixed { see(k.p.muted, 0.6) } else { k.p.accent }); }
             kit::ring(ui, &k, &q, row.shrink(3.0), 13.0);
-            if q.clicked() { if chosen { on.retain(|p| *p != id); } else { let at = if on.last() == Some(&"settings") { n - 1 } else { n }; on.insert(at, id); } app.set.dock = on.iter().map(|p| p.to_string()).collect(); }
+            if q.clicked() { app.set.dock = chosen::flip(&app.set.dock, &DESKTOP, id).into_iter().map(String::from).collect(); }
             if chosen {
                 let grip = Rect::from_center_size(pos2(row.right() - 24.0, row.center().y), vec2(40.0, HIGH - 6.0));
                 let g = kit::named(ui, grip, Id::unique(("dock grip", id)), &format!("Move {}: drag, or Alt and an arrow key", tab.label), None, Sense::drag()).on_hover_cursor(egui::CursorIcon::Grab);
@@ -653,7 +669,7 @@ impl View {
             }
         }
         if self.mover.is_some() && !ui.input(|i| i.pointer.any_down()) { self.mover = None; }
-        if let Some((f, t)) = done { let p = on.remove(f); on.insert(t, p); app.set.dock = on.iter().map(|p| p.to_string()).collect(); }
+        if let Some((f, t)) = done { app.set.dock = chosen::shift(&app.set.dock, &DESKTOP, list[f].tab.id, t).into_iter().map(String::from).collect(); }
     }
     /// Thumb down, the rating, thumb up; and the memories, over them in the same width or beside them.
     fn rate(&mut self, ui: &mut Ui, app: &mut App, k: &Kit, id: &str, at: Pos2, big: f32, beside: bool) {
@@ -716,13 +732,7 @@ impl View {
             kit::text(ui.painter(), pos2(x, y + 11.0), Align2::LEFT_CENTER, &t.artist_name, 13.0, 400.0, k.p.muted, area.right() - x);
             kit::ring(ui, &k, &q, area, 16.0);
             if q.clicked() { self.clear(ctx); self.full.show(q.has_focus().then_some(q.id)); ctx.request_repaint(); }
-            self.context(ui, &q, &t.title, || {
-                let mut v = Vec::new();
-                if !block { v.extend([item("Thumbs up", ic::THUMB_UP, Act::Thumb(t.id.clone(), true)), item("Thumbs down", ic::THUMB_DOWN, Act::Thumb(t.id.clone(), false)), item("Add a memory", ic::PLUS, Act::Remember(t.id.clone(), 1)), item("Remove a memory", ic::MINUS, Act::Remember(t.id.clone(), -1))]); }
-                if let Some(a) = t.album_id.clone() { v.push(item("Go to album", ic::DISC, Act::Open(a))); }
-                v.extend(web(app, format!("/tracks?track={}", t.id)));
-                v
-            });
+            self.context(ui, &q, &t.title, || menu_of(app, Asked { kind: "song", id: &t.id, buttons: true, marks: if block { Marks::None } else { Marks::All }, ..Default::default() }, None, None));
             if block { self.rate(ui, app, &k, &t.id, pos2(r.left() + side + 12.0 + BLOCK / 2.0, y), 1.0, false); }
             // the right end
             let mut x = r.right() - 12.0 - 21.0;
@@ -769,7 +779,7 @@ impl View {
         let k = self.k.clone();
         let ink = if quiet { k.p.muted } else { k.p.fg };
         let g = ctx.fonts_mut(|f| f.layout_job(kit::job(&s, if quiet { 13.0 } else { 14.0 }, 550.0, ink, all.width() - 100.0)));
-        let r = Rect::from_center_size(pos2(all.center().x, if self.full.open { all.bottom() - 34.0 } else { all.bottom() - self.low() - 30.0 - if self.sheet == Some(Sheet::Dock) { 74.0 + PLACES.len() as f32 * 50.0 + 4.0 } else { 0.0 } }), vec2(g.size().x + 40.0, 40.0));
+        let r = Rect::from_center_size(pos2(all.center().x, if self.full.open { all.bottom() - 34.0 } else { all.bottom() - self.low() - 30.0 - if self.sheet == Some(Sheet::Dock) { 74.0 + DESKTOP.places.len() as f32 * 50.0 + 4.0 } else { 0.0 } }), vec2(g.size().x + 40.0, 40.0));
         glass.bar(&k, r, 100.0);
         layer(ctx, "notice", Order::Middle, r, |ui| {
             let q = ui.interact(r, ui.scope_id().with("text"), Sense::hover());
@@ -795,7 +805,7 @@ impl View {
         let wide = 388f32.min(all.width() - EDGE * 2.0);
         let top = all.top() + EDGE + TOP + 8.0;
         let foot = all.bottom() - self.low() - 8.0;
-        let high = match what { Sheet::Sound => 396f32, Sheet::Queue => 560.0, Sheet::Dock => 74.0 + PLACES.len() as f32 * 50.0 }.min(foot - top);
+        let high = match what { Sheet::Sound => 396f32, Sheet::Queue => 560.0, Sheet::Dock => 74.0 + DESKTOP.places.len() as f32 * 50.0 }.min(foot - top);
         // the pages of the dock are chosen over the dock, the rest over the end of the player bar
         let x = if what == Sheet::Dock { all.center().x - wide / 2.0 } else { all.right() - EDGE - wide };
         let home = Rect::from_min_size(pos2(x, foot - high), vec2(wide, high));
@@ -957,7 +967,7 @@ impl View {
                         if by != 0 && (0..all as isize).contains(&to) { done = Some((i, to as usize)); let id = Id::unique((if g.has_focus() { "grip" } else { "queue song" }, salt, to as usize)); ui.memory_mut(|m| m.request_focus(id)); }
                     }
                     if q.clicked() { act = Some((p, j)); }
-                    self.context(ui, &q, &t.title, || { let mut v = vec![item("Remove from the queue", ic::REMOVE, Act::Drop(p, j))]; if let Some(a) = t.album_id.clone() { v.push(item("Go to album", ic::DISC, Act::Open(a))); } v });
+                    self.context(ui, &q, &t.title, || menu_of(app, Asked { kind: "song", id: &t.id, queued: true, ..Default::default() }, None, Some((p, j))));
                 }
                 ui.set_clip_rect(window);
             });

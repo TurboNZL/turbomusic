@@ -108,7 +108,7 @@ tap("Pair", last=True, wait=7)
 check("a shared code pairs it", on_screen("Recently played"))
 shot("03-home")
 tap("Library", wait=3); shot("04-albums")
-tap("Songs"); shot("05-songs")
+tap("Tracks"); shot("05-songs")
 check("songs have an order", on_screen("Rating"))
 tap("Change the order"); shot("06-order-menu"); back()
 tap("Artists"); shot("07-artists")
@@ -210,8 +210,8 @@ for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
     tap(style, last=True, wait=2.5)
     slug = style.lower()
     tap("Library", wait=3); shot(f"40-{slug}-library")
-    tap("Songs", wait=2); shot(f"41-{slug}-songs")
-    y = find("Songs")[1]; swipe((300, y), (1000, y)); tap("Albums", wait=2) # the row stays where it was left, and Albums can be past its edge
+    tap("Tracks", wait=2); shot(f"41-{slug}-songs")
+    y = find("Tracks")[1]; swipe((300, y), (1000, y)); tap("Albums", wait=2) # the row stays where it was left, and Albums can be past its edge
     bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"42-{slug}-player"); back()
     tap("Settings", wait=2)
 # closed and opened again: the song is still there

@@ -362,94 +362,136 @@ Each of these has a replacement above or no use in a native app. **The owner can
 - Side bar, top bar and tool bar layouts: only the bottom dock (owner, 2026-12-26).
 
 ## Parity checklist
-From the pages, settings and server routes in the code. **P** phone, **D** desktop, **B** browser on the shared core. Tick a box only when it has been used on that platform, not when it compiles. When a feature is added anywhere, add its row in the same commit.
+From the pages, settings and server routes in the code. **The build writes the columns Described, Phone and Desktop**, from `native/client/src/parity.rs`; never change them here. A test fails when a row is only in one of the two, so nothing can drop out.
 
-| Feature | Step | P | D | B |
-|---|---|---|---|---|
-| **Library** | | | | |
-| Albums, Artists, Eras, Tracks, Singles lists with search chips, sort, covers/list | 3.1 | ☐ | ☐ | ☐ |
-| Album page: releases, discs, cover pool, credits, vault, suggestions | 3.1 | ☐ | ☐ | ☐ |
-| Artist page, era timeline, similar artists | 3.1 | ☐ | ☐ | ☐ |
-| Search across everything | 3.1 | ☐ | ☐ | ☐ |
-| Search filters: artist, album, era, genre, tag, has, before, after, rating | 3.1 | ☐ | ☐ | ☐ |
-| What lists leave out (hidden, never imported, vault) and the switch that shows it (rule: `library::left_out`) | 3.1 | ☐ | ☐ | ☐ |
-| Era page | 3.1 | ☐ | ☐ | ☐ |
-| Playlists that fill themselves from the thumbs | 3.1 | ☐ | ☐ | ☐ |
-| Song info | 3.1 | ☐ | ☐ | ☐ |
-| Playlists: songs or albums, mosaics, notes on entries, reordering | 3.1 | ☐ | ☐ | ☐ |
-| Playlists synced with Spotify | plugin | ☐ | ☐ | ☐ |
-| Merging playlists into one another | 3.2 | ☐ | ☐ | ☐ |
-| Order an album's songs by preference | 3.2 | ☐ | ☐ | ☐ |
-| Editors for every entity, paste and re-read credits | 3.2 | ☐ | ☐ | ☐ |
-| Merging tracks, albums, artists and releases; duplicates; other versions and pre-releases | 3.2 | ☐ | ☐ | ☐ |
-| Select many, right-click and long-press menus, menu defaults | 3.2 | ☐ | ☐ | ☐ |
-| Library health: gaps, dates, links, dead videos, audio check | 3.2 | ☐ | ☐ | ☐ |
-| Notes with categories, journal with moods and pins | 3.2 | ☐ | ☐ | ☐ |
-| Hidden items, aliases, genres, roles, release names, default images | 3.2 | ☐ | ☐ | ☐ |
-| Cover pool: every picture kept, one locked as the cover | 3.2 | ☐ | ☐ | ☐ |
-| Release editor: disc names, default release, moving a release to its own album | 3.2 | ☐ | ☐ | ☐ |
-| Loose links between versions of a song, own title per album entry | 3.2 | ☐ | ☐ | ☐ |
-| Clean up loose singles; delete an album or songs with a choice of what goes along | 3.2 | ☐ | ☐ | ☐ |
-| **Playback** | | | | |
-| Play, pause, seek, volume, spinner while loading, next song fetched early | 3.1 | ☐ | ☐ | ☐ |
-| Queue: play next, play last, reorder, set-aside lineups, mini queue | 3.1 | ☐ | ☐ | ☐ |
-| Playback rules, shuffle that keeps pairs together | 3.1 | ☐ | ☐ | ☐ |
-| Crossfade, with per-pair length, position and shape | 3.3 | ☐ | ☐ | ☐ |
-| Ten-band equaliser and presets | 3.3 | ☐ | ☐ | ☐ |
-| Now playing, synced lyrics | 3.1 | ☐ | ☐ | ☐ |
-| Media keys, lock screen, notification, Bluetooth | 3.1 | ☐ | ☐ | ☐ |
-| Pick up where you left off after a restart | 3.1 | ☐ | ☐ | ☐ |
-| Lyrics: scroll away and back, tap a line, untimed lyrics, timing correction | 3.1 | ☐ | ☐ | ☐ |
-| Offline quality (original to 64 kbps), saved copy or stream | 3.1 | ☐ | ☐ | ☐ |
-| Playing from search: only that song, or all results | 3.1 | ☐ | ☐ | ☐ |
-| A new list replaces the waiting one or sets it aside | 3.1 | ☐ | ☐ | ☐ |
-| Offline copies and storage limit | 3.1 | ☐ | ☐ | ☐ |
-| Play on a device: pull, push, both, remote control | 3.3 | ☐ | ☐ | ☐ |
-| Spotify devices and Soloist | plugin | ☐ | ☐ | ☐ |
-| **Home** | | | | |
-| Plays go into the listening history, also after being offline or a crash | 3.1 | ☐ | ☑ | ☐ |
-| Pick up where you left off, recently played, latest additions | 3.1 | ☐ | ☐ | ☐ |
-| Something new, rediscover, on this day, the last 30 days | 3.3 | ☐ | ☐ | ☐ |
-| Recap announcements, dismissed on every device | 3.3 | ☐ | ☐ | ☐ |
-| **Ranking** | | | | |
-| Head to head with previews, swipes and keys | 3.2 | ☐ | ☐ | ☐ |
-| Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check | 3.2 | ☐ | ☐ | ☐ |
-| Choosing which part of the ranking to compare | 3.2 | ☐ | ☐ | ☐ |
-| Home page questions, stretched rating | 3.2 | ☐ | ☐ | ☐ |
-| Thumbs and memories: on the player bar, in its song menu, in the full-screen player | 3.2 | ☐ | ☑ | ☐ |
-| Taking back the last thumb or memory (desktop: Ctrl+Z) | 3.2 | ☐ | ☑ | ☐ |
-| How votes become ratings: preference fit or Elo | 3.2 | ☐ | ☐ | ☐ |
-| One-handed Rank, only songs with audio | 3.2 | ☐ | ☐ | ☐ |
-| **Looking back** | | | | |
-| Stats: Overview, Top, Activity, History, Library; stats for one item | 3.3 | ☐ | ☐ | ☐ |
-| Weekly and monthly recaps, Wrapped, share cards | 3.3 | ☐ | ☐ | ☐ |
-| Discover: For you, Genres and decades, Unfinished albums, Artists like yours | 3.3 | ☐ | ☐ | ☐ |
-| Spotify history import, export and manager | 3.3 | ☐ | ☐ | ☐ |
-| **Getting music in** | | | | |
-| Add files and tracks by hand | 3.2 | ☐ | ☐ | ☐ |
-| YouTube import, album finder, missing audio with progress | plugin | ☐ | ☐ | ☐ |
-| Backup, restore, library as files | 3.3 | ☐ | ☐ | ☐ |
-| **App** | | | | |
-| Six styles, colours, light and dark, wallpaper, interface size | 3.1 on | ☐ | ☐ | ☐ |
-| Page order and layouts | 3.3 | ☐ | ☐ | ☐ |
-| The dock: hold it (or Settings) to choose its pages and their order | 3.1 | ☐ | ☑ | ☐ |
-| Pairing by code, link and QR; address list | 3.1 | ☐ | ☐ | ☐ |
-| Welcome tour | 3.3 | ☐ | ☐ | ☐ |
-| Plugins page, guides, self-update | 3.3 | ☐ | ☐ | ☐ |
-| Server settings: health, storage, relay, update, speed test | 3.3 | ☐ | ☐ | ☐ |
-| Server on this device: install, start, stop | 3.3 | ☐ | ☐ | ☐ |
-| Cloudflare Access service token | 3.1 | ☐ | ☐ | ☐ |
-| Sync: changes waiting, offline and error states, sync now | 3.1 | ☐ | ☐ | ☐ |
-| Extra looks and newer themes without an app update | 3.3 | ☐ | ☐ | ☐ |
-| Settings page in the seven groups, with search | 3.1 | ☐ | ☐ | ☐ |
-| Bitrate shown in song lists | 3.1 | ☐ | ☐ | ☐ |
-| **One platform only** | | | | |
-| Car: Android Auto browsing, voice, TurboDroid Auto hooks, hiding the own player there | 3.1 | ☐ | n/a | n/a |
-| TurboDroid Auto hooks in detail: play/pause/next/previous, play a song, album, playlist or artist by name, what is playing, library summary for Gemini (opt-in there) | 3.1 | ☐ | n/a | n/a |
-| Vibration feedback | 3.1 | ☐ | n/a | n/a |
-| Taking the Electron app's place: settings, updates, way back | 4 | n/a | ☑ | n/a |
-| Discord, tray, window frame, connecting to a server on the same computer | 4 | n/a | ☐ | n/a |
-| OBS and KDE now-playing widgets (served by the node) | 5 | n/a | ☐ | ☐ |
+- **Described**: `core` means the shared Rust code says what is there and both apps draw that; `by hand` means each app decides for itself, which is how they drift apart; `—` means no native app has it.
+- **missing**, **partly**, **built** (there and through its checks, nobody has used it for real), **used**. The build knows what is described and what is drawn. How well it works, and whether somebody used it, is still a person's word, given in `parity.rs`.
+- When a feature is added anywhere, add its row here and its line there in the same commit.
+
+<!-- parity: written by a test, from here -->
+
+76 features. Phone: 0 used, 29 built, 8 partly, 36 missing. Desktop: 5 used, 8 built, 15 partly, 45 missing. Described by the core: 1, partly: 4, drawn by hand in each app: 36.
+
+| What the core describes | Phone | Desktop |
+|---|---|---|
+| Place in the dock: Home | yes | missing |
+| Place in the dock: Library | yes | yes |
+| Place in the dock: Albums | yes | yes |
+| Place in the dock: Artists | yes | missing |
+| Place in the dock: Tracks | yes | yes |
+| Place in the dock: Singles | yes | missing |
+| Place in the dock: Eras | yes | missing |
+| Place in the dock: Playlists | yes | missing |
+| Place in the dock: Queue | missing | yes |
+| Place in the dock: Settings | yes | yes |
+| Own page: album | yes | yes |
+| Own page: artist | yes | missing |
+| Own page: era | yes | missing |
+| Own page: playlist | yes | missing |
+| In a menu: Play | yes | yes |
+| In a menu: Shuffle | yes | yes |
+| In a menu: PlayLast | yes | yes |
+| In a menu: PlayNext | yes | yes |
+| In a menu: Keep | yes | missing |
+| In a menu: Drop | yes | missing |
+| In a menu: ThumbUp | yes | yes |
+| In a menu: ThumbDown | yes | yes |
+| In a menu: Remember | yes | yes |
+| In a menu: Forget | yes | yes |
+| In a menu: Go | yes | yes |
+| In a menu: Info | yes | missing |
+| In a menu: Web | missing | yes |
+| In a menu: Unqueue | yes | yes |
+| In a menu: Timing | yes | missing |
+
+<!-- parity: to here -->
+
+| Feature | Step | Described | Phone | Desktop | Browser |
+|---|---|---|---|---|---|
+| **Library** | | | | | |
+| Albums, Artists, Eras, Tracks, Singles lists with search chips, sort, covers/list | 3.1 | by hand | built | partly | ☐ |
+| Album page: releases, discs, cover pool, credits, vault, suggestions | 3.1 | by hand | partly | partly | ☐ |
+| Artist page, era timeline, similar artists | 3.1 | by hand | partly | missing | ☐ |
+| Search across everything | 3.1 | by hand | built | partly | ☐ |
+| Search filters: artist, album, era, genre, tag, has, before, after, rating | 3.1 | by hand | built | missing | ☐ |
+| What lists leave out (hidden, never imported, vault) and the switch that shows it (rule: `library::left_out`) | 3.1 | by hand | built | partly | ☐ |
+| Era page | 3.1 | by hand | built | missing | ☐ |
+| Playlists that fill themselves from the thumbs | 3.1 | by hand | built | missing | ☐ |
+| Song info | 3.1 | by hand | built | missing | ☐ |
+| Playlists: songs or albums, mosaics, notes on entries, reordering | 3.1 | by hand | partly | missing | ☐ |
+| Playlists synced with Spotify | plugin | — | missing | missing | ☐ |
+| Merging playlists into one another | 3.2 | — | missing | missing | ☐ |
+| Order an album's songs by preference | 3.2 | — | missing | missing | ☐ |
+| Editors for every entity, paste and re-read credits | 3.2 | — | missing | missing | ☐ |
+| Merging tracks, albums, artists and releases; duplicates; other versions and pre-releases | 3.2 | — | missing | missing | ☐ |
+| Select many, right-click and long-press menus, menu defaults | 3.2 | partly | partly | partly | ☐ |
+| Library health: gaps, dates, links, dead videos, audio check | 3.2 | — | missing | missing | ☐ |
+| Notes with categories, journal with moods and pins | 3.2 | — | missing | missing | ☐ |
+| Hidden items, aliases, genres, roles, release names, default images | 3.2 | — | missing | missing | ☐ |
+| Cover pool: every picture kept, one locked as the cover | 3.2 | — | missing | missing | ☐ |
+| Release editor: disc names, default release, moving a release to its own album | 3.2 | — | missing | missing | ☐ |
+| Loose links between versions of a song, own title per album entry | 3.2 | — | missing | missing | ☐ |
+| Clean up loose singles; delete an album or songs with a choice of what goes along | 3.2 | — | missing | missing | ☐ |
+| **Playback** | | | | | |
+| Play, pause, seek, volume, spinner while loading, next song fetched early | 3.1 | by hand | built | built | ☐ |
+| Queue: play next, play last, reorder, set-aside lineups, mini queue | 3.1 | partly | built | built | ☐ |
+| Playback rules, shuffle that keeps pairs together | 3.1 | by hand | built | built | ☐ |
+| Crossfade, with per-pair length, position and shape | 3.3 | by hand | missing | partly | ☐ |
+| Ten-band equaliser and presets | 3.3 | by hand | missing | built | ☐ |
+| Now playing, synced lyrics | 3.1 | by hand | built | built | ☐ |
+| Media keys, lock screen, notification, Bluetooth | 3.1 | by hand | built | built | ☐ |
+| Pick up where you left off after a restart | 3.1 | by hand | built | built | ☐ |
+| Lyrics: scroll away and back, tap a line, untimed lyrics, timing correction | 3.1 | by hand | built | partly | ☐ |
+| Offline quality (original to 64 kbps), saved copy or stream | 3.1 | by hand | built | missing | ☐ |
+| Playing from search: only that song, or all results | 3.1 | by hand | built | partly | ☐ |
+| A new list replaces the waiting one or sets it aside | 3.1 | by hand | built | partly | ☐ |
+| Offline copies and storage limit | 3.1 | by hand | built | missing | ☐ |
+| Play on a device: pull, push, both, remote control | 3.3 | — | missing | missing | ☐ |
+| Spotify devices and Soloist | plugin | — | missing | missing | ☐ |
+| **Home** | | | | | |
+| Plays go into the listening history, also after being offline or a crash | 3.1 | by hand | built | **used** | ☐ |
+| Pick up where you left off, recently played, latest additions | 3.1 | by hand | built | missing | ☐ |
+| Something new, rediscover, on this day, the last 30 days | 3.3 | — | missing | missing | ☐ |
+| Recap announcements, dismissed on every device | 3.3 | — | missing | missing | ☐ |
+| **Ranking** | | | | | |
+| Head to head with previews, swipes and keys | 3.2 | — | missing | missing | ☐ |
+| Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check | 3.2 | — | missing | missing | ☐ |
+| Choosing which part of the ranking to compare | 3.2 | — | missing | missing | ☐ |
+| Home page questions, stretched rating | 3.2 | — | missing | missing | ☐ |
+| Thumbs and memories: on the player bar, in its song menu, in the full-screen player | 3.2 | partly | built | **used** | ☐ |
+| Taking back the last thumb or memory (desktop: Ctrl+Z) | 3.2 | by hand | built | **used** | ☐ |
+| How votes become ratings: preference fit or Elo | 3.2 | — | missing | missing | ☐ |
+| One-handed Rank, only songs with audio | 3.2 | — | missing | missing | ☐ |
+| **Looking back** | | | | | |
+| Stats: Overview, Top, Activity, History, Library; stats for one item | 3.3 | — | missing | missing | ☐ |
+| Weekly and monthly recaps, Wrapped, share cards | 3.3 | — | missing | missing | ☐ |
+| Discover: For you, Genres and decades, Unfinished albums, Artists like yours | 3.3 | — | missing | missing | ☐ |
+| Spotify history import, export and manager | 3.3 | — | missing | missing | ☐ |
+| **Getting music in** | | | | | |
+| Add files and tracks by hand | 3.2 | — | missing | missing | ☐ |
+| YouTube import, album finder, missing audio with progress | plugin | — | missing | missing | ☐ |
+| Backup, restore, library as files | 3.3 | — | missing | missing | ☐ |
+| **App** | | | | | |
+| Six styles, colours, light and dark, wallpaper, interface size | 3.1 on | by hand | partly | partly | ☐ |
+| Page order and layouts | 3.3 | partly | partly | partly | ☐ |
+| The dock: hold it (or Settings) to choose its pages and their order | 3.1 | core | built | **used** | ☐ |
+| Pairing by code, link and QR; address list | 3.1 | by hand | partly | partly | ☐ |
+| Welcome tour | 3.3 | — | missing | missing | ☐ |
+| Plugins page, guides, self-update | 3.3 | by hand | missing | partly | ☐ |
+| Server settings: health, storage, relay, update, speed test | 3.3 | — | missing | missing | ☐ |
+| Server on this device: install, start, stop | 3.3 | — | missing | missing | ☐ |
+| Cloudflare Access service token | 3.1 | by hand | built | built | ☐ |
+| Sync: changes waiting, offline and error states, sync now | 3.1 | by hand | built | partly | ☐ |
+| Extra looks and newer themes without an app update | 3.3 | — | missing | missing | ☐ |
+| Settings page in the seven groups, with search | 3.1 | by hand | partly | partly | ☐ |
+| Bitrate shown in song lists | 3.1 | by hand | built | missing | ☐ |
+| **One platform only** | | | | | |
+| Car: Android Auto browsing, voice, TurboDroid Auto hooks, hiding the own player there | 3.1 | by hand | built | n/a | n/a |
+| TurboDroid Auto hooks in detail: play/pause/next/previous, play a song, album, playlist or artist by name, what is playing, library summary for Gemini (opt-in there) | 3.1 | by hand | built | n/a | n/a |
+| Vibration feedback | 3.1 | by hand | built | n/a | n/a |
+| Taking the Electron app's place: settings, updates, way back | 4 | by hand | n/a | **used** | n/a |
+| Discord, tray, window frame, connecting to a server on the same computer | 4 | — | n/a | missing | n/a |
+| OBS and KDE now-playing widgets (served by the node) | 5 | — | n/a | missing | ☐ |
 
 The list was made by reading the code (completed 2026-12-25 from every page, menu and setting of the web client), not by using every screen. Before a platform is called finished, walk through the old app beside it.
 

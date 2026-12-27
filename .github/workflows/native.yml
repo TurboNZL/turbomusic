@@ -4,7 +4,7 @@ name: Native core
 on:
   push:
     branches: [main]
-    paths: ['native/**', 'packages/core/test/*.json', 'apps/web/src/core/**', 'scripts/build-core.sh', '.github/workflows/native.yml']
+    paths: ['native/**', 'docs/development/NATIVE_PLAN.md', 'apps/phone/app/src/main/kotlin/app/turbomusic/core/Names.kt', 'packages/core/test/*.json', 'apps/web/src/core/**', 'scripts/build-core.sh', '.github/workflows/native.yml']
   workflow_dispatch:
 permissions:
   contents: read

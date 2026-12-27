@@ -32,28 +32,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.turbomusic.Prefs
 import app.turbomusic.R
+import app.turbomusic.core.*
 import turbonzl.kit.*
 import kotlin.math.roundToInt
 
-/** Everything that can be in the dock: the library as one page, any list of it on its own, and the rest. */
-val PAGES = listOf(
-    "home" to DockItem(R.drawable.ic_house, "Home"), "library" to DockItem(R.drawable.ic_library, "Library"),
-    "albums" to DockItem(R.drawable.ic_disc_3, "Albums"), "artists" to DockItem(R.drawable.ic_user, "Artists"), "songs" to DockItem(R.drawable.ic_music, "Songs"),
-    "singles" to DockItem(R.drawable.ic_disc, "Singles"), "eras" to DockItem(R.drawable.ic_clock, "Eras"), "playlists" to DockItem(R.drawable.ic_list_music, "Playlists"),
-    "settings" to DockItem(R.drawable.ic_settings, "Settings"),
-)
-/** More than this and the names no longer fit. */
-const val MOST = 5
-private fun music(page: String) = page == "library" || page in LISTS
+/** A page that can be in the dock. Which there are, their names and the rules of the dock are the core's (native/client, places.rs). */
+class DockPlace(val id: String, val label: String, val icon: Icon, val list: Boolean)
+val PAGES: List<DockPlace> by lazy { Core.list("places")!!.each { DockPlace(it.optString("id"), it.optString("label"), Icon.valueOf(it.optString("icon")), it.optBoolean("list")) } }
+/** the lists of the library, in the order of its row */
+val LISTS: List<String> by lazy { PAGES.filter { it.list }.map { it.id } }
+fun listName(l: String) = PAGES.first { it.id == l }.label
 
-/** The dock as it is set, without what is unknown. The settings and one way to the music are always in it. */
-fun dock(set: String = Prefs.dock): List<String> {
-    val v = set.split(' ').filter { s -> PAGES.any { it.first == s } }.distinct().toMutableList()
-    if (v.none(::music)) v.add(minOf(1, v.size), "library")
-    if ("settings" !in v) v.add("settings")
-    while (v.size > MOST) v.removeAt(v.indexOfLast { it != "settings" && !(music(it) && v.count(::music) == 1) })
-    return v
-}
+private val known = HashMap<String, List<String>>()
+private fun asked(set: String, vararg more: Pair<String, Any?>) = Core.list("dock", json("set" to set.split(' '), *more))!!.texts()
+/** The dock as it is set. */
+fun dock(set: String = Prefs.dock): List<String> = known.getOrPut(set) { asked(set) }
 
 /** A finger that rests on it opens `then`; what lies below no longer gets that finger. */
 @Composable
@@ -81,31 +74,31 @@ fun DockSheet(store: Store) = Sheet({ store.docking = false }, "Dock") {
     val feel = LocalHapticFeedback.current
     val high = 54.dp
     val step = with(LocalDensity.current) { high.toPx() }
-    val on = dock()
-    val all = on + PAGES.map { it.first }.filter { it !in on }
+    val set = Prefs.dock
+    val all = remember(set) { Core.list("dock.choices", json("set" to set.split(' ')))!!.each { it } }
+    val on = all.count { it.optBoolean("on") }
     var held by remember { mutableStateOf<String?>(null) }
     var y by remember { mutableFloatStateOf(0f) }
-    fun move(page: String, to: Int) { val now = dock(); if (to in now.indices && now.indexOf(page) != to) { Prefs.dock = now.toMutableList().apply { remove(page); add(to, page) }.joinToString(" "); feel.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
+    fun move(page: String, to: Int) { val now = dock(); if (to in now.indices && now.indexOf(page) != to) { Prefs.dock = asked(Prefs.dock, "do" to "shift", "id" to page, "to" to to).joinToString(" "); feel.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
     val list = remember { Grips() }
     Box(Modifier.fillMaxWidth().height(high * all.size).grips(list)) {
-        for ((id, page) in PAGES) key(id) {
-            val at = all.indexOf(id)
-            val chosen = at < on.size
-            val fixed = id == "settings" || (chosen && music(id) && on.count(::music) == 1)
-            val full = !chosen && on.size >= MOST
+        for (page in PAGES.filter { p -> all.any { it.optString("id") == p.id } }) key(page.id) {
+            val id = page.id
+            val at = all.indexOfFirst { it.optString("id") == id }
+            val (chosen, fixed, full) = listOf("on", "fixed", "full").map { all[at].optBoolean(it) }
             val mine = held == id
             val rest = remember { Animatable(at * step) }
             LaunchedEffect(at, mine) { if (mine) return@LaunchedEffect; rest.animateTo(at * step, spring(dampingRatio = 0.75f, stiffness = 500f)) }
             val shape = RoundedCornerShape(minOf(LocalLook.current.card, 16.dp))
             Row(Modifier.zIndex(if (mine) 1f else 0f).graphicsLayer { translationY = if (mine) y else rest.value }.fillMaxWidth().height(high).clip(shape).then(if (mine) Modifier.background(p.raised, shape) else Modifier)
-                .toggleable(chosen, enabled = !fixed && !full, role = Role.Checkbox) { yes -> Prefs.dock = (if (yes) on.toMutableList().apply { add(if (last() == "settings") size - 1 else size, id) } else on - id).joinToString(" ") }
+                .toggleable(chosen, enabled = !fixed && !full, role = Role.Checkbox) { Prefs.dock = asked(Prefs.dock, "do" to "flip", "id" to id).joinToString(" ") }
                 .then(if (!chosen) Modifier else Modifier.semantics { customActions = listOfNotNull(
-                    if (at > 0) CustomAccessibilityAction("Move up") { move(id, at - 1); true } else null, if (at < on.lastIndex) CustomAccessibilityAction("Move down") { move(id, at + 1); true } else null) })
+                    if (at > 0) CustomAccessibilityAction("Move up") { move(id, at - 1); true } else null, if (at < on - 1) CustomAccessibilityAction("Move down") { move(id, at + 1); true } else null) })
                 .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val ink = if (chosen) p.fg else p.muted
                 val dim = if (full) 0.45f else 1f
-                Glyph(page.icon, null, Modifier.alpha(dim).size(22.dp), ink)
+                Glyph(page.icon.drawable, null, Modifier.alpha(dim).size(22.dp), ink)
                 Text(page.label, Modifier.alpha(dim).weight(1f), style = MaterialTheme.typography.bodyLarge, color = ink)
                 if (chosen) {
                     Glyph(R.drawable.ic_check, null, Modifier.size(20.dp), if (fixed) p.muted else p.accent)
@@ -120,7 +113,7 @@ fun DockSheet(store: Store) = Sheet({ store.docking = false }, "Dock") {
             LaunchedEffect(mine) { if (mine) snapshotFlow { y }.collect { rest.snapTo(it) } }
         }
     }
-    if (on.size >= MOST) Small("The dock has room for five. Take one out to put another in.")
+    if (all.any { it.optBoolean("full") }) Small("The dock has room for five. Take one out to put another in.")
     Spacer(Modifier.height(16.dp))
     }
 }

@@ -41,34 +41,52 @@ import androidx.compose.ui.unit.sp
 import app.turbomusic.Prefs
 import app.turbomusic.R
 import app.turbomusic.play.Deck
-import app.turbomusic.core.json
+import app.turbomusic.core.*
 import org.json.JSONObject
 import turbonzl.kit.*
 
 // The parts every page is made of. The same thing is drawn by the same part everywhere, and answers to the same hand.
 
-/** Thumbs are only for the song that is on; memories are in every song's menu, unless the page has buttons for them. */
+/** The core's names of the icons, as this app has them. */
+val Icon.drawable: Int get() = when (this) {
+    Icon.House -> R.drawable.ic_house; Icon.Library -> R.drawable.ic_library; Icon.Disc3 -> R.drawable.ic_disc_3; Icon.Disc -> R.drawable.ic_disc; Icon.User -> R.drawable.ic_user; Icon.Music -> R.drawable.ic_music
+    Icon.Clock -> R.drawable.ic_clock; Icon.ListMusic -> R.drawable.ic_list_music; Icon.ListOrdered -> R.drawable.ic_list_ordered; Icon.Settings -> R.drawable.ic_settings; Icon.Play -> R.drawable.ic_play
+    Icon.Shuffle -> R.drawable.ic_shuffle; Icon.ListEnd -> R.drawable.ic_list_end; Icon.ListStart -> R.drawable.ic_list_start; Icon.ArrowDownToLine -> R.drawable.ic_arrow_down_to_line; Icon.Trash2 -> R.drawable.ic_trash_2
+    Icon.ThumbsUp -> R.drawable.ic_thumbs_up; Icon.ThumbsDown -> R.drawable.ic_thumbs_down; Icon.Plus -> R.drawable.ic_plus; Icon.Minus -> R.drawable.ic_minus; Icon.Info -> R.drawable.ic_info
+    Icon.ExternalLink -> R.drawable.ic_external_link; Icon.X -> R.drawable.ic_x; Icon.Timer -> R.drawable.ic_timer
+}
+
+/** Which marks have no buttons in sight and so are in the menu. */
 enum class Marks { NONE, MEMORIES, ALL }
 
-/** What can be done to a thing: the same menu in every list, on its own page and in the player. The first group is about playing. */
-fun menuOf(store: Store, i: Item, from: JSONObject? = null, first: List<MenuItem> = emptyList(), marks: Marks = Marks.MEMORIES): List<MenuItem> = buildList {
-    addAll(first)
-    if (i.plays) {
-        add(MenuItem("Play", group = first.isNotEmpty(), icon = R.drawable.ic_play) { store.play(i, from) })
-        if (i.kind != "song") add(MenuItem("Shuffle", icon = R.drawable.ic_shuffle) { store.play(i, shuffle = true) })
-        add(MenuItem("Play next", icon = R.drawable.ic_list_start) { store.next(i, from) })
-        add(MenuItem("Play last", icon = R.drawable.ic_list_end) { store.last(i, from) })
-        if (i.kind != "artist" && i.kind != "era") add(if (i.kept) MenuItem("Remove from this phone", group = true, icon = R.drawable.ic_trash_2) { store.keep(i, false) } else MenuItem("Keep on this phone", group = true, icon = R.drawable.ic_arrow_down_to_line) { store.keep(i, true) })
-    }
-    if (i.kind == "song" && marks != Marks.NONE) {
-        if (marks == Marks.ALL) { add(MenuItem("Thumbs up", group = true, icon = R.drawable.ic_thumbs_up) { store.thumb(i, true) }); add(MenuItem("Thumbs down", icon = R.drawable.ic_thumbs_down) { store.thumb(i, false) }) }
-        add(MenuItem("Add a memory", group = marks == Marks.MEMORIES, icon = R.drawable.ic_plus) { store.remember(i, true) })
-        if (i.memories > 0) add(MenuItem("Remove a memory", icon = R.drawable.ic_minus) { store.remember(i, false) })
-    }
-    var group = true
-    if (i.kind == "song" && i.albumId != null && store.place != Place("album", i.albumId)) { add(MenuItem("Go to the album", group = group, icon = R.drawable.ic_disc_3) { store.go(Place("album", i.albumId)) }); group = false }
-    for ((id, name) in i.leads.take(4)) if (store.place.key != "artist/$id") { add(MenuItem(if (i.leads.size == 1) "Go to the artist" else name, group = group, icon = R.drawable.ic_user) { store.go(Place("artist", id)) }); group = false }
-    if (i.kind == "song") add(MenuItem("Info", group = group, icon = R.drawable.ic_info) { store.info = i })
+/** What can be done to a thing: the core's menu (native/client, menus.rs), the same in every list, on its own page and in the player. Nothing is added or left out here.
+ *  `from`: the list it was picked in; `queued`: its place in the queue; `buttons`: Play and Shuffle are in sight. */
+fun menuOf(store: Store, i: Item, from: JSONObject? = null, queued: JSONObject? = null, marks: Marks = Marks.MEMORIES, buttons: Boolean = false, player: Boolean = false): List<MenuItem> {
+    val q = json("kind" to i.kind, "id" to i.id, "release" to i.release, "plays" to i.plays, "kept" to i.kept, "memories" to i.memories, "pageKind" to store.place.kind, "pageId" to store.place.id,
+        "marks" to marks.name.lowercase(), "queued" to (queued != null), "buttons" to buttons, "player" to player)
+    return Core.list("menu", q)?.each { m ->
+        val act = m.optJSONObject("act")!!
+        val of = act.optJSONObject("of")!!
+        val deed = Deed.valueOf(act.optString("act"))
+        MenuItem(m.optString("label"), group = m.optBoolean("group"), icon = Icon.valueOf(m.optString("icon")).drawable) { when (deed) {
+            Deed.Play -> store.play(i, from)
+            Deed.Shuffle -> store.play(i, shuffle = true)
+            Deed.PlayLast -> store.last(i, from)
+            Deed.PlayNext -> store.next(i, from)
+            Deed.Keep -> store.keep(i, true)
+            Deed.Drop -> store.keep(i, false)
+            Deed.ThumbUp -> store.thumb(i, true)
+            Deed.ThumbDown -> store.thumb(i, false)
+            Deed.Remember -> store.remember(i, true)
+            Deed.Forget -> store.remember(i, false)
+            Deed.Go -> store.go(Place(of.optString("kind"), of.optString("id")))
+            Deed.Info -> store.info = i
+            Deed.Unqueue -> if (queued != null) Deck.run("queue.remove", queued)
+            Deed.Timing -> store.timing = true
+            // not here yet, so the core does not offer it: see parity.rs
+            Deed.Web -> {}
+        } }
+    }.orEmpty()
 }
 fun open(store: Store, i: Item) { if (i.kind == "song") store.play(i) else store.go(Place(i.kind, i.id)) }
 
@@ -139,10 +157,10 @@ val MARKING = 146.dp
 
 /** The one row of every list. `lead`: a number in place of the picture (an album's songs). `sub` null: what the thing says of itself. */
 @Composable
-fun ListRow(store: Store, i: Item, modifier: Modifier = Modifier, from: JSONObject? = null, numbered: Boolean = false, sub: String? = null, first: List<MenuItem> = emptyList(), end: (@Composable () -> Unit)? = null, press: () -> Unit = { if (from != null && i.kind == "song") store.play(i, from) else open(store, i) }) {
+fun ListRow(store: Store, i: Item, modifier: Modifier = Modifier, from: JSONObject? = null, numbered: Boolean = false, sub: String? = null, queued: JSONObject? = null, end: (@Composable () -> Unit)? = null, press: () -> Unit = { if (from != null && i.kind == "song") store.play(i, from) else open(store, i) }) {
     val p = LocalPalette.current
     val on = i.kind == "song" && Deck.now?.id == i.id
-    val menu = { menuOf(store, i, from, first) }
+    val menu = { menuOf(store, i, from, queued) }
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 14.dp))).handy(menu, i.title, press = press).heightIn(min = 60.dp).padding(start = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val pale = if (i.plays) 1f else 0.45f
         if (numbered) Box(Modifier.width(28.dp).alpha(pale), contentAlignment = Alignment.Center) { if (on) Playing() else Text("${i.n}", style = MaterialTheme.typography.bodyMedium, color = p.muted) }

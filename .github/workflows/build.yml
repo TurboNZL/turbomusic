@@ -114,7 +114,7 @@ jobs:
       - name: Test, build and pack
         working-directory: native
         run: |
-          cargo test --locked --profile desktop -p turbomusic-desktop
+          cargo test --locked --profile desktop -p turbomusic-core -p turbomusic-client -p turbomusic-desktop
           cargo build --locked --profile desktop -p turbomusic-desktop
           [ "$(target/desktop/turbomusic --version | grep -cF "$TM_VERSION")" = 1 ]
           desktop/scripts/pack.sh "$TM_VERSION" deb
