@@ -62,7 +62,7 @@ pub fn shift(set: &[String], room: &Painter, id: &str, to: usize) -> Vec<&'stati
 mod tests {
     use super::*;
     const ALL: &[&str] = &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "queue", "settings"];
-    fn room(places: &'static [&'static str], most: usize) -> Painter { Painter { name: "", places, pages: &[], most, does: |_| true, draws: |_| true, layout: crate::layout::PHONE } }
+    fn room(places: &'static [&'static str], most: usize) -> Painter { Painter { name: "", places, pages: &[], most, shapes: |_| true, does: |_| true, draws: |_| true, layout: crate::layout::PHONE } }
     fn set(s: &str) -> Vec<String> { s.split_whitespace().map(String::from).collect() }
     fn is(s: &str, most: usize) -> String { dock(&set(s), &room(ALL, most)).join(" ") }
     #[test] fn the_dock_keeps_the_settings_and_a_way_to_the_music() {

@@ -34,6 +34,8 @@ pub const THUMB_UP_ON: &str = "#M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A
 pub const THUMB_DOWN: &str = "M17 14V2|M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z";
 pub const THUMB_DOWN_ON: &str = "#M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z";
 pub const PLUS: &str = "M5 12h14|M12 5v14";
+pub const BRAIN: &str = "M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z|M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z|M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4|M17.599 6.5a3 3 0 0 0 .399-1.375|M6.003 5.125A3 3 0 0 0 6.401 6.5|M3.477 10.896a4 4 0 0 1 .585-.396|M19.938 10.5a4 4 0 0 1 .585.396|M6 18a4 4 0 0 1-1.967-.516|M19.967 17.484A4 4 0 0 1 18 18";
+pub const BESIDE: &str = "m9 18 6-6-6-6";
 pub const MINUS: &str = "M5 12h14";
 pub const LIBRARY: &str = "m16 6 4 14|M12 6v14|M8 8v12|M4 4v16";
 pub const DISC: &str = "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z|M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0z";
@@ -52,7 +54,7 @@ pub fn of(i: turbomusic_client::menus::Icon) -> &'static str {
     match i {
         I::House => HOUSE, I::Library => LIBRARY, I::Disc3 => DISC_3, I::Disc => DISC, I::User => USER, I::Music => SONGS, I::Clock => CLOCK, I::ListMusic => LIST_MUSIC, I::ListOrdered => QUEUE, I::Settings => SETTINGS,
         I::Play => PLAY, I::Shuffle => SHUFFLE, I::ListEnd => PLAY_LAST, I::ListStart => PLAY_NEXT, I::ArrowDownToLine => ARROW_DOWN_TO_LINE, I::Trash2 => REMOVE, I::ThumbsUp => THUMB_UP, I::ThumbsDown => THUMB_DOWN,
-        I::Plus => PLUS, I::Minus => MINUS, I::Info => INFO, I::ExternalLink => OUT, I::X => CLOSE, I::Timer => TIMER,
+        I::Plus => PLUS, I::Minus => MINUS, I::Info => INFO, I::ExternalLink => OUT, I::X => CLOSE, I::Timer => TIMER, I::Brain => BRAIN,
     }
 }
 

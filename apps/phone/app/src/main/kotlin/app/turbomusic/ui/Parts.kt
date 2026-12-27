@@ -53,7 +53,7 @@ val Icon.drawable: Int get() = when (this) {
     Icon.Clock -> R.drawable.ic_clock; Icon.ListMusic -> R.drawable.ic_list_music; Icon.ListOrdered -> R.drawable.ic_list_ordered; Icon.Settings -> R.drawable.ic_settings; Icon.Play -> R.drawable.ic_play
     Icon.Shuffle -> R.drawable.ic_shuffle; Icon.ListEnd -> R.drawable.ic_list_end; Icon.ListStart -> R.drawable.ic_list_start; Icon.ArrowDownToLine -> R.drawable.ic_arrow_down_to_line; Icon.Trash2 -> R.drawable.ic_trash_2
     Icon.ThumbsUp -> R.drawable.ic_thumbs_up; Icon.ThumbsDown -> R.drawable.ic_thumbs_down; Icon.Plus -> R.drawable.ic_plus; Icon.Minus -> R.drawable.ic_minus; Icon.Info -> R.drawable.ic_info
-    Icon.ExternalLink -> R.drawable.ic_external_link; Icon.X -> R.drawable.ic_x; Icon.Timer -> R.drawable.ic_timer
+    Icon.ExternalLink -> R.drawable.ic_external_link; Icon.X -> R.drawable.ic_x; Icon.Timer -> R.drawable.ic_timer; Icon.Brain -> R.drawable.ic_brain
 }
 
 /** Which marks have no buttons in sight and so are in the menu. */

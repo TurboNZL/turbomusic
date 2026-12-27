@@ -2,11 +2,11 @@
 //! quietly missing on another. When an app learns something, its line here changes in the same commit.
 
 use crate::layout::{self, Layout};
-use crate::menus::{Deed, Feature, Part};
+use crate::menus::{Deed, Feature, Part, Shape};
 
 /// `places`: what its dock can hold; `pages`: things that have a page of their own; `most`: how many places fit in its dock.
 #[derive(Clone, Copy)]
-pub struct Painter { pub name: &'static str, pub places: &'static [&'static str], pub pages: &'static [&'static str], pub most: usize, pub does: fn(Deed) -> bool, /** which parts of a page it can draw */ pub draws: fn(Part) -> bool, /** where each page has what it offers */ pub layout: Layout }
+pub struct Painter { pub name: &'static str, pub places: &'static [&'static str], pub pages: &'static [&'static str], pub most: usize, pub does: fn(Deed) -> bool, /** what its menus can draw besides plain lines */ pub shapes: fn(Shape) -> bool, /** which parts of a page it can draw */ pub draws: fn(Part) -> bool, /** where each page has what it offers */ pub layout: Layout }
 
 pub const PHONE: Painter = Painter {
     name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
@@ -14,6 +14,8 @@ pub const PHONE: Painter = Painter {
         Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume => true,
         Deed::Web => false,
     },
+    // the kit's menu has them as soon as the shared kit does
+    shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => false },
     draws: |p| match p { Part::Resume | Part::Shelf | Part::Blank => true },
     layout: layout::PHONE,
 };
@@ -23,6 +25,7 @@ pub const DESKTOP: Painter = Painter {
         Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Web | Deed::Unqueue | Deed::Resume => true,
         Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => false,
     },
+    shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => true },
     draws: |p| match p { Part::Resume | Part::Shelf | Part::Blank => true },
     layout: layout::DESKTOP,
 };
@@ -150,6 +153,7 @@ mod tests {
         for p in PLACES { s += &format!("| Place in the dock: {} | {} | {} |\n", p.label, yes(PHONE.places.contains(&p.id)), yes(DESKTOP.places.contains(&p.id))); }
         for k in ["album", "artist", "era", "playlist"] { s += &format!("| Own page: {k} | {} | {} |\n", yes(PHONE.pages.contains(&k)), yes(DESKTOP.pages.contains(&k))); }
         for d in Deed::ALL { s += &format!("| What can be done: {} | {} | {} |\n", d.name(), yes((PHONE.does)(*d)), yes((DESKTOP.does)(*d))); }
+        for p in Shape::ALL { s += &format!("| In a menu: {} | {} | {} |\n", p.name().to_lowercase(), yes((PHONE.shapes)(*p)), yes((DESKTOP.shapes)(*p))); }
         for p in Part::ALL { s += &format!("| Part of a page: {} | {} | {} |\n", p.name(), yes((PHONE.draws)(*p)), yes((DESKTOP.draws)(*p))); }
         s += "\n| What a page offers | Phone | Desktop |\n|---|---|---|\n";
         let at = |l: &Layout, f: Feature| [("", l.home), ("", l.player)].iter().flat_map(|p| p.1).filter(|s| s.1.contains(&f)).map(|s| s.0).next().map_or_else(|| l.left.iter().find(|x| x.0 == f).and_then(|x| x.1).map_or("missing".into(), |why| format!("no: {why}")), str::to_owned);

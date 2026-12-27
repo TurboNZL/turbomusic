@@ -9,7 +9,7 @@ mod full;
 use crate::app::{App, Part, clock, day};
 use crate::dock::{self, Dock, Tab};
 use crate::eq;
-use crate::goo::Goo;
+use crate::goo::{Goo, Side};
 use crate::icons as ic;
 use crate::kit::{self, Glass, GooShape, Kit, Palette, Spring, blend, see, white};
 use crate::player::Heard;
@@ -18,47 +18,71 @@ use egui::{Align2, Color32, Context, CornerRadius, Id, Order, Pos2, Rect, Respon
 use std::sync::Arc;
 use turbomusic_client::net::Server;
 use turbomusic_client::home::Section;
-use turbomusic_client::menus::{self, Asked, Deed, Marks, Part as Piece};
+use turbomusic_client::menus::{self, Asked, Deed, Marks, MenuItem, Part as Piece, Shape};
 use turbomusic_client::parity::DESKTOP;
 use turbomusic_client::places::{self as chosen, place};
 use turbomusic_client::{pages, times};
 use turbomusic_core::queue::Source;
 
 #[derive(Clone)]
-pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool), Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str), /** a song, from there on, and whether the player still has it */ Resume(String, f64, bool) }
+pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool, /** mixed first */ bool), /** the switch in a list's menu */ Shuffle, Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str), /** a song, from there on, and whether the player still has it */ Resume(String, f64, bool) }
+/// What a line of a menu is besides a plain one. The switch and the counter leave the menu open, and it is asked for again after them.
 #[derive(Clone)]
-pub struct Item { label: String, icon: Option<&'static str>, on: bool, act: Act }
-fn item(label: &str, icon: &'static str, act: Act) -> Item { Item { label: label.into(), icon: Some(icon), on: false, act } }
+enum Look { Row, Switch(Arc<Topic>), Counter(Arc<Topic>, i64), Group(Vec<Item>) }
+#[derive(Clone)]
+pub struct Item { label: String, icon: Option<&'static str>, on: bool, act: Act, look: Look }
+impl Item { fn again(&self) -> Option<Arc<Topic>> { match &self.look { Look::Switch(t) | Look::Counter(t, _) => Some(t.clone()), _ => None } } }
+fn item(label: &str, icon: &'static str, act: Act) -> Item { Item { label: label.into(), icon: Some(icon), on: false, act, look: Look::Row } }
+fn choice(label: &str, on: bool, act: Act) -> Item { Item { label: label.into(), icon: None, on, act, look: Look::Row } }
+/// What a menu is about, kept while it is open.
+#[derive(Clone)]
+pub struct Topic { kind: String, id: String, page: (String, String), marks: Marks, queued: bool, buttons: bool, from: Option<(Arc<Vec<String>>, Source)>, at: Option<(Part, usize)> }
 /// The core's menu of a thing. `from`: the list a song stands in, which plays on from there; `at`: its place in the queue.
 fn menu_of(app: &App, q: Asked, from: Option<(&Arc<Vec<String>>, &Source)>, at: Option<(Part, usize)>) -> Vec<Item> {
-    let lib = &app.lib;
-    let album = (q.kind == "album").then(|| lib.album(q.id)).flatten();
-    let ids = || album.map_or_else(|| vec![q.id.to_owned()], |a| a.track_ids.clone());
-    let queue = |first| Act::Queue(ids(), album.map(|a| format!("Album: {}", a.title)), first);
-    let id = q.id.to_owned();
-    let q = match q.kind { "song" => Asked { plays: app.can_play(q.id), memories: app.memories(q.id), ..q }, _ => Asked { plays: ids().iter().any(|i| app.can_play(i)), ..q } };
-    menus::menu(lib, q, &DESKTOP).into_iter().filter_map(|m| {
+    Arc::new(Topic { kind: q.kind.into(), id: q.id.into(), page: (q.page.0.into(), q.page.1.into()), marks: q.marks, queued: q.queued, buttons: q.buttons, from: from.map(|(l, s)| (l.clone(), s.clone())), at }).items(app)
+}
+impl Topic {
+    fn ids(&self, app: &App) -> Vec<String> { (self.kind == "album").then(|| app.lib.album(&self.id)).flatten().map_or_else(|| vec![self.id.clone()], |a| a.track_ids.clone()) }
+    fn items(self: &Arc<Self>, app: &App) -> Vec<Item> {
+        let song = self.kind == "song";
+        let plays = if song { app.can_play(&self.id) } else { self.ids(app).iter().any(|i| app.can_play(i)) };
+        let q = Asked { kind: &self.kind, id: &self.id, page: (&self.page.0, &self.page.1), marks: self.marks, queued: self.queued, buttons: self.buttons, plays, shuffled: app.set.shuffle, memories: if song { app.memories(&self.id) } else { 0 }, ..Default::default() };
+        menus::menu(&app.lib, q, &DESKTOP).into_iter().filter_map(|m| self.item(app, m)).collect()
+    }
+    fn item(self: &Arc<Self>, app: &App, m: MenuItem) -> Option<Item> {
+        let (lib, id) = (&app.lib, self.id.clone());
+        let album = (self.kind == "album").then(|| lib.album(&id)).flatten();
+        let queue = |first| Act::Queue(self.ids(app), album.map(|a| format!("Album: {}", a.title)), first, album.is_some() && app.set.shuffle);
         let act = match m.act.act {
-            Deed::Play if album.is_some() => Act::Album(id.clone(), false),
-            Deed::Play => match from { Some((list, source)) => Act::Song(list.clone(), id.clone(), source.clone()), None => Act::Song(Arc::new(vec![id.clone()]), id.clone(), pages::source_of(lib, "song", &id, None)) },
-            Deed::Shuffle => Act::Album(id.clone(), true),
+            Deed::Play if album.is_some() => Act::Album(id, app.set.shuffle),
+            Deed::Play => match &self.from { Some((list, source)) => Act::Song(list.clone(), id, source.clone()), None => Act::Song(Arc::new(vec![id.clone()]), id.clone(), pages::source_of(lib, "song", &id, None)) },
+            Deed::Shuffle => Act::Shuffle,
             Deed::PlayLast => queue(false), Deed::PlayNext => queue(true),
-            Deed::ThumbUp => Act::Thumb(id.clone(), true), Deed::ThumbDown => Act::Thumb(id.clone(), false),
-            Deed::Remember => Act::Remember(id.clone(), 1), Deed::Forget => Act::Remember(id.clone(), -1),
+            Deed::ThumbUp => Act::Thumb(id, true), Deed::ThumbDown => Act::Thumb(id, false),
+            Deed::Remember => Act::Remember(id, 1), Deed::Forget => Act::Remember(id, -1),
             // albums are the only things with a page here so far, and the core offers no others
             Deed::Go => Act::Open(m.act.of["id"].as_str()?.to_owned()),
             Deed::Web => { app.set.server.as_ref()?; Act::Web(m.act.of["path"].as_str()?.to_owned()) }
-            Deed::Unqueue => { let (p, i) = at?; Act::Drop(p, i) }
-            Deed::Resume => Act::Resume(id.clone(), m.act.of["at"].as_f64().unwrap_or(0.0), m.act.of["held"] == true),
+            Deed::Unqueue => { let (p, i) = self.at?; Act::Drop(p, i) }
+            Deed::Resume => Act::Resume(id, m.act.of["at"].as_f64().unwrap_or(0.0), m.act.of["held"] == true),
             // not here yet: parity.rs says so
             Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => return None,
         };
-        Some(Item { label: m.label, icon: Some(ic::of(m.icon)), on: false, act })
-    }).collect()
+        let look = match m.shape {
+            None => Look::Row,
+            Some(Shape::Switch) => Look::Switch(self.clone()),
+            Some(Shape::Counter) => Look::Counter(self.clone(), m.count),
+            Some(Shape::Group) => Look::Group(m.under.into_iter().filter_map(|u| self.item(app, u)).collect()),
+        };
+        Some(Item { label: m.label, icon: Some(ic::of(m.icon)), on: m.on, act, look })
+    }
 }
-fn choice(label: &str, on: bool, act: Act) -> Item { Item { label: label.into(), icon: None, on, act } }
 
-struct Menu { goo: Goo, worn: Id, face: Option<&'static str>, title: String, items: Vec<Item>, back: Option<Id>, fresh: bool }
+/// What the lines of a menu were asked for in this picture.
+#[derive(Default)]
+struct Told { act: Option<(Act, Option<Arc<Topic>>)>, /** the line under the pointer */ over: Option<usize>, /** a group to open now, and whether from the keyboard */ open: Option<(usize, bool)>, /** back to the line it came from */ back: bool }
+
+struct Menu { goo: Goo, /** a group that is open beside its line */ side: Option<Side>, /** the line under the pointer, and since when */ over: (Option<usize>, f64), /** the first line of the side menu takes the keyboard */ into: bool, worn: Id, face: Option<&'static str>, title: String, items: Vec<Item>, back: Option<Id>, fresh: bool }
 /// what asked for a menu; it opens once everything is drawn
 struct Ask { from: Rect, worn: Id, face: Option<&'static str>, glass: bool, title: String, items: Vec<Item>, keyboard: bool, /** asked for on the sheet, which then stays */ sheet: bool }
 #[derive(Clone, Copy, PartialEq)]
@@ -98,6 +122,75 @@ struct Thing<'a> { kind: &'a str, id: &'a str, title: &'a str, sub: &'a str, cov
 struct Drag { from: usize, grab: f32, y: f32 }
 /// How the queue is laid out: in a column of the page, in a half of the player or on the small sheet, which leaves out the names in its headings.
 struct Lay { r: Rect, head: f32, foot: f32, wide: f32, name: f32, cards: bool, small: bool }
+
+/// The lines of a menu. `left`, `y`: where they start at rest; `ride`: how far the glass has still to go; `shown`: the line whose group is open; `come`: how far each line has come in.
+#[allow(clippy::too_many_arguments)]
+fn rows(ui: &mut Ui, k: &Kit, items: &[Item], name: &'static str, left: f32, y: f32, ride: Vec2, clip: Rect, first: bool, shown: Option<usize>, come: impl Fn(usize) -> f32) -> Told {
+    let mut told = Told::default();
+    let round = k.l.menu - 7.0;
+    for (i, it) in items.iter().enumerate() {
+        let g = come(i);
+        let r = Rect::from_min_size(pos2(left + 7.0, y + i as f32 * ROW), vec2(WIDE - 14.0, ROW));
+        if ui.rect_contains_pointer(r) { told.over = Some(i); }
+        part(ui, r, (name, i), |ui| {
+            ui.set_clip_rect(clip);
+            ui.multiply_opacity(g);
+            let rest = r.translate(ride + vec2(0.0, (1.0 - g) * 6.0));
+            let ink = |ui: &Ui, r: Rect, end: f32| {
+                let mut x = r.left() + 12.0;
+                if let Some(i) = it.icon { ic::draw(ui.painter(), i, Rect::from_center_size(pos2(x + 9.0, r.center().y), Vec2::splat(18.0)), k.p.fg); x += 28.0; }
+                kit::text(ui.painter(), pos2(x, r.center().y), Align2::LEFT_CENTER, &it.label, 15.0, 450.0, k.p.fg, r.right() - end - x);
+            };
+            if let Look::Counter(topic, n) = &it.look {
+                let Act::Remember(id, _) = &it.act else { return };
+                ink(ui, rest, 112.0);
+                let at = |x: f32| pos2(rest.right() - x, rest.center().y);
+                let less = ui.add_enabled_ui(*n > 0, |ui| { if *n < 1 { ui.multiply_opacity(0.4); } kit::key(ui, k, at(88.0), 34.0, ic::MINUS, "Remove a memory", false, true) }).inner;
+                kit::text(ui.painter(), at(54.0), Align2::CENTER_CENTER, &n.to_string(), 15.0, 600.0, k.p.fg, 34.0);
+                let more = kit::key(ui, k, at(20.0), 34.0, ic::PLUS, "Add a memory", false, true);
+                if first && i == 0 { more.request_focus(); }
+                if more.clicked() { told.act = Some((Act::Remember(id.clone(), 1), Some(topic.clone()))); }
+                if less.clicked() { told.act = Some((Act::Remember(id.clone(), -1), Some(topic.clone()))); }
+                return;
+            }
+            let state = matches!(it.look, Look::Switch(_)).then_some(it.on).or(it.icon.is_none().then_some(it.on));
+            let q = kit::named(ui, r, Id::unique((name, i)), &it.label, state, Sense::click());
+            if first && i == 0 { q.request_focus(); }
+            let group = matches!(it.look, Look::Group(_));
+            let s = kit::squeeze(ui, &q, 0.97);
+            let r = Rect::from_center_size(rest.center(), rest.size() * s);
+            if it.on && it.icon.is_none() { kit::fill(ui.painter(), r, round, see(k.p.accent, 0.22)); }
+            let held = kit::ease(ui.ctx(), q.id.with("group"), shown == Some(i), 0.10, 0.18);
+            if held > 0.0 { kit::fill(ui.painter(), r, round, white(0.055 * held)); }
+            kit::glow(ui, k, &q, r, round);
+            ink(ui, r, if matches!(it.look, Look::Switch(_)) { 62.0 } else { 36.0 });
+            let end = pos2(r.right() - 20.0, r.center().y);
+            match &it.look {
+                Look::Switch(_) => {
+                    let on = kit::ease(ui.ctx(), q.id.with("on"), it.on, 0.16, 0.16);
+                    let t = Rect::from_center_size(pos2(r.right() - 31.0, r.center().y), vec2(38.0, 22.0));
+                    kit::fill(ui.painter(), t, 11.0, blend(blend(k.p.surface, k.p.fg, 0.24), k.p.accent, on));
+                    kit::fill(ui.painter(), Rect::from_center_size(pos2(t.left() + 11.0 + 16.0 * on, t.center().y), Vec2::splat(16.0)), 8.0, blend(k.p.fg, k.p.accent_ink, on));
+                }
+                Look::Group(_) => ic::draw(ui.painter(), ic::BESIDE, Rect::from_center_size(end, Vec2::splat(16.0)), k.p.muted),
+                _ => if it.on { ic::draw(ui.painter(), ic::CHECK, Rect::from_center_size(end, Vec2::splat(17.0)), k.p.accent); }
+            }
+            kit::ring(ui, k, &q, r.shrink(3.0), round - 3.0);
+            if q.has_focus() {
+                use egui::{Key, Modifiers};
+                // left and right go in and out of a group, not on to whatever lies there
+                ui.memory_mut(|m| m.set_focus_lock_filter(q.id, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
+                if group && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowRight)) { told.open = Some((i, true)); }
+                if name == "side row" && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowLeft)) { told.back = true; }
+            }
+            if q.clicked() {
+                // a finger cannot rest on a line: for it a press opens the group, for a mouse and the keyboard it does the first thing in it
+                if group && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Touch { .. }))) { told.open = Some((i, false)); } else { told.act = Some((it.act.clone(), it.again())); }
+            }
+        });
+    }
+    told
+}
 
 fn dim(ctx: &Context) -> f32 { ctx.data(|d| d.get_temp(Id::unique("dim"))).unwrap_or(1.0) }
 fn layer<R>(ctx: &Context, id: &str, order: Order, r: Rect, f: impl FnOnce(&mut Ui) -> R) -> R {
@@ -250,7 +343,8 @@ impl View {
             Act::Open(id) => { if self.page == Page::Albums { self.words.clear(); } self.open_album(ctx, &id); }
             Act::Album(id, mixed) => app.play_album(&id, None, mixed),
             Act::Song(list, id, source) => app.play_list(&list, Some(&id), source, false),
-            Act::Queue(ids, from, first) => app.enqueue(&ids, from.as_deref(), first),
+            Act::Queue(ids, from, first, mixed) => app.enqueue(&ids, from.as_deref(), first, mixed),
+            Act::Shuffle => app.set.shuffle = !app.set.shuffle,
             Act::Thumb(id, up) => app.thumb(&id, up),
             Act::Remember(id, by) => app.remember(&id, by),
             Act::Order(o, down) if self.page == Page::Songs => { if app.set.song_sort != o { app.set.song_down = down; } app.set.song_sort = o.into(); }
@@ -1281,16 +1375,21 @@ impl View {
             let x = (if a.from.center().x > all.center().x { a.from.right() - WIDE } else { a.from.left() }).clamp(edge, (all.right() - WIDE - edge).max(edge));
             let y = (if down { a.from.bottom() + gap } else { a.from.top() - gap - high }).clamp(all.top() + edge, (all.bottom() - edge - high).max(all.top() + edge));
             let panel = Rect::from_min_size(pos2(x, y), vec2(WIDE, high.min(all.height() - edge * 2.0)));
-            self.menu = Some(Menu { goo: Goo::new(a.from, panel, self.k.l.menu, a.glass), worn: a.worn, face: a.face, title: a.title, items: a.items, back: a.keyboard.then_some(a.worn), fresh: a.keyboard });
+            self.menu = Some(Menu { goo: Goo::new(a.from, panel, self.k.l.menu, a.glass), side: None, over: (None, 0.0), into: false, worn: a.worn, face: a.face, title: a.title, items: a.items, back: a.keyboard.then_some(a.worn), fresh: a.keyboard });
             ctx.request_repaint();
         }
         let Some(mut m) = self.menu.take() else { return };
         if !m.goo.step(kit::dt(ctx)) { if let Some(b) = m.back { ctx.memory_mut(|x| x.request_focus(b)); } ctx.request_repaint(); return; }
+        if m.goo.closing() && let Some(s) = &mut m.side { s.follow(m.goo.menu_rect()); }
+        if let Some(s) = &mut m.side { if !s.step(kit::dt(ctx)) { m.side = None; } else if s.moving() { ctx.request_repaint(); } }
         if m.goo.moving() { ctx.request_repaint(); }
         let k = self.k.clone();
-        glass.goo = Some(GooShape { body: m.goo.tail, menu: m.goo.menu, neck: m.goo.neck, fill: see(k.p.surface, if k.p.dark { 0.40 } else { 0.60 }), bend: m.goo.bend(), loose: m.goo.loose() });
-        let mut chosen = None;
+        // a side menu takes the place of what hung on the button, which is gone by then
+        let (body, neck) = m.side.as_ref().map_or((m.goo.tail, m.goo.neck), |s| (s.blob, s.neck));
+        glass.goo = Some(GooShape { body, menu: m.goo.menu, neck, fill: see(k.p.surface, if k.p.dark { 0.40 } else { 0.60 }), bend: m.goo.bend(), loose: m.goo.loose() });
+        let (mut told, mut beside) = (Told::default(), Told::default());
         let mut out = false;
+        let now = ctx.input(|i| i.time);
         egui::Area::new(Id::unique("menu")).order(Order::Foreground).fixed_pos(all.min).constrain(false).fade_in(false).interactable(!m.goo.closing()).show(ctx, |ui| {
             let layer = ui.layer_id();
             // on its way back it is no longer in the way of anything
@@ -1308,31 +1407,51 @@ impl View {
             let ride = m.goo.ride();
             let mut y = p.top() + 7.0;
             if !m.title.is_empty() { kit::text(ui.painter(), pos2(p.left() + 19.0, y + 16.0) + ride, Align2::LEFT_CENTER, &m.title, 12.0, 550.0, see(k.p.muted, m.goo.row(0)), WIDE - 38.0); y += 32.0; }
-            for (i, it) in m.items.iter().enumerate() {
-                let g = m.goo.row(i);
-                let r = Rect::from_min_size(pos2(p.left() + 7.0, y), vec2(WIDE - 14.0, ROW));
-                y += ROW;
-                let q = kit::named(ui, r, Id::unique(("menu row", i)), &it.label, it.icon.is_none().then_some(it.on), Sense::click());
-                if std::mem::take(&mut m.fresh) { q.request_focus(); }
-                part(ui, r, i, |ui| {
-                    ui.set_clip_rect(m.goo.menu_rect().intersect(all));
-                    ui.multiply_opacity(g);
-                    let s = kit::squeeze(ui, &q, 0.97);
-                    let r = Rect::from_center_size(r.center() + ride + vec2(0.0, (1.0 - g) * 6.0), r.size() * s);
-                    let round = k.l.menu - 7.0;
-                    if it.on { kit::fill(ui.painter(), r, round, see(k.p.accent, 0.22)); }
-                    kit::glow(ui, &k, &q, r, round);
-                    let mut x = r.left() + 12.0;
-                    if let Some(i) = it.icon { ic::draw(ui.painter(), i, Rect::from_center_size(pos2(x + 9.0, r.center().y), Vec2::splat(18.0)), k.p.fg); x += 28.0; }
-                    kit::text(ui.painter(), pos2(x, r.center().y), Align2::LEFT_CENTER, &it.label, 15.0, 450.0, k.p.fg, r.right() - 36.0 - x);
-                    if it.on { ic::draw(ui.painter(), ic::CHECK, Rect::from_center_size(pos2(r.right() - 20.0, r.center().y), Vec2::splat(17.0)), k.p.accent); }
-                    kit::ring(ui, &k, &q, r.shrink(3.0), round - 3.0);
-                });
-                if q.clicked() && !m.goo.closing() { chosen = Some(it.act.clone()); }
+            let first = std::mem::take(&mut m.fresh);
+            let open_side = m.side.as_ref().filter(|s| s.want).map(|s| s.row);
+            told = rows(ui, &k, &m.items, "menu row", p.left(), y, ride, m.goo.menu_rect().intersect(all), first, open_side, |i| m.goo.row(i));
+            if let Some(s) = &m.side && let Some(Item { look: Look::Group(under), .. }) = m.items.get(s.row) {
+                if open && s.want { ui.interact(s.panel, ui.scope_id().with("side panel"), Sense::click()); }
+                let into = std::mem::take(&mut m.into);
+                beside = rows(ui, &k, under, "side row", s.panel.left(), s.panel.top() + 7.0, Vec2::ZERO, s.rect().intersect(all), into, None, |i| s.row(i));
+                // on the way over to it the pointer may cross other lines
+                if ui.rect_contains_pointer(s.panel.expand(8.0)) { told.over = Some(s.row); }
             }
         });
-        if out || chosen.is_some() { m.goo.close(); ctx.request_repaint(); }
+        if !m.goo.closing() {
+            if told.over != m.over.0 { m.over = (told.over, now); }
+            let since = now - m.over.1;
+            let group = |i: usize| matches!(m.items.get(i), Some(Item { look: Look::Group(_), .. }));
+            let shown = m.side.as_ref().filter(|s| s.want).map(|s| s.row);
+            // the pointer rests on a line: its group opens, or another line's closes
+            let rests = m.over.0.filter(|i| shown != Some(*i)).filter(|i| if since >= if shown.is_some() { 0.22 } else { 0.12 } { true } else { if group(*i) || shown.is_some() { ctx.request_repaint(); } false });
+            let ask = told.open.or(rests.filter(|i| group(*i) && !m.goo.moving()).map(|i| (i, false)));
+            if let Some((i, keyboard)) = ask {
+                match &mut m.side {
+                    Some(s) if s.row == i => { s.want = true; m.into |= keyboard; }
+                    // one at a time: the other goes in first
+                    Some(s) => { s.want = false; ctx.request_repaint(); }
+                    None => if let Look::Group(under) = &m.items[i].look {
+                        let p = m.goo.panel;
+                        let line = Rect::from_min_size(pos2(p.left(), p.top() + 7.0 + if m.title.is_empty() { 0.0 } else { 32.0 } + i as f32 * ROW), vec2(WIDE, ROW));
+                        let high = 14.0 + under.len() as f32 * ROW;
+                        let x = if p.right() + 6.0 + WIDE <= all.right() - 10.0 || p.left() < WIDE + 16.0 { p.right() + 6.0 } else { p.left() - 6.0 - WIDE };
+                        let y = (line.top() - 7.0).min(all.bottom() - 10.0 - high).max(all.top() + 10.0);
+                        m.side = Some(Side::new(i, line, Rect::from_min_size(pos2(x, y), vec2(WIDE, high)), k.l.menu));
+                        m.into = keyboard;
+                        ctx.request_repaint();
+                    }
+                }
+            } else if beside.back && let Some(s) = &mut m.side { s.want = false; ctx.memory_mut(|x| x.request_focus(Id::unique(("menu row", s.row)))); }
+            else if rests.is_some() && let Some(s) = &mut m.side { s.want = false; ctx.request_repaint(); }
+        }
+        let chosen = beside.act.or(told.act).filter(|_| !m.goo.closing());
+        if out || chosen.as_ref().is_some_and(|c| c.1.is_none()) { m.goo.close(); ctx.request_repaint(); }
+        if let Some((a, again)) = chosen {
+            self.act(ctx, app, a);
+            // the switch and the counter stay, and the lines follow them
+            if let Some(t) = again { m.items = t.items(app); }
+        }
         self.menu = Some(m);
-        if let Some(a) = chosen { self.act(ctx, app, a); }
     }
 }

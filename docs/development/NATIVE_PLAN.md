@@ -404,6 +404,9 @@ From the pages, settings and server routes in the code. **The build writes the c
 | What can be done: Unqueue | yes | yes |
 | What can be done: Timing | yes | missing |
 | What can be done: Resume | yes | yes |
+| In a menu: switch | missing | yes |
+| In a menu: counter | missing | yes |
+| In a menu: group | missing | yes |
 | Part of a page: Resume | yes | yes |
 | Part of a page: Shelf | yes | yes |
 | Part of a page: Blank | yes | yes |

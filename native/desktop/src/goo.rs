@@ -103,6 +103,40 @@ impl Goo {
     pub fn menu_rect(&self) -> Rect { Rect::from_center_size(egui::pos2(self.menu.cx, self.menu.cy), egui::vec2(self.menu.hx, self.menu.hy) * 2.0) }
 }
 
+/// A menu beside a line of a menu: the same glass, let out sideways at that line, and drawn in there again.
+pub struct Side { pub row: usize, pub panel: Rect, line: Rect, corner: f32, open: Pull, pub want: bool, hurry: bool, pub blob: Blob, /** as the menu's */ pub neck: [f32; 3], rows: f32 }
+const DRAWN_IN: f32 = 48.0;
+impl Side {
+    /// `line`: the line it belongs to, as wide as the menu; `panel`: where it ends up, to the left or the right of it.
+    pub fn new(row: usize, line: Rect, panel: Rect, corner: f32) -> Side { let mut s = Side { row, panel, line, corner, open: Pull::default(), want: true, hurry: false, blob: Blob::default(), neck: [0.0, 0.0, 1.0], rows: 0.0 }; s.shape(); s }
+    pub fn rect(&self) -> Rect { Rect::from_center_size(egui::pos2(self.blob.cx, self.blob.cy), egui::vec2(self.blob.hx, self.blob.hy) * 2.0) }
+    pub fn row(&self, i: usize) -> f32 { ((self.rows - i as f32 * ROW_GAP) / ROW_FADE).clamp(0.0, 1.0) * smooth(0.55, 0.9, self.open.x) }
+    pub fn moving(&self) -> bool { !self.want || self.open.x < 0.9995 || self.rows < 1.2 }
+    /// The menu itself goes: this one leaves with it, from wherever the menu's edge is by then.
+    pub fn follow(&mut self, menu: Rect) { (self.want, self.hurry) = (false, true); let y = self.line.center().y.clamp(menu.top(), menu.bottom()); self.line = Rect::from_x_y_ranges(menu.x_range(), y - 22.0..=y + 22.0); }
+    /// One picture on. False: it is gone.
+    pub fn step(&mut self, dt: f32) -> bool {
+        let dt = dt.min(1.0 / 15.0);
+        if calm() { if !self.want { return false; } (self.open.x, self.rows) = (1.0, 100.0); }
+        self.open.step(if self.want { 1.0 } else { 0.0 }, if self.want { OPENS * 1.3 } else if self.hurry { DRAWN_IN * 2.0 } else { DRAWN_IN }, dt);
+        if self.want && self.open.x >= 0.9995 { self.open = Pull { x: 1.0, v: 0.0 }; }
+        if self.open.x > ROWS_AT { self.rows += dt * 1.6; }
+        self.shape();
+        self.want || self.open.x > 0.01
+    }
+    fn shape(&mut self) {
+        let (t, l, p) = (self.open.x.clamp(0.0, 1.0), self.line, self.panel);
+        let right = p.center().x > l.center().x;
+        let (way, edge, near) = if right { (1.0, l.right(), p.left()) } else { (-1.0, l.left(), p.right()) };
+        // it starts as a drop inside the menu, where nothing of it is seen
+        let small = (l.height() * 0.32).min(12.0);
+        let (from, to) = (mix(edge - way * (small * 2.0 + 6.0), near, smooth(0.0, 0.7, t)), mix(edge - way * 6.0, near + way * p.width(), t));
+        let (hx, hy) = ((to - from).abs() / 2.0, mix(small, p.height() / 2.0, t));
+        self.blob = Blob { cx: (from + to) / 2.0, cy: mix(l.center().y, p.center().y, t), hx, hy, r: mix(small, self.corner, smooth(0.0, 0.5, t)).min(hx.min(hy)) };
+        self.neck = [30.0 * smooth(0.02, 0.2, t) * (1.0 - smooth(0.6, 0.9, t)), (edge + near) / 2.0, 44.0];
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +160,20 @@ mod tests {
         n = 0;
         while g.step(1.0 / 60.0) { n += 1; assert!(n < 40); }
         assert!((g.menu.cy - 37.0).abs() < 2.0 && (g.menu.hx - 25.0).abs() < 1.0);
+    }
+    #[test] fn a_side_menu_comes_out_of_its_line_and_goes_back() {
+        let line = Rect::from_min_size(Pos2::new(100.0, 200.0), egui::vec2(236.0, 44.0));
+        for panel in [Rect::from_min_size(Pos2::new(342.0, 193.0), egui::vec2(236.0, 102.0)), Rect::from_min_size(Pos2::new(-142.0, 193.0), egui::vec2(236.0, 102.0))] {
+            let mut s = Side::new(1, line, panel, 24.0);
+            assert!(line.contains_rect(s.rect()), "it starts inside its line: {:?}", s.rect());
+            let mut n = 0;
+            while s.moving() { assert!(s.step(1.0 / 60.0)); n += 1; assert!(n < 120); }
+            assert!((s.rect().min - panel.min).length() < 0.01 && (s.rect().max - panel.max).length() < 0.01, "{:?}", s.rect());
+            assert_eq!((s.neck[0], s.row(5)), (0.0, 1.0));
+            s.want = false;
+            n = 0;
+            while s.step(1.0 / 60.0) { n += 1; assert!(n < 30); }
+            assert!(s.rect().height() < 30.0);
+        }
     }
 }

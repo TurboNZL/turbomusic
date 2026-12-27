@@ -237,7 +237,7 @@ impl Engine {
             "dock.choices" => json!(places::choices(&turbomusic_core::js::list(&q["set"]), &PHONE).iter().map(|c| { let mut v = tab(c.tab); (v["on"], v["fixed"], v["full"]) = (json!(c.on), json!(c.fixed), json!(c.full)); v }).collect::<Vec<_>>()),
             "menu" => {
                 let (s, yes) = (|k: &str| q[k].as_str().unwrap_or(""), |k: &str| q[k] == true);
-                json!(menus::menu(&l.lib, menus::Asked { kind: s("kind"), id, release: q["release"].as_str(), plays: yes("plays"), kept: yes("kept"), memories: q["memories"].as_i64().unwrap_or(0), page: (s("pageKind"), s("pageId")), marks: menus::Marks::read(s("marks")), queued: yes("queued"), buttons: yes("buttons"), player: yes("player") }, &PHONE))
+                json!(menus::menu(&l.lib, menus::Asked { kind: s("kind"), id, release: q["release"].as_str(), plays: yes("plays"), kept: yes("kept"), memories: q["memories"].as_i64().unwrap_or(0), page: (s("pageKind"), s("pageId")), marks: menus::Marks::read(s("marks")), queued: yes("queued"), buttons: yes("buttons"), player: yes("player"), shuffled: yes("shuffled") }, &PHONE))
             }
 
             // ---- pages
