@@ -162,6 +162,7 @@ To bring an old library across: `TURBOMUSIC_DATA_DIR=… node --experimental-str
 - **Server:** Settings → Server → **Update server**, or one command ([docs/guides/UPDATING.md](docs/guides/UPDATING.md)).
 - **Desktop and Android apps** update themselves from GitHub releases.
 - **Release flow.** Work is pushed straight to `main`. Each push to `main` runs `build.yml` once (a burst of pushes builds the running one and the newest waiting one), which picks the next version (`v2026.12.N`), builds everything and publishes the release only after every file is attached, so an updater never finds a half-made one. `check.yml` runs the tests, the typechecks and the Android unit tests on the same pushes. Docs-only changes do not release.
+- **The Linux desktop app is moving to a native one** (`native/desktop`, `turbomusic-native-<version>.deb`), offered to `.deb` installs that use a server; see the [desktop guide](docs/guides/DESKTOP_APP.md).
 - **Release files** are named `turbomusic-<version>.<ext>` (`.apk`, `.deb`, `.AppImage`, `.exe`) and `turbomusic-server-<version>.<ext>` (plus a `.tar.gz` for any machine with Node, and an Android server `.apk`). x86_64 is assumed. The update feeds (`latest.yml`, `server.yml`, blockmaps) live on a rolling release called `updates`, not on the numbered ones.
 - The apps use the newest published release. Settings → This app shows the state; a token is only needed if the repository is private.
 

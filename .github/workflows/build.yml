@@ -7,13 +7,13 @@
 #   the ones in between are dropped), so a burst of pushes never builds every commit.
 # - Other branches build nothing (no workers are spent on them). Run workflow builds and releases the current main on demand.
 # - Versions are year.month.counter (2026.12.3; the counter restarts each month). The version is inside the binaries and in latest*.yml.
-# - Changes to only documentation, tests, Blood or the Rust core's source build and release nothing (the core reaches the apps when its built module,
-#   apps/web/src/core, is committed).
+# - Changes to only documentation, tests, Blood or the native phone app's source build and release nothing. The native desktop app for Linux
+#   (native/desktop) is part of every release: Electron .deb installs that may move are offered it (docs/development/NATIVE_PLAN.md, step 4).
 name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'blood/**', '.github/workflows/blood.yml', 'native/**', 'apps/phone/**', 'scripts/phone-icons.mjs', '.github/workflows/native.yml', 'packages/*/test/**', 'apps/web/test/**', 'scripts/build-core.sh', 'scripts/check-core.sh']
+    paths-ignore: ['**.md', 'docs/**', 'blood/**', '.github/workflows/blood.yml', 'native/phone/**', 'native/browser/**', 'apps/phone/**', 'scripts/phone-icons.mjs', '.github/workflows/native.yml', 'packages/*/test/**', 'apps/web/test/**', 'scripts/build-core.sh', 'scripts/check-core.sh']
   workflow_dispatch:
 # Releases one at a time, never cancelled half way (two runs would pick the same next version). A newer waiting run replaces an older waiting one.
 concurrency:
@@ -85,6 +85,45 @@ jobs:
         with:
           name: build-desktop-${{ matrix.id }}
           path: out/*
+          if-no-files-found: error
+          retention-days: ${{ fromJSON(env.KEEP_DAYS) }}
+
+  # the native app for Linux (native/desktop), which takes the Electron app's place on .deb installs
+  native-linux:
+    needs: version
+    name: Native desktop app (Linux)
+    runs-on: ubuntu-22.04 # the older glibc, so that it also starts on older systems
+    timeout-minutes: 60
+    env:
+      TM_NAME: turbomusic
+      TM_TITLE: TurboMusic
+      TM_FILE: turbomusic-native
+      TM_VERSION: ${{ needs.version.outputs.version }}
+      TM_FEED: https://github.com/${{ github.repository }}/releases/download/updates/native-deb-linux.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/target
+          key: native-desktop-${{ hashFiles('native/Cargo.lock') }}-${{ github.run_number }}
+          restore-keys: native-desktop-${{ hashFiles('native/Cargo.lock') }}-
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev pkg-config cmake mesa-vulkan-drivers
+      - name: Test, build and pack
+        working-directory: native
+        run: |
+          cargo test --locked --profile desktop -p turbomusic-desktop
+          cargo build --locked --profile desktop -p turbomusic-desktop
+          [ "$(target/desktop/turbomusic --version | grep -cF "$TM_VERSION")" = 1 ]
+          desktop/scripts/pack.sh "$TM_VERSION" deb
+          desktop/scripts/pack.sh "$TM_VERSION" feed "https://github.com/$GITHUB_REPOSITORY/releases/download/v$TM_VERSION" desktop/out/native-deb-linux.yml
+          cat desktop/out/native-deb-linux.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-native-linux
+          path: native/desktop/out/*
           if-no-files-found: error
           retention-days: ${{ fromJSON(env.KEEP_DAYS) }}
 
@@ -213,7 +252,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [version, desktop, windows-server, android, android-server, server-bundle]
+    needs: [version, desktop, native-linux, windows-server, android, android-server, server-bundle]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -231,9 +270,12 @@ jobs:
           ls -lh files
           VERSION='${{ needs.version.outputs.version }}'
           # an incomplete release would leave the installed apps without an update feed, so refuse rather than publish part of one
-          for f in "turbomusic-$VERSION.apk" "turbomusic-server-$VERSION.apk" latest.yml latest-linux.yml server.yml server-linux.yml "turbomusic-server-$VERSION.tar.gz" "turbomusic-$VERSION.deb" "turbomusic-$VERSION.AppImage" "turbomusic-$VERSION.exe" "turbomusic-server-$VERSION.deb" "turbomusic-server-$VERSION.AppImage" "turbomusic-server-$VERSION.exe"; do
+          for f in "turbomusic-$VERSION.apk" "turbomusic-server-$VERSION.apk" latest.yml latest-linux.yml server.yml server-linux.yml "turbomusic-server-$VERSION.tar.gz" "turbomusic-$VERSION.deb" "turbomusic-$VERSION.AppImage" "turbomusic-native-$VERSION.deb" native-deb-linux.yml "turbomusic-$VERSION.exe" "turbomusic-server-$VERSION.deb" "turbomusic-server-$VERSION.AppImage" "turbomusic-server-$VERSION.exe"; do
             [ -f "files/$f" ] || { echo "missing: $f"; exit 1; }
           done
+          # AppImages of v2026.12.167 look at a list of this name, which has nothing for them, and would never update again
+          [ ! -e files/native-linux.yml ] || { echo "native-linux.yml must not be published"; exit 1; }
+          grep -q "turbomusic-native-$VERSION.deb" files/native-deb-linux.yml || { echo "files/native-deb-linux.yml is not for $VERSION"; exit 1; }
           grep -q "version: $VERSION" files/latest.yml || { echo "files/latest.yml is not version $VERSION"; exit 1; }
       - name: Create the release (this also creates the tag)
         run: |
@@ -260,6 +302,7 @@ jobs:
           gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes "Commit ${GITHUB_SHA::7}.
 
           **turbomusic**: the app (.apk Android, .deb or .AppImage Linux, .exe Windows installer). It can add the server itself from the welcome tour or Settings.
+          **turbomusic-native**: the new app for Linux (.deb), for use with a server. .deb installs that are connected to a server, have sent everything and run no server themselves are offered it as their update; server, look, volume and equaliser come along, songs kept offline do not. Not in it yet: ranking, stats, playlists, notes, editing, imports, offline songs, Discord. The browser version has them all, and installing turbomusic-$VERSION.deb brings the old app back as it was.
           **turbomusic-server**: just the server (.deb or .AppImage Linux, .exe Windows installer, .tar.gz for any machine with Node, .apk Android)."
           gh release view updates --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create updates --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Update feeds" --notes "Files the installed apps read to find updates. Not downloads: the apps are on the numbered releases." --target "$GITHUB_SHA"
           gh release upload updates feeds/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -16,6 +16,7 @@ The Linux `.deb` (Debian, Ubuntu, Kubuntu) and the `.AppImage` (any distribution
 Download the installer for your system from the newest [release](https://github.com/TurboNZL/turbomusic/releases/latest). Names look like `turbomusic-<version>-<os>-<arch>.<ext>`:
 - **Windows:** `turbomusic-<version>.exe`.
 - **Linux, Debian/Ubuntu/Kubuntu:** the `.deb` (installs system-wide; double-click it or `sudo apt install ./file.deb`).
+- **Linux, the new app:** `turbomusic-native-<version>.deb`, for use with a server. See "The new app for Linux" below.
 - **Linux, any distribution:** the `.AppImage` (make it executable and run it; it needs no root and updates itself).
 
 ## Your library
@@ -46,3 +47,11 @@ The app used to be called Music Curator, and an installed copy keeps its setting
 ## If something looks wrong
 - **"Software rendering"** on a computer with a graphics card: press *Copy graphics report* and look at `features`; if WebGL and OpenGL say enabled, the picture is hardware-accelerated even when the headline says otherwise.
 - **Two icons in the launcher (Wayland):** remove stale copies in `~/.local/share/applications/` and reinstall.
+
+## The new app for Linux
+On Debian, Ubuntu and Kubuntu the `.deb` moves to a new, native app through the ordinary **Settings → This app → Restart to update**. It is offered when this computer is connected to a server, everything has been sent there, and the app runs no server itself. Windows, the AppImage and all other installs stay as they are.
+
+- **Comes along:** the server connection, colour, size, volume, crossfade and equaliser.
+- **Does not come along:** songs kept offline on this computer. They are still on your server.
+- **Not in it yet:** ranking, stats, playlists, notes, editing, imports, offline songs and Discord. TurboMusic in the browser has them all.
+- **Going back:** install `turbomusic-<version>.deb` from the same release (`sudo dpkg -i turbomusic-<version>.deb; sudo apt install -f`: both apps have the same version number, so `apt install` alone may think there is nothing to do). The old app opens as you left it; its folder is never touched. It will offer the new app again, but only installs it when you press the button.
