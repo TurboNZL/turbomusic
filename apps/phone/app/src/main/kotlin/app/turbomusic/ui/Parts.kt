@@ -85,6 +85,8 @@ fun menuOf(store: Store, i: Item, from: JSONObject? = null, queued: JSONObject? 
             Deed.Timing -> store.timing = true
             // not here yet, so the core does not offer it: see parity.rs
             Deed.Web -> {}
+            // only on Home, which does it itself
+            Deed.Resume -> {}
         } }
     }.orEmpty()
 }

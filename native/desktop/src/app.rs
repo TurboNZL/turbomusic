@@ -9,6 +9,9 @@ use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Mark, Marks};
+use turbomusic_client::home::{self, Held, Section};
+use turbomusic_client::pages::{self, Out, Shown};
+use turbomusic_client::parity::DESKTOP;
 use turbomusic_client::plays::{self, Play};
 use turbomusic_client::net::{self, Client, Server};
 use turbomusic_client::store::Store;
@@ -50,7 +53,7 @@ pub fn save(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 #[derive(Clone, PartialEq)]
-pub struct Settings { pub volume: f32, pub crossfade: f64, pub bands: Bands, pub sort: String, pub down: bool, /** the same for the page of songs */ pub song_sort: String, pub song_down: bool, /** "desktop", "full" or "less" */ pub motion: String, pub zoom: f32, pub palette: String, /** the pages in the dock, in their order */ pub dock: Vec<String>, /** which page of the library was open last */ pub sub: String, pub server: Option<Server> }
+pub struct Settings { pub volume: f32, pub crossfade: f64, pub bands: Bands, pub sort: String, pub down: bool, /** the same for the page of songs */ pub song_sort: String, pub song_down: bool, /** "desktop", "full" or "less" */ pub motion: String, pub zoom: f32, pub palette: String, /** the pages in the dock, in their order */ pub dock: Vec<String>, /** which page of the library was open last */ pub sub: String, /** which places the app had when the dock was last saved: a new one comes into it once */ had: u64, pub server: Option<Server> }
 impl Settings {
     fn file() -> PathBuf { folder("XDG_CONFIG_HOME", ".config").join("settings.json") }
     /// The second answer: songs the app before this one had kept, told once, on the first start.
@@ -64,10 +67,10 @@ impl Settings {
         let n = |k: &str, or: f64, lo: f64, hi: f64| v[k].as_f64().unwrap_or(or).clamp(lo, hi);
         let mut bands = [0.0; 10];
         for (i, b) in bands.iter_mut().enumerate() { *b = v["bands"][i].as_f64().unwrap_or(0.0).clamp(-12.0, 12.0) as f32; }
-        Settings { volume: n("volume", 0.8, 0.0, 1.0) as f32, crossfade: n("crossfade", 0.0, 0.0, 12.0), bands, sort: v["sort"].as_str().unwrap_or("released").into(), down: v["down"].as_bool().unwrap_or(true), song_sort: v["songSort"].as_str().unwrap_or("rating").into(), song_down: v["songDown"].as_bool().unwrap_or(true), motion: v["motion"].as_str().unwrap_or("desktop").into(), zoom: n("zoom", 1.0, 0.5, 2.5) as f32, palette: v["palette"].as_str().unwrap_or("purple").into(), dock: v["dock"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_else(dock), sub: v["sub"].as_str().unwrap_or("albums").into(), server: Server::read(&v["server"]) }
+        Settings { volume: n("volume", 0.8, 0.0, 1.0) as f32, crossfade: n("crossfade", 0.0, 0.0, 12.0), bands, sort: v["sort"].as_str().unwrap_or("released").into(), down: v["down"].as_bool().unwrap_or(true), song_sort: v["songSort"].as_str().unwrap_or("rating").into(), song_down: v["songDown"].as_bool().unwrap_or(true), motion: v["motion"].as_str().unwrap_or("desktop").into(), zoom: n("zoom", 1.0, 0.5, 2.5) as f32, palette: v["palette"].as_str().unwrap_or("purple").into(), dock: { let mut d: Vec<String> = v["dock"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_else(dock); if v["had"].as_u64().unwrap_or(0) < HAD && !d.iter().any(|p| p == "home") { d.insert(0, "home".into()); } d }, had: HAD, sub: v["sub"].as_str().unwrap_or("albums").into(), server: Server::read(&v["server"]) }
     }
     fn write(&self) {
-        let v = json!({ "volume": self.volume, "crossfade": self.crossfade, "bands": self.bands, "sort": self.sort, "down": self.down, "songSort": self.song_sort, "songDown": self.song_down, "motion": self.motion, "zoom": self.zoom, "palette": self.palette, "dock": self.dock, "sub": self.sub, "server": self.server.as_ref().map(Server::json) });
+        let v = json!({ "volume": self.volume, "crossfade": self.crossfade, "bands": self.bands, "sort": self.sort, "down": self.down, "songSort": self.song_sort, "songDown": self.song_down, "motion": self.motion, "zoom": self.zoom, "palette": self.palette, "dock": self.dock, "had": self.had, "sub": self.sub, "server": self.server.as_ref().map(Server::json) });
         if let Err(e) = save(&Settings::file(), v.to_string().as_bytes()) { eprintln!("settings: {e}"); }
     }
 }
@@ -332,6 +335,24 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         self.left(true);
         if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); }
     }
+    /// What Home shows, as the core has it.
+    pub fn home(&self) -> Vec<Section> {
+        let (out, kept) = (Out::of(&self.lib, true), |_: &str| false);
+        let plays = self.store.as_ref().map(|s| s.plays(300)).or_else(|| Store::open(&self.file).ok().map(|s| s.plays(300))).unwrap_or_default();
+        let held = self.line.state.current_id.as_deref().map(|id| Held { id, at: self.at, length: self.player.heard().length });
+        home::home(&Shown { lib: &self.lib, out: &out, kept: &kept }, &plays, held, self.ready && !self.reading, DESKTOP.layout.home)
+    }
+    /// Goes on with a song that was left in the middle. `held`: it is still on, with its queue; else its album goes on from there.
+    pub fn resume(&mut self, id: &str, at: f64, held: bool) {
+        if held && self.line.state.current_id.as_deref() == Some(id) { if !self.playing() { self.toggle(); } return; }
+        let (lib, rules) = (self.lib.clone(), self.rules.clone());
+        let Some(t) = lib.track(id) else { return };
+        let (kind, of) = t.album_id.as_deref().map_or(("song", id), |a| ("album", a));
+        let ids = lib.album(of).filter(|_| kind == "album").map_or_else(|| vec![id.to_owned()], |a| a.track_ids.clone());
+        if !self.line.play(&lib, &rules, &ids, Some(id), pages::source_of(&lib, kind, of, None), false, None) { return self.say("There is no sound file for this"); }
+        self.left(true);
+        self.begin_at(id, at);
+    }
     pub fn play_album(&mut self, album: &str, at: Option<&str>, shuffled: bool) { if let Some(a) = self.lib.clone().album(album) { self.play_list(&a.track_ids, at, Source { kind: "album".into(), id: Some(album.into()) }, shuffled); } }
     /// `from`: what they come from, "Album: X". None: each from its own album.
     pub fn enqueue(&mut self, ids: &[String], from: Option<&str>, first: bool) {
@@ -411,10 +432,12 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         (sort::albums(lib, albums.clone(), &self.set.sort, self.set.down).map(ids).unwrap_or_else(|| ids(albums)), songs)
     }
 }
-impl Settings { fn read_defaults() -> Settings { Settings { volume: 0.8, crossfade: 0.0, bands: [0.0; 10], sort: "released".into(), down: true, song_sort: "rating".into(), song_down: true, motion: "desktop".into(), zoom: 1.0, palette: "purple".into(), dock: dock(), sub: "albums".into(), server: None } } }
+impl Settings { fn read_defaults() -> Settings { Settings { volume: 0.8, crossfade: 0.0, bands: [0.0; 10], sort: "released".into(), down: true, song_sort: "rating".into(), song_down: true, motion: "desktop".into(), zoom: 1.0, palette: "purple".into(), dock: dock(), had: HAD, sub: "albums".into(), server: None } } }
 /// What the client says starts in small letters; on the screen it is a sentence.
 fn upper(s: &str) -> String { let mut c = s.chars(); c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str()) }
-fn dock() -> Vec<String> { ["library", "settings"].map(String::from).into() }
+/// 1: Home is there
+const HAD: u64 = 1;
+fn dock() -> Vec<String> { ["home", "library", "settings"].map(String::from).into() }
 fn roll(dice: &mut u64) -> f64 { *dice ^= *dice << 13; *dice ^= *dice >> 7; *dice ^= *dice << 17; (*dice >> 11) as f64 / (1u64 << 53) as f64 }
 /// a slider's middle sounds half as loud
 fn loud(v: f32) -> f32 { v * v }

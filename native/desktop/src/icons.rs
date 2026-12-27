@@ -16,6 +16,7 @@ pub const SOUND: &str = "M4 21V14|M4 10V3|M12 21V12|M12 8V3|M20 21V16|M20 12V3|M
 pub const SEARCH: &str = "M19 11a8 8 0 1 1-16 0a8 8 0 1 1 16 0z|m21 21-4.3-4.3";
 pub const CLOSE: &str = "M18 6 6 18|m6 6 12 12";
 pub const LEFT: &str = "m12 19-7-7 7-7|M19 12H5";
+pub const RIGHT: &str = "m12 5 7 7-7 7|M5 12h14";
 pub const SHUFFLE: &str = "m18 14 4 4-4 4|m18 2 4 4-4 4|M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22|M2 6h1.972a4 4 0 0 1 3.6 2.2|M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45";
 pub const MORE: &str = "*M13.2 12a1.2 1.2 0 1 1-2.4 0a1.2 1.2 0 1 1 2.4 0z|*M20.2 12a1.2 1.2 0 1 1-2.4 0a1.2 1.2 0 1 1 2.4 0z|*M6.2 12a1.2 1.2 0 1 1-2.4 0a1.2 1.2 0 1 1 2.4 0z";
 pub const SORT: &str = "m21 16-4 4-4-4|M17 20V4|m3 8 4-4 4 4|M7 4v16";

@@ -217,6 +217,6 @@ for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
 # closed and opened again: the song is still there
 adb("shell", "am", "force-stop", APP); time.sleep(1)
 adb("shell", "am", "start", "-W", "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(6); shot("50-again")
-check("it remembers where you were", on_screen("Play on"))
+check("it remembers where you were", on_screen("Pick up where you left off"))
 no_crash("the end")
 print("all done")

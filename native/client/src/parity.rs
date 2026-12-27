@@ -1,25 +1,30 @@
 //! What each app draws of what the core describes. A new place or deed does not compile here until every app has an answer to it, so nothing can be on one platform and
 //! quietly missing on another. When an app learns something, its line here changes in the same commit.
 
-use crate::menus::Deed;
+use crate::layout::{self, Layout};
+use crate::menus::{Deed, Feature, Part};
 
 /// `places`: what its dock can hold; `pages`: things that have a page of their own; `most`: how many places fit in its dock.
 #[derive(Clone, Copy)]
-pub struct Painter { pub name: &'static str, pub places: &'static [&'static str], pub pages: &'static [&'static str], pub most: usize, pub does: fn(Deed) -> bool }
+pub struct Painter { pub name: &'static str, pub places: &'static [&'static str], pub pages: &'static [&'static str], pub most: usize, pub does: fn(Deed) -> bool, /** which parts of a page it can draw */ pub draws: fn(Part) -> bool, /** where each page has what it offers */ pub layout: Layout }
 
 pub const PHONE: Painter = Painter {
     name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
     does: |d| match d {
-        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing => true,
+        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume => true,
         Deed::Web => false,
     },
+    draws: |p| match p { Part::Resume | Part::Shelf | Part::Blank => true },
+    layout: layout::PHONE,
 };
 pub const DESKTOP: Painter = Painter {
-    name: "Desktop", places: &["library", "albums", "songs", "queue", "settings"], pages: &["album"], most: 9,
+    name: "Desktop", places: &["home", "library", "albums", "songs", "queue", "settings"], pages: &["album"], most: 9,
     does: |d| match d {
-        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Web | Deed::Unqueue => true,
+        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Web | Deed::Unqueue | Deed::Resume => true,
         Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => false,
     },
+    draws: |p| match p { Part::Resume | Part::Shelf | Part::Blank => true },
+    layout: layout::DESKTOP,
 };
 
 /// How far a feature is on one platform. `Built` is there and passed its checks here, but nobody has used it for real; `Used` has been.
@@ -29,7 +34,9 @@ pub enum State { Missing, Partly, Built, Used, NotHere }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum By { Nobody, Hand, Partly, Core }
 use State::*;
+#[cfg(test)]
 impl State { fn word(self) -> &'static str { match self { Missing => "missing", Partly => "partly", Built => "built", Used => "**used**", NotHere => "n/a" } } }
+#[cfg(test)]
 impl By { fn word(self) -> &'static str { match self { By::Nobody => "—", By::Hand => "by hand", By::Partly => "partly", By::Core => "core" } } }
 
 /// Every feature of the web app, as the checklist in NATIVE_PLAN.md has them: who describes it, the phone, the desktop. A test holds the two together.
@@ -73,7 +80,7 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("Play on a device: pull, push, both, remote control", By::Nobody, Missing, Missing),
     ("Spotify devices and Soloist", By::Nobody, Missing, Missing),
     ("Plays go into the listening history, also after being offline or a crash", By::Hand, Built, Used),
-    ("Pick up where you left off, recently played, latest additions", By::Hand, Built, Missing),
+    ("Pick up where you left off, recently played, latest additions", By::Core, Built, Built),
     ("Something new, rediscover, on this day, the last 30 days", By::Nobody, Missing, Missing),
     ("Recap announcements, dismissed on every device", By::Nobody, Missing, Missing),
     ("Head to head with previews, swipes and keys", By::Nobody, Missing, Missing),
@@ -112,6 +119,22 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("OBS and KDE now-playing widgets (served by the node)", By::Nobody, NotHere, Missing),
 ];
 
+/// Rows that the layouts answer for: what is missing there is read from them, and a word in `FEATURES` that says otherwise stops the build.
+pub const ROWS: &[(&str, &[Feature])] = {
+    use Feature::*;
+    &[
+        ("Pick up where you left off, recently played, latest additions", &[HomeResume, HomeRecent, HomeAdded]),
+        ("Something new, rediscover, on this day, the last 30 days", &[HomeSomethingNew, HomeRediscover, HomeOnThisDay, HomeLastDays]),
+        ("Recap announcements, dismissed on every device", &[HomeRecap]),
+        ("Home page questions, stretched rating", &[HomeQuestion]),
+        ("Play, pause, seek, volume, spinner while loading, next song fetched early", &[PlayerPlay, PlayerSeek, PlayerVolume]),
+        ("Now playing, synced lyrics", &[PlayerCover, PlayerName, PlayerLyrics]),
+        ("Lyrics: scroll away and back, tap a line, untimed lyrics, timing correction", &[PlayerLyrics, PlayerLyricsTiming]),
+        ("Thumbs and memories: on the player bar, in its song menu, in the full-screen player", &[PlayerThumbs, PlayerMemories]),
+        ("Play on a device: pull, push, both, remote control", &[PlayerDevice]),
+    ]
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,8 +149,24 @@ mod tests {
         let mut s = String::from("| What the core describes | Phone | Desktop |\n|---|---|---|\n");
         for p in PLACES { s += &format!("| Place in the dock: {} | {} | {} |\n", p.label, yes(PHONE.places.contains(&p.id)), yes(DESKTOP.places.contains(&p.id))); }
         for k in ["album", "artist", "era", "playlist"] { s += &format!("| Own page: {k} | {} | {} |\n", yes(PHONE.pages.contains(&k)), yes(DESKTOP.pages.contains(&k))); }
-        for d in Deed::ALL { s += &format!("| In a menu: {} | {} | {} |\n", d.name(), yes((PHONE.does)(*d)), yes((DESKTOP.does)(*d))); }
+        for d in Deed::ALL { s += &format!("| What can be done: {} | {} | {} |\n", d.name(), yes((PHONE.does)(*d)), yes((DESKTOP.does)(*d))); }
+        for p in Part::ALL { s += &format!("| Part of a page: {} | {} | {} |\n", p.name(), yes((PHONE.draws)(*p)), yes((DESKTOP.draws)(*p))); }
+        s += "\n| What a page offers | Phone | Desktop |\n|---|---|---|\n";
+        let at = |l: &Layout, f: Feature| [("", l.home), ("", l.player)].iter().flat_map(|p| p.1).filter(|s| s.1.contains(&f)).map(|s| s.0).next().map_or_else(|| l.left.iter().find(|x| x.0 == f).and_then(|x| x.1).map_or("missing".into(), |why| format!("no: {why}")), str::to_owned);
+        for f in Feature::ALL { s += &format!("| {} | {} | {} |\n", spaced(f.name()), at(&PHONE.layout, *f), at(&DESKTOP.layout, *f)); }
         s
+    }
+    /// "HomeLastDays" as "Home: last days"
+    fn spaced(s: &str) -> String { let mut out = String::new(); let mut n = 0; for c in s.chars() { if c.is_uppercase() { n += 1; out += match n { 1 => "", 2 => ": ", _ => " " }; if n > 1 { out.push(c.to_ascii_lowercase()); continue; } } out.push(c); } out }
+    #[test] fn the_words_agree_with_the_layouts() {
+        for (row, of) in ROWS {
+            let f = FEATURES.iter().find(|f| f.0 == *row).unwrap_or_else(|| panic!("no such row: {row}"));
+            for (p, is) in [(PHONE, f.2), (DESKTOP, f.3)] {
+                let gone = of.iter().filter(|x| p.layout.misses(**x)).count();
+                let ok = if gone == of.len() { is == Missing } else if gone > 0 { is == Partly } else { is != Missing };
+                assert!(ok, "{}, {row}: parity.rs says {is:?}, and the layout misses {gone} of {}", p.name, of.len());
+            }
+        }
     }
     fn counts() -> String {
         let n = |of: fn(&(&str, By, State, State)) -> State| [Used, Built, Partly, Missing].map(|w| format!("{} {}", FEATURES.iter().filter(|f| of(f) == w).count(), w.word().replace('*', ""))).join(", ");

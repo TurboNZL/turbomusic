@@ -370,11 +370,11 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-76 features. Phone: 0 used, 29 built, 8 partly, 36 missing. Desktop: 5 used, 8 built, 15 partly, 45 missing. Described by the core: 1, partly: 4, drawn by hand in each app: 36.
+76 features. Phone: 0 used, 29 built, 8 partly, 36 missing. Desktop: 5 used, 9 built, 15 partly, 44 missing. Described by the core: 2, partly: 4, drawn by hand in each app: 35.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
-| Place in the dock: Home | yes | missing |
+| Place in the dock: Home | yes | yes |
 | Place in the dock: Library | yes | yes |
 | Place in the dock: Albums | yes | yes |
 | Place in the dock: Artists | yes | missing |
@@ -388,21 +388,60 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Own page: artist | yes | missing |
 | Own page: era | yes | missing |
 | Own page: playlist | yes | missing |
-| In a menu: Play | yes | yes |
-| In a menu: Shuffle | yes | yes |
-| In a menu: PlayLast | yes | yes |
-| In a menu: PlayNext | yes | yes |
-| In a menu: Keep | yes | missing |
-| In a menu: Drop | yes | missing |
-| In a menu: ThumbUp | yes | yes |
-| In a menu: ThumbDown | yes | yes |
-| In a menu: Remember | yes | yes |
-| In a menu: Forget | yes | yes |
-| In a menu: Go | yes | yes |
-| In a menu: Info | yes | missing |
-| In a menu: Web | missing | yes |
-| In a menu: Unqueue | yes | yes |
-| In a menu: Timing | yes | missing |
+| What can be done: Play | yes | yes |
+| What can be done: Shuffle | yes | yes |
+| What can be done: PlayLast | yes | yes |
+| What can be done: PlayNext | yes | yes |
+| What can be done: Keep | yes | missing |
+| What can be done: Drop | yes | missing |
+| What can be done: ThumbUp | yes | yes |
+| What can be done: ThumbDown | yes | yes |
+| What can be done: Remember | yes | yes |
+| What can be done: Forget | yes | yes |
+| What can be done: Go | yes | yes |
+| What can be done: Info | yes | missing |
+| What can be done: Web | missing | yes |
+| What can be done: Unqueue | yes | yes |
+| What can be done: Timing | yes | missing |
+| What can be done: Resume | yes | yes |
+| Part of a page: Resume | yes | yes |
+| Part of a page: Shelf | yes | yes |
+| Part of a page: Blank | yes | yes |
+
+| What a page offers | Phone | Desktop |
+|---|---|---|
+| Home: resume | page | page |
+| Home: recent | page | page |
+| Home: added | page | page |
+| Home: empty | page | page |
+| Home: something new | missing | missing |
+| Home: rediscover | missing | missing |
+| Home: on this day | missing | missing |
+| Home: last days | missing | missing |
+| Home: recap | missing | missing |
+| Home: question | missing | missing |
+| Home: discover | missing | missing |
+| Home: notes | missing | missing |
+| Player: close | top | top |
+| Player: menu | top | missing |
+| Player: cover | middle | middle |
+| Player: name | name | name |
+| Player: seek | controls | controls |
+| Player: previous | controls | controls |
+| Player: play | controls | controls |
+| Player: next | controls | controls |
+| Player: lyrics | foot | foot |
+| Player: queue | foot | foot |
+| Player: volume | no: the phone has keys for it | top |
+| Player: thumbs | name | marks |
+| Player: memories | name | marks |
+| Player: shuffle rest | queue | controls |
+| Player: album | name | controls |
+| Player: artist | name | missing |
+| Player: lyrics timing | menu | missing |
+| Player: device | missing | missing |
+| Player: crossfade | missing | sound sheet of the player bar |
+| Player: equaliser | missing | sound sheet of the player bar |
 
 <!-- parity: to here -->
 
@@ -450,7 +489,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Spotify devices and Soloist | plugin | — | missing | missing | ☐ |
 | **Home** | | | | | |
 | Plays go into the listening history, also after being offline or a crash | 3.1 | by hand | built | **used** | ☐ |
-| Pick up where you left off, recently played, latest additions | 3.1 | by hand | built | missing | ☐ |
+| Pick up where you left off, recently played, latest additions | 3.1 | core | built | built | ☐ |
 | Something new, rediscover, on this day, the last 30 days | 3.3 | — | missing | missing | ☐ |
 | Recap announcements, dismissed on every device | 3.3 | — | missing | missing | ☐ |
 | **Ranking** | | | | | |

@@ -6,6 +6,7 @@ use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lineup::{Lineup, Part};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Marks, ms, new_id};
+use turbomusic_client::home;
 use turbomusic_client::menus;
 use turbomusic_client::parity::PHONE;
 use turbomusic_client::places;
@@ -250,10 +251,10 @@ impl Engine {
             "suggest" => s.suggest(q["words"].as_str().unwrap_or(""), q["list"].as_str()),
             "info" => s.info(id, self.store(|k| k.played(id)).unwrap_or((0, None)))?,
             "home" => {
-                let mut v = s.home(&self.store(|k| k.plays(300)).unwrap_or_default());
-                let q = lock(&self.0.lineup);
-                if let Some(t) = q.current().and_then(|c| l.lib.track(c)) && q.at > 1.0 && (q.length <= 0.0 || q.at < q.length * 0.9) { v["resume"] = s.song(t); v["resume"]["share"] = json!(if q.length > 0.0 { q.at / q.length } else { 0.0 }); }
-                v
+                let plays = self.store(|k| k.plays(300)).unwrap_or_default();
+                let settled = l.here && !lock(&self.0.status).reading;
+                let x = lock(&self.0.lineup);
+                json!({ "sections": home::home(&s, &plays, x.current().map(|c| home::Held { id: c, at: x.at, length: x.length }), settled, PHONE.layout.home) })
             }
             "lyrics" => {
                 let t = l.lib.track(id)?;
@@ -274,6 +275,13 @@ impl Engine {
                 let mut dice = chance;
                 let shuffled: Option<&mut dyn FnMut() -> f64> = if q["shuffle"] == true { Some(&mut dice) } else { None };
                 self.queue(l, q, |x| x.play(&l.lib, &l.rules, &ids, q["first"].as_str(), Self::source(l, q), replace, shuffled))
+            }
+            // a song that was left in the middle, here or on another device: its album goes on from there
+            "resume" => {
+                let t = l.lib.track(id)?;
+                let (kind, of) = t.album_id.as_deref().map_or(("song", id), |a| ("album", a));
+                let ids = pages::songs_of(&s, kind, of, None);
+                self.queue(l, q, |x| { let ok = x.play(&l.lib, &l.rules, &ids, Some(id), pages::source_of(&l.lib, kind, of, None), false, None); if ok { x.at = q["at"].as_f64().unwrap_or(0.0); } ok })
             }
             "next" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.next(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
             "last" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.last(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
@@ -444,13 +452,17 @@ mod tests {
         until("the play on the server", || lock(&kept).last().is_some_and(|r| r["table"] == "playbackLogs"));
         let play = lock(&kept).last().unwrap()["data"].clone();
         assert_eq!((play["trackId"].as_str(), play["duration"].as_f64(), play["length"].as_u64(), play["sourceType"].as_str(), play["sourceId"].as_str(), play["isSkip"].as_bool()), (Some("t1"), Some(40.5), Some(200), Some("album"), Some("x"), Some(true)));
-        assert_eq!((e.ask("info", &json!({ "id": "t1" }))["lines"].as_array().unwrap().iter().any(|l| l[0] == "Plays" && l[1] == "1"), titles(&e.ask("home", &Value::Null)["recent"])), (true, vec!["First"]));
+        assert_eq!((e.ask("info", &json!({ "id": "t1" }))["lines"].as_array().unwrap().iter().any(|l| l[0] == "Plays" && l[1] == "1"), titles(&shelf(&e, "HomeRecent")["rows"])), (true, vec!["First"]));
         // closed in the middle of a song, and opened again
         e.ask("at", &json!({ "id": "t0", "at": 30, "length": 100 }));
         let again = Engine::open(&dir, &dir.join("cache"), "1", |_| {});
         until("the saved copy", || again.ask("status", &Value::Null)["here"] == true);
-        assert_eq!((again.ask("home", &Value::Null)["resume"]["share"].as_f64(), again.ask("window", &Value::Null)["from"].as_f64()), (Some(0.3), Some(30.0)));
+        assert_eq!((shelf(&again, "HomeResume")["share"].as_f64(), again.ask("window", &Value::Null)["from"].as_f64()), (Some(0.3), Some(30.0)));
+        // what another device left: its album, from there
+        let r = again.ask("resume", &json!({ "id": "t2", "at": 40 }));
+        assert_eq!((r["start"].as_bool(), r["window"]["from"].as_f64(), r["window"]["items"][r["window"]["at"].as_u64().unwrap() as usize]["title"].as_str()), (Some(true), Some(40.0), Some("Song 2")));
     }
+    fn shelf(e: &Engine, id: &str) -> Value { e.ask("home", &Value::Null)["sections"].as_array().unwrap().iter().find(|s| s["id"] == id).cloned().unwrap_or_default() }
     #[test] fn likes_and_memories_are_saved_and_taken_back() {
         let (url, kept) = home();
         let e = paired(&folder(), &url);

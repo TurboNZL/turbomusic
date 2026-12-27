@@ -33,34 +33,38 @@ import turbonzl.kit.*
 @Composable
 fun ToTop(store: Store, top: suspend () -> Unit) { val first = remember { store.tops }; LaunchedEffect(store.tops) { if (store.tops != first) top() } }
 
+/** One part of a page, as the core describes it (`home.rs`). */
+private class Section(val id: String, val part: Part, val title: String, val icon: Icon?, val rows: List<Item>, val label: String, val share: Float, val quiet: Boolean, val act: JSONObject?)
+private fun section(o: JSONObject) = Section(o.optString("id"), Part.valueOf(o.optString("part")), o.optString("title"), o.text("icon")?.let(Icon::valueOf), o.items("rows"), o.optString("label"), o.optDouble("share", 0.0).toFloat(), o.optBoolean("quiet"), o.optJSONObject("act")?.optJSONObject("of"))
+
+/** What is on it, in which order and with which words is the core's; this only draws it. */
 @Composable
 fun Home(store: Store, room: PaddingValues) {
     val a = answer("home", JSONObject(), store.turn to Deck.now?.id)?.it
     val state = rememberLazyListState()
     ToTop(store) { state.animateScrollToItem(0) }
-    val recent = remember(a) { a?.items("recent").orEmpty() }
-    val added = remember(a) { a?.items("added").orEmpty() }
-    val resume = remember(a) { a?.optJSONObject("resume")?.let { item(it) to it.optDouble("share", 0.0).toFloat() } }
-    StaysAtStart(state, listOf(store.status.text.isNotEmpty(), resume != null && !Deck.playing, recent.isNotEmpty(), added.isNotEmpty()))
+    val all = remember(a) { a?.list("sections")?.each(::section).orEmpty() }.filter { !it.quiet || !Deck.playing }
+    StaysAtStart(state, listOf(store.status.text.isNotEmpty()) + all.map { it.id })
     LazyColumn(Modifier.fillMaxSize(), state, room) {
         // nothing is said while all is well
         if (store.status.text.isNotEmpty()) item("status") { Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { if (store.status.reading) Loading(Modifier.size(24.dp)) else Glyph(R.drawable.ic_cloud_off, null, Modifier.size(20.dp), LocalPalette.current.muted); Small(store.status.text) } }
-        if (resume != null && !Deck.playing) item("resume") { Resume(resume.first, resume.second) }
-        if (recent.isNotEmpty()) item("recent") { Shelf(store, "Recently played", recent) }
-        if (added.isNotEmpty()) item("added") { Shelf(store, "Latest additions", added) }
-        if (a != null && recent.isEmpty() && added.isEmpty() && store.status.here && !store.status.reading) item("empty") { Blank(R.drawable.ic_disc_3, "There is no music in your library yet. What you add in TurboMusic on your computer shows up here.") }
+        for (s in all) item(s.id) { when (s.part) {
+            Part.Resume -> s.rows.firstOrNull()?.let { Resume(it, s) }
+            Part.Shelf -> Shelf(store, s.title, s.rows)
+            Part.Blank -> Blank((s.icon ?: Icon.Disc3).drawable, s.title)
+        } }
     }
 }
 
-/** Where you were: one press plays on from there. */
+/** Where you were: one press goes on from there, with the queue when the player still has it, else with its album. */
 @Composable
-private fun Resume(i: Item, share: Float) = Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 18.dp))).clickable(onClickLabel = "Play on") { Deck.resume() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Resume(i: Item, s: Section) = Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 18.dp))).clickable(onClickLabel = s.label) { if (s.act == null || s.act.optBoolean("held")) Deck.resume() else Deck.run("resume", JSONObject(s.act.toString())) }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
     Cover(i, 84.dp)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("Play on", style = MaterialTheme.typography.labelMedium, color = LocalPalette.current.accent)
+        Text(s.title, style = MaterialTheme.typography.labelMedium, color = LocalPalette.current.accent)
         Text(i.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(i.artist, style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Along(share, Modifier.padding(top = 4.dp))
+        Along(s.share, Modifier.padding(top = 4.dp))
     }
     Glyph(R.drawable.ic_play, null, Modifier.padding(end = 10.dp).size(24.dp), LocalPalette.current.fg)
 }

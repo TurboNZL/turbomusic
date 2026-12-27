@@ -336,18 +336,6 @@ impl Shown<'_> {
         for (k, x) in [("lines", lines.iter().map(|l| json!([l.0, l.1])).collect()), ("credits", json!(who)), ("notes", self.notes("track", id))] { v[k] = x; }
         Some(v)
     }
-
-    /// Home: albums heard lately (`plays`, the newest first) and the ones that came last.
-    pub fn home(&self, plays: &[turbomusic_core::library::Row]) -> Value {
-        let lib = self.lib;
-        let mut seen = HashSet::new();
-        let recent: Vec<Value> = plays.iter().filter(|p| !js::flag(&p.data, "hidden")).filter_map(|p| { let t = lib.track(js::text(&p.data, "trackId")?)?; match t.album_id.as_deref().and_then(|a| lib.album(a)) { Some(a) => seen.insert(a.id.clone()).then(|| self.album(a)), None => seen.insert(t.id.clone()).then(|| self.song(t)) } }).take(12).collect();
-        let mut journal: HashMap<&str, f64> = HashMap::new();
-        for e in lib.other.get("timeline").into_iter().flatten().filter(|e| js::text(&e.data, "type") == Some("add")) { if let (Some(id), Some(at)) = (js::text(&e.data, "entityId"), js::num(&e.data, "timestamp")) { let o = journal.entry(id).or_insert(at); *o = o.min(at); } }
-        let mut new: Vec<(f64, &Album)> = lib.albums.iter().filter(|a| !self.out.albums.contains(&a.id)).map(|a| (journal.get(a.id.as_str()).copied().unwrap_or_else(|| made(&a.id)), a)).collect();
-        new.sort_by(|a, b| b.0.total_cmp(&a.0));
-        json!({ "recent": recent, "added": new.iter().take(12).map(|a| self.album(a.1)).collect::<Vec<_>>() })
-    }
 }
 
 /// the songs of the Singles list: on no album, or out as a single of their own as well
@@ -357,7 +345,7 @@ fn albums_only(d: &js::Data) -> bool { js::text(d, "kind") == Some("albums") }
 /// "2015 – 2018" of an era that has dates
 fn span(e: &Era) -> String { let y = |k: &str| js::text(&e.data, k).map(|d| d.get(..4).unwrap_or(d)); match (y("from"), y("to")) { (Some(a), Some(b)) if a != b => format!("{a} – {b}"), (Some(a), Some(_)) => a.into(), (Some(a), None) => format!("since {a}"), (None, Some(b)) => format!("until {b}"), _ => String::new() } }
 /// the time inside a UUIDv7; 0 for older ids, which are random
-fn made(id: &str) -> f64 { let b = id.as_bytes(); if b.len() == 36 && b[14] == b'7' { u64::from_str_radix(&format!("{}{}", &id[..8], &id[9..13]), 16).unwrap_or(0) as f64 } else { 0.0 } }
+pub(crate) fn made(id: &str) -> f64 { let b = id.as_bytes(); if b.len() == 36 && b[14] == b'7' { u64::from_str_radix(&format!("{}{}", &id[..8], &id[9..13]), 16).unwrap_or(0) as f64 } else { 0.0 } }
 use turbomusic_core::library::lineups::{DISLIKED, LIKED, own_label, quick};
 use turbomusic_core::queue::Source;
 /// key, name, whether it starts with the highest
@@ -464,8 +452,6 @@ mod tests {
         let i = s.info("t2", (3, Some(1_773_532_800_000.0))).unwrap();
         for l in [json!(["Plays", "3"]), json!(["Last played", "15 Mar 2026"]), json!(["Length", "2:05"]), json!(["Sound", "128 kbps · mp3"]), json!(["Album", "Double"])] { assert!(i["lines"].as_array().unwrap().contains(&l), "{l} in {}", i["lines"]); }
         assert_eq!(i["credits"][0]["sub"], "Lead artist, Producer");
-        let h = s.home(&[turbomusic_core::library::Row { id: "1".into(), data: json!({ "trackId": "t5" }).as_object().unwrap().clone() }, turbomusic_core::library::Row { id: "2".into(), data: json!({ "trackId": "t2" }).as_object().unwrap().clone() }]);
-        assert_eq!((names(&h["recent"]), names(&h["added"])), (vec!["Loose", "Double"], vec!["Double"]));
     }) }
     #[test] fn search_and_its_filters() { with(|s| {
         let g = s.search(&json!({ "words": "double" }));

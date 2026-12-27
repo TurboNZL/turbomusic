@@ -11,20 +11,21 @@ use crate::dock::{self, Dock, Tab};
 use crate::eq;
 use crate::goo::Goo;
 use crate::icons as ic;
-use crate::kit::{self, Glass, GooShape, Kit, Palette, blend, see, white};
+use crate::kit::{self, Glass, GooShape, Kit, Palette, Spring, blend, see, white};
 use crate::player::Heard;
 use crate::wheel::Wheel;
 use egui::{Align2, Color32, Context, CornerRadius, Id, Order, Pos2, Rect, Response, ScrollArea, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::sync::Arc;
 use turbomusic_client::net::Server;
-use turbomusic_client::menus::{self, Asked, Deed, Marks};
+use turbomusic_client::home::Section;
+use turbomusic_client::menus::{self, Asked, Deed, Marks, Part as Piece};
 use turbomusic_client::parity::DESKTOP;
 use turbomusic_client::places::{self as chosen, place};
 use turbomusic_client::{pages, times};
 use turbomusic_core::queue::Source;
 
 #[derive(Clone)]
-pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool), Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str) }
+pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool), Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str), /** a song, from there on, and whether the player still has it */ Resume(String, f64, bool) }
 #[derive(Clone)]
 pub struct Item { label: String, icon: Option<&'static str>, on: bool, act: Act }
 fn item(label: &str, icon: &'static str, act: Act) -> Item { Item { label: label.into(), icon: Some(icon), on: false, act } }
@@ -44,10 +45,11 @@ fn menu_of(app: &App, q: Asked, from: Option<(&Arc<Vec<String>>, &Source)>, at: 
             Deed::PlayLast => queue(false), Deed::PlayNext => queue(true),
             Deed::ThumbUp => Act::Thumb(id.clone(), true), Deed::ThumbDown => Act::Thumb(id.clone(), false),
             Deed::Remember => Act::Remember(id.clone(), 1), Deed::Forget => Act::Remember(id.clone(), -1),
-            // albums are the only pages here so far, and the core offers no others
+            // albums are the only things with a page here so far, and the core offers no others
             Deed::Go => Act::Open(m.act.of["id"].as_str()?.to_owned()),
             Deed::Web => { app.set.server.as_ref()?; Act::Web(m.act.of["path"].as_str()?.to_owned()) }
             Deed::Unqueue => { let (p, i) = at?; Act::Drop(p, i) }
+            Deed::Resume => Act::Resume(id.clone(), m.act.of["at"].as_f64().unwrap_or(0.0), m.act.of["held"] == true),
             // not here yet: parity.rs says so
             Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => return None,
         };
@@ -64,7 +66,7 @@ pub enum Sheet { Sound, Queue, Dock }
 
 const WIDE: f32 = 236.0;
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Page { Albums, Songs, Queue, Settings }
+pub enum Page { Home, Albums, Songs, Queue, Settings }
 /// The lists of the library that are here, as the switch at the top shows them; their names are the core's.
 const SUBS: [(Page, &str); 2] = [(Page::Albums, "albums"), (Page::Songs, "songs")];
 fn places(set: &[String]) -> Vec<&'static str> { turbomusic_client::places::dock(set, &DESKTOP) }
@@ -83,7 +85,7 @@ const TOP: f32 = 50.0;
 pub struct View {
     k: Kit, dressed: String, pub palettes: Vec<(String, Palette)>,
     words: String, album: Option<String>, since: f64, list: (Vec<String>, Arc<Vec<String>>), made_for: (u64, String, String, bool), of: u64, fresh_page: bool,
-    pub page: Page, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, full: full::Full,
+    pub page: Page, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, Option<String>, bool)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
     menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code: String, code_error: bool,
@@ -91,6 +93,8 @@ pub struct View {
     /// what the sheet shows, also while it goes; the page of the dock it was opened from; how far the player bar has come; lineups that are folded
     shown: Sheet, on_sheet: bool, via: &'static str, up: f32, folded: std::collections::HashSet<String>, mover: Option<Drag>,
 }
+/// what a tile shows
+struct Thing<'a> { kind: &'a str, id: &'a str, title: &'a str, sub: &'a str, cover: Option<&'a str>, badge: Option<serde_json::Value>, average: bool }
 struct Drag { from: usize, grab: f32, y: f32 }
 /// How the queue is laid out: in a column of the page, in a half of the player or on the small sheet, which leaves out the names in its headings.
 struct Lay { r: Rect, head: f32, foot: f32, wide: f32, name: f32, cards: bool, small: bool }
@@ -119,7 +123,7 @@ impl View {
         let k = Kit::new(&app.set.palette);
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
-        View { k, dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: Page::Albums, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code: String::new(), code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        View { k, dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code: String::new(), code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -167,7 +171,7 @@ impl View {
         if over < 1.0 {
             part(ui, all, "page", |ui| {
                 if over > 0.0 { ui.disable(); ui.set_opacity(1.0); }
-                match (self.page, self.album.clone()) { (Page::Albums, Some(a)) => self.album_page(ui, app, all, &a, now), (Page::Albums, None) => self.grid(ui, app, all, now), (Page::Songs, _) => self.song_page(ui, app, all, now), (Page::Queue, _) => self.queue_page(ui, app, all), (Page::Settings, _) => self.settings_page(ui, app, all, now) }
+                match (self.page, self.album.clone()) { (Page::Albums, Some(a)) => self.album_page(ui, app, all, &a, now), (Page::Albums, None) => self.grid(ui, app, all, now), (Page::Songs, _) => self.song_page(ui, app, all, now), (Page::Home, _) => self.home_page(ui, app, all, now), (Page::Queue, _) => self.queue_page(ui, app, all), (Page::Settings, _) => self.settings_page(ui, app, all, now) }
             });
         }
         crate::glass::mark(&ctx, Order::Background);
@@ -217,7 +221,7 @@ impl View {
     fn clear(&mut self, ctx: &Context) { self.sheet = None; (self.drag, self.mover) = (None, None); self.ask = None; if let Some(m) = &mut self.menu && !m.goo.closing() { m.goo.close(); ctx.request_repaint(); } }
     /// Which of the dock's places is open.
     fn spot(&self, dock: &[&str]) -> &'static str {
-        let own = match self.page { Page::Queue => "queue", Page::Settings => "settings", Page::Songs => "songs", Page::Albums => "albums" };
+        let own = match self.page { Page::Home => "home", Page::Queue => "queue", Page::Settings => "settings", Page::Songs => "songs", Page::Albums => "albums" };
         if matches!(self.page, Page::Albums | Page::Songs) {
             if (self.via == "library" || self.via == own) && dock.contains(&self.via) { return self.via; }
             if dock.contains(&"library") { return "library"; }
@@ -228,7 +232,7 @@ impl View {
     fn go(&mut self, ctx: &Context, app: &mut App, place: &'static str) {
         let dock = places(&app.set.dock);
         let here = self.spot(&dock) == place;
-        let page = match place { "library" if here => self.page, "library" => SUBS.iter().find(|x| x.1 == app.set.sub).map_or(Page::Albums, |x| x.0), "songs" => Page::Songs, "queue" => Page::Queue, "settings" => Page::Settings, _ => Page::Albums };
+        let page = match place { "library" if here => self.page, "library" => SUBS.iter().find(|x| x.1 == app.set.sub).map_or(Page::Albums, |x| x.0), "home" => Page::Home, "songs" => Page::Songs, "queue" => Page::Queue, "settings" => Page::Settings, _ => Page::Albums };
         self.via = place;
         self.visit(ctx, page, here);
     }
@@ -237,7 +241,7 @@ impl View {
         self.since = ctx.input(|i| i.time);
         self.clear(ctx);
         if p != self.page || !again { self.page = p; if p == Page::Albums && !again && self.album.is_some() && self.from != Page::Albums { self.album = None; self.from = Page::Albums; } return; }
-        match p { Page::Albums if self.album.is_some() => { self.album = None; self.from = Page::Albums; } Page::Albums => self.fresh_page = true, Page::Songs => self.fresh_songs = true, Page::Queue => self.fresh_queue = true, Page::Settings => self.fresh_settings = true }
+        match p { Page::Albums if self.album.is_some() => { self.album = None; self.from = Page::Albums; } Page::Albums => self.fresh_page = true, Page::Songs => self.fresh_songs = true, Page::Home => self.fresh_home = true, Page::Queue => self.fresh_queue = true, Page::Settings => self.fresh_settings = true }
     }
     fn open_album(&mut self, ctx: &Context, id: &str) { self.clear(ctx); self.full.close(ctx); if self.page != Page::Albums || self.album.is_none() { self.from = self.page; } self.page = Page::Albums; self.wheel.stop(); self.album = Some(id.into()); self.since = ctx.input(|i| i.time); self.fresh_page = true; }
 
@@ -257,6 +261,7 @@ impl View {
             Act::Preset(i) => app.bands(eq::PRESETS[i].1),
             Act::Motion(m) => app.set.motion = m.into(),
             Act::Drop(p, i) => app.clear(p, i, 1),
+            Act::Resume(id, at, held) => app.resume(&id, at, held),
         }
     }
 
@@ -302,6 +307,133 @@ impl View {
         ui.painter().galley(pos2(all.center().x, (all.top() + HEAD + all.bottom() - self.foot() - g.size().y) / 2.0), g, self.k.p.muted);
     }
 
+    /// A cover with its name, on a card: the same wherever a thing is shown as a picture. `place`: where, since a thing can be on one page twice. `g`: how far it has come in.
+    fn tile(&mut self, ui: &mut Ui, app: &mut App, place: &str, t: &Thing, home: Rect, g: f32) -> Response {
+        let k = self.k.clone();
+        let r = Rect::from_center_size(home.center() + vec2(0.0, (1.0 - g) * 34.0), home.size() * (0.92 + 0.08 * g));
+        part(ui, r, ("tile", place, t.id), |ui| {
+            ui.multiply_opacity((g * 1.4).min(1.0));
+            let song = t.kind == "song";
+            let q = kit::press(ui, home, Id::unique((t.kind, place, t.id)), &format!("{}{}, {}", if song { "Play " } else { "" }, t.title, t.sub));
+            let s = kit::squeeze(ui, &q, 0.96);
+            let r = Rect::from_center_size(r.center(), r.size() * s);
+            kit::card(ui.painter(), &k, r, k.l.card);
+            let pic = Rect::from_min_size(r.min + Vec2::splat(8.0), Vec2::splat(r.width() - 16.0));
+            self.cover(ui, app, t.cover, pic, k.l.card - 8.0, false);
+            let p = ui.painter();
+            let rw = t.badge.as_ref().map_or(0.0, |v| kit::badge(p, &k, r.right() - 10.0, pic.bottom() + 36.0, v, t.average, 0) + 4.0);
+            kit::text(p, pos2(r.left() + 14.0, pic.bottom() + 9.0), Align2::LEFT_TOP, t.title, 15.0, 600.0, k.p.fg, r.width() - 28.0);
+            kit::text(p, pos2(r.left() + 14.0, pic.bottom() + 29.0), Align2::LEFT_TOP, t.sub, 13.0, 400.0, k.p.muted, r.width() - 28.0 - rw);
+            kit::glow(ui, &k, &q, r, k.l.card);
+            kit::ring(ui, &k, &q, r, k.l.card);
+            let play = |app: &mut App| if song { app.play_list(&[t.id.to_owned()], Some(t.id), pages::source_of(&app.lib.clone(), "song", t.id, None), false) } else { app.play_album(t.id, None, false) };
+            let over = ui.rect_contains_pointer(home) && self.menu.is_none();
+            let show = kit::ease(ui.ctx(), q.id.with("play"), over, 0.12, 0.16);
+            if show > 0.0 {
+                let mut played = false;
+                part(ui, r, "play", |ui| { ui.multiply_opacity(show); played = kit::key(ui, &k, pic.max - Vec2::splat(27.0), 40.0, ic::PLAY, &format!("Play {}", t.title), true, false).clicked(); });
+                if played { play(app); }
+            }
+            if q.clicked() { if song { play(app); } else { self.open_album(ui.ctx(), t.id); } }
+            self.context(ui, &q, t.title, || menu_of(app, Asked { kind: t.kind, id: t.id, ..Default::default() }, None, None));
+            q
+        })
+    }
+
+    /// Home: the sections the core has for it, one under the other.
+    fn home_page(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
+        let made = (app.version, app.which(), app.line.state.current_id.clone(), app.playing());
+        if self.home.0.as_ref() != Some(&made) { self.home = (Some(made), if app.ready { Arc::new(app.home()) } else { Arc::default() }); }
+        let list = self.home.1.clone();
+        if !app.ready { let say = if app.status.is_empty() { "Opening your library…".into() } else { app.status.clone() }; return self.nothing(ui, all, &say); }
+        if let [s] = &list[..] && s.part == Piece::Blank { return self.nothing(ui, all, &s.title); }
+        const SIDE: f32 = 24.0;
+        let wide = all.width() - SIDE * 2.0;
+        let (gap, cols) = (14.0, ((wide + 14.0) / (176.0 + 14.0)).floor().max(2.0));
+        let tile = (wide - gap * (cols - 1.0)) / cols;
+        const CARD: f32 = 116.0;
+        let high: Vec<f32> = list.iter().map(|s| match s.part {
+            Piece::Resume => (CARD + 26.0) * kit::ease(ui.ctx(), Id::unique("resume is there"), !(s.quiet && app.playing()), 0.18, 0.18),
+            Piece::Shelf => 42.0 + tile + 51.0 + 28.0,
+            Piece::Blank => 0.0,
+        }).collect();
+        let mut s = ScrollArea::vertical().id_salt("home").auto_shrink(false);
+        if std::mem::take(&mut self.fresh_home) { s = s.vertical_scroll_offset(0.0); }
+        s.show(ui, |ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(all.width(), HEAD + high.iter().sum::<f32>() + self.foot()), Sense::hover());
+            let mut y = r.top() + HEAD;
+            for (n, (s, h)) in list.iter().zip(&high).enumerate() {
+                let g = came((now - self.since) as f32 - 0.05 * n as f32);
+                if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
+                let at = pos2(r.left() + SIDE, y);
+                y += h;
+                match s.part {
+                    Piece::Resume if *h > 1.0 => { let seen = h / (CARD + 26.0); part(ui, r, "resume", |ui| { ui.multiply_opacity((g * 1.4).min(1.0) * seen * seen); self.resume(ui, app, s, Rect::from_min_size(at + vec2(0.0, (1.0 - g) * 34.0), vec2(wide.min(560.0), CARD))); }); }
+                    Piece::Shelf => self.shelf(ui, app, s, at, vec2(tile, tile + 51.0), gap, cols as usize, now, n),
+                    _ => {}
+                }
+            }
+        });
+    }
+    /// Where you were: one press goes on from there.
+    fn resume(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect) {
+        let k = self.k.clone();
+        let Some(row) = s.rows.first() else { return };
+        let word = |f: &str| row[f].as_str().unwrap_or("").to_owned();
+        let q = kit::press(ui, home, Id::unique("resume"), &format!("{}: {}, {}", s.label, word("title"), word("artist")));
+        let by = kit::squeeze(ui, &q, 0.98);
+        let r = Rect::from_center_size(home.center(), home.size() * by);
+        kit::card(ui.painter(), &k, r, k.l.card);
+        let pic = Rect::from_min_size(r.min + Vec2::splat(10.0), Vec2::splat(r.height() - 20.0));
+        self.cover(ui, app, row["cover"].as_str(), pic, k.l.card - 10.0, false);
+        let (x, room) = (pic.right() + 16.0, r.right() - pic.right() - 16.0 - 74.0);
+        let p = ui.painter();
+        for (y, t, size, weight, ink) in [(13.0, s.title.as_str(), 12.5, 550.0, k.p.muted), (32.0, &word("title"), 18.0, 650.0, k.p.fg), (57.0, &word("artist"), 14.0, 450.0, k.p.muted)] { kit::text(p, pos2(x, r.top() + y), Align2::LEFT_TOP, t, size, weight, ink, room); }
+        let line = Rect::from_min_size(pos2(x, r.bottom() - 19.0), vec2(room, 4.0));
+        kit::fill(p, line, 2.0, see(k.p.fg, 0.16));
+        kit::fill(p, line.with_max_x(line.left() + (room * s.share as f32).max(4.0)), 2.0, k.p.accent);
+        ic::draw(p, ic::PLAY, Rect::from_center_size(pos2(r.right() - 37.0, r.center().y), Vec2::splat(24.0)), k.p.fg);
+        kit::glow(ui, &k, &q, r, k.l.card);
+        kit::ring(ui, &k, &q, r, k.l.card);
+        if q.clicked() && let Some(a) = &s.act { self.act(ui.ctx(), app, Act::Resume(a.of["id"].as_str().unwrap_or("").into(), a.of["at"].as_f64().unwrap_or(0.0), a.of["held"] == true)); }
+        self.context(ui, &q, &word("title"), || menu_of(app, Asked { kind: "song", id: row["id"].as_str().unwrap_or(""), ..Default::default() }, None, None));
+    }
+    /// A row of things that runs on past the edge of the window.
+    #[allow(clippy::too_many_arguments)]
+    fn shelf(&mut self, ui: &mut Ui, app: &mut App, s: &Section, at: Pos2, tile: Vec2, gap: f32, cols: usize, now: f64, nth: usize) {
+        let k = self.k.clone();
+        let (step, name) = (tile.x + gap, s.id.name());
+        let wide = step * cols as f32 - gap;
+        let far = (step * s.rows.len() as f32 - gap - wide).max(0.0);
+        let id = Id::unique(("shelf", name));
+        let mut to = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0).min(far);
+        let area = Rect::from_min_size(pos2(ui.max_rect().left(), at.y + 42.0), vec2(ui.max_rect().width(), tile.y));
+        // two fingers on a touchpad, or Shift and the wheel: it follows at once
+        if far > 0.0 && ui.rect_contains_pointer(area) && self.menu.is_none() {
+            let by = ui.input(|i| i.smooth_scroll_delta.x);
+            if by != 0.0 { to = (to - by).clamp(0.0, far); ui.data_mut(|d| d.insert_temp(id.with("is"), Spring::at(to))); }
+        }
+        kit::text(ui.painter(), pos2(at.x + 4.0, at.y + 6.0), Align2::LEFT_TOP, &s.title, 18.0, 650.0, k.p.fg, wide - 100.0);
+        if far > 0.0 {
+            for (x, icon, label, by) in [(wide - 54.0, ic::LEFT, "Back", -1.0), (wide - 18.0, ic::RIGHT, "Further", 1.0)] {
+                let can = if by < 0.0 { to > 0.5 } else { to < far - 0.5 };
+                ui.add_enabled_ui(can, |ui| part(ui, area, (name, label), |ui| if kit::key(ui, &k, pos2(at.x + x, at.y + 18.0), 34.0, icon, &format!("{label}: {}", s.title), false, true).clicked() { to = (to + by * step * (cols as f32 - 1.0).max(1.0)).clamp(0.0, far); }));
+            }
+        }
+        let x = kit::spring(ui.ctx(), id.with("is"), to, (0.9, 170.0)).x;
+        for (i, row) in s.rows.iter().enumerate() {
+            let home = Rect::from_min_size(pos2(at.x + i as f32 * step - x, area.top()), tile);
+            // one more than is seen, so that the keyboard can go on
+            if home.right() < area.left() - step || home.left() > area.right() + step { continue; }
+            let g = came((now - self.since) as f32 - 0.05 * nth as f32 - 0.024 * i.min(11) as f32);
+            if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
+            let word = |f: &str| row[f].as_str().unwrap_or("");
+            let q = self.tile(ui, app, name, &Thing { kind: word("kind"), id: word("id"), title: word("title"), sub: word("sub"), cover: row["cover"].as_str(), badge: Some(row["badge"].clone()).filter(|b| b.is_object()), average: row["average"] == true }, home, g);
+            if q.gained_focus() { ui.scroll_to_rect(home.expand2(vec2(0.0, 90.0)).with_min_x(area.left()).with_max_x(area.right()), None); let i = i as f32; to = to.clamp(((i + 1.0) * step - gap - wide).max(0.0).min(far), (i * step).min(far).max(((i + 1.0) * step - gap - wide).max(0.0).min(far))); }
+        }
+        ui.data_mut(|d| d.insert_temp(id, to));
+    }
+
     fn grid(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
         let lib = app.lib.clone();
         let k = self.k.clone();
@@ -337,33 +469,8 @@ impl View {
                 let Some(a) = lib.album(&id) else { continue };
                 let g = came((now - self.since) as f32 - 0.024 * i.saturating_sub(seen).min(11) as f32);
                 if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
-                let home = at(i);
-                let r = Rect::from_center_size(home.center() + vec2(0.0, (1.0 - g) * 34.0), home.size() * (0.92 + 0.08 * g));
-                part(ui, r, ("tile", &id), |ui| {
-                    ui.multiply_opacity((g * 1.4).min(1.0));
-                    let q = kit::press(ui, home, Id::unique(("album", &id)), &format!("{}, {}", a.title, a.artist_name));
-                    if q.gained_focus() { ui.scroll_to_rect(home.expand2(vec2(0.0, 90.0)), None); }
-                    let s = kit::squeeze(ui, &q, 0.96);
-                    let r = Rect::from_center_size(r.center(), r.size() * s);
-                    kit::card(ui.painter(), &k, r, k.l.card);
-                    let pic = Rect::from_min_size(r.min + Vec2::splat(8.0), Vec2::splat(r.width() - 16.0));
-                    self.cover(ui, app, a.cover.as_deref(), pic, k.l.card - 8.0, false);
-                    let p = ui.painter();
-                    let rw = a.rating.and_then(pages::average).map_or(0.0, |v| kit::badge(p, &k, r.right() - 10.0, pic.bottom() + 36.0, &v, true, 0) + 4.0);
-                    kit::text(p, pos2(r.left() + 14.0, pic.bottom() + 9.0), Align2::LEFT_TOP, &a.title, 15.0, 600.0, k.p.fg, r.width() - 28.0);
-                    kit::text(p, pos2(r.left() + 14.0, pic.bottom() + 29.0), Align2::LEFT_TOP, &a.artist_name, 13.0, 400.0, k.p.muted, r.width() - 28.0 - rw);
-                    kit::glow(ui, &k, &q, r, k.l.card);
-                    kit::ring(ui, &k, &q, r, k.l.card);
-                    let over = ui.rect_contains_pointer(home) && self.menu.is_none();
-                    let show = kit::ease(ui.ctx(), q.id.with("play"), over, 0.12, 0.16);
-                    if show > 0.0 {
-                        let mut played = false;
-                        part(ui, r, "play", |ui| { ui.multiply_opacity(show); played = kit::key(ui, &k, pic.max - Vec2::splat(27.0), 40.0, ic::PLAY, &format!("Play {}", a.title), true, false).clicked(); });
-                        if played { app.play_album(&id, None, false); }
-                    }
-                    if q.clicked() { self.open_album(ui.ctx(), &id); }
-                    self.context(ui, &q, &a.title, || menu_of(app, Asked { kind: "album", id: &id, ..Default::default() }, None, None));
-                });
+                let q = self.tile(ui, app, "", &Thing { kind: "album", id: &id, title: &a.title, sub: &a.artist_name, cover: a.cover.as_deref(), badge: a.rating.and_then(pages::average), average: true }, at(i), g);
+                if q.gained_focus() { ui.scroll_to_rect(at(i).expand2(vec2(0.0, 90.0)), None); }
             }
             // what comes next: a screen and a quarter ahead, nearest first, and half a screen behind
             if view.top() != self.lay.0 { self.down = view.top() > self.lay.0; }
@@ -518,7 +625,7 @@ impl View {
         if self.page == Page::Albums && self.album.is_some() {
             let r = Rect::from_min_size(pos2(left, y), Vec2::splat(TOP));
             glass.bar(&k, r, 100.0);
-            if layer(ctx, "back", Order::Middle, r, |ui| kit::key(ui, &k, r.center(), TOP, ic::LEFT, match self.from { Page::Albums => "Back to the albums", Page::Songs => "Back to the tracks", Page::Queue => "Back to the queue", Page::Settings => "Back to the settings" }, false, true)).clicked() { self.leave(ctx); }
+            if layer(ctx, "back", Order::Middle, r, |ui| kit::key(ui, &k, r.center(), TOP, ic::LEFT, match self.from { Page::Home => "Back to Home", Page::Albums => "Back to the albums", Page::Songs => "Back to the tracks", Page::Queue => "Back to the queue", Page::Settings => "Back to the settings" }, false, true)).clicked() { self.leave(ctx); }
             left += TOP + 8.0;
         }
         else if matches!(self.page, Page::Albums | Page::Songs) && self.spot(&places(&app.set.dock)) == "library" {
@@ -571,7 +678,7 @@ impl View {
             ic::draw(ui.painter(), ic::SEARCH, Rect::from_center_size(pos2(r.left() + 25.0, r.center().y), Vec2::splat(18.0)), k.p.muted);
             let id = Id::unique("search");
             let q = kit::field(ui, &k, Rect::from_min_max(pos2(r.left() + 46.0, r.top()), pos2(r.right() - 48.0, r.bottom())), id, &mut self.words, "Search albums and songs", true);
-            if q.changed() { self.album = None; self.fresh_page = true; if matches!(self.page, Page::Queue | Page::Settings) { self.visit(ui.ctx(), Page::Albums, false); } }
+            if q.changed() { self.album = None; self.fresh_page = true; if matches!(self.page, Page::Home | Page::Queue | Page::Settings) { self.visit(ui.ctx(), Page::Albums, false); } }
             if !self.words.is_empty() && kit::key(ui, &k, pos2(r.right() - 25.0, r.center().y), 38.0, ic::CLOSE, "Clear the search", false, true).clicked() { self.words.clear(); self.fresh_page = true; ui.memory_mut(|m| m.request_focus(id)); }
         });
     }

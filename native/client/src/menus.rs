@@ -12,13 +12,18 @@ macro_rules! names { ($($(#[$m:meta])* $n:ident { $($v:ident)* })*) => { $($(#[$
 names! {
     /// Lucide's names.
     Icon { House Library Disc3 Disc User Music Clock ListMusic ListOrdered Settings Play Shuffle ListEnd ListStart ArrowDownToLine Trash2 ThumbsUp ThumbsDown Plus Minus Info ExternalLink X Timer }
-    /// `of` says to what. `Go`: `kind` and `id` of a page. `Web`: `path` of a page in the web app.
-    Deed { Play Shuffle PlayLast PlayNext Keep Drop ThumbUp ThumbDown Remember Forget Go Info Web Unqueue Timing }
+    /// `of` says to what. `Go`: `kind` and `id` of a page. `Web`: `path` of a page in the web app. `Resume`: the song `id` from `at` seconds on; `held`: the player still has it, with its queue.
+    Deed { Play Shuffle PlayLast PlayNext Keep Drop ThumbUp ThumbDown Remember Forget Go Info Web Unqueue Timing Resume }
+    /// What a page is made of; an app has one way to draw each.
+    Part { Resume Shelf Blank }
+    /// What a page offers, whatever it looks like. Each app's layout (layout.rs) says where it has each of them, or why not.
+    Feature { HomeResume HomeRecent HomeAdded HomeEmpty HomeSomethingNew HomeRediscover HomeOnThisDay HomeLastDays HomeRecap HomeQuestion HomeDiscover HomeNotes
+        PlayerClose PlayerMenu PlayerCover PlayerName PlayerSeek PlayerPrevious PlayerPlay PlayerNext PlayerLyrics PlayerQueue PlayerVolume PlayerThumbs PlayerMemories PlayerShuffleRest PlayerAlbum PlayerArtist PlayerLyricsTiming PlayerDevice PlayerCrossfade PlayerEqualiser }
 }
 /// The enums as Kotlin; a test keeps the phone's copy of it up to date.
 pub fn kotlin() -> String {
     let one = |n: &str, all: Vec<&str>| format!("enum class {n} {{ {} }}\n", all.join(", "));
-    format!("// Written by a test in native/client (menus.rs): BLESS=1 cargo test -p turbomusic-client names_for_kotlin\npackage app.turbomusic.core\n\n{}{}", one("Icon", Icon::ALL.iter().map(|i| i.name()).collect()), one("Deed", Deed::ALL.iter().map(|d| d.name()).collect()))
+    format!("// Written by a test in native/client (menus.rs): BLESS=1 cargo test -p turbomusic-client names_for_kotlin\npackage app.turbomusic.core\n\n{}{}{}", one("Icon", Icon::ALL.iter().map(|i| i.name()).collect()), one("Deed", Deed::ALL.iter().map(|d| d.name()).collect()), one("Part", Part::ALL.iter().map(|p| p.name()).collect()))
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -103,7 +108,7 @@ mod tests {
 
     #[test] fn one_menu_for_every_thing() {
         let l = lib();
-        let all = Painter { name: "", places: &[], pages: &["album", "artist"], most: 9, does: |_| true };
+        let all = Painter { name: "", places: &[], pages: &["album", "artist"], most: 9, does: |_| true, draws: |_| true, layout: crate::layout::PHONE };
         for (q, want) in [
             (song("one"), "Play, Play last, Play next, | Keep offline, | Add a memory, | Info, | Go to album, Go to Ann, Go to Bo, | Edit in the web app"),
             (Asked { page: ("album", "x"), memories: 2, kept: true, ..song("one") }, "Play, Play last, Play next, | Remove the offline copy, | Add a memory, Remove a memory, | Info, | Go to Ann, Go to Bo, | Edit in the web app"),
