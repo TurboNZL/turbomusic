@@ -92,9 +92,9 @@ fun Dots(key: String, menu: () -> List<MenuItem>, name: String, modifier: Modifi
     val menus = LocalMenus.current
     val spot = remember { Spot() }
     Box(modifier.spot(spot)) {
-        val open = { menus.open = if (menus.open?.key == key) null else MenuSpec(spot.rect, menu(), key = key, glassy = !bare) }
-        if (bare || LocalLook.current.glass) IconKey(R.drawable.ic_ellipsis_vertical, "More for $name", if (bare) Modifier else Modifier.lent(key), size = size, bare = bare) { open() }
-        else Key(R.drawable.ic_ellipsis_vertical, "More for $name", wide = size, run = open)
+        IconKey(R.drawable.ic_ellipsis_vertical, "More for $name", if (bare) Modifier else Modifier.lent(key), size = size, bare = bare) {
+            menus.open = if (menus.open?.key == key) null else MenuSpec(spot.rect, menu(), key = key, glassy = !bare)
+        }
     }
 }
 
@@ -122,22 +122,6 @@ fun Marking(store: Store, i: Item) {
     val m = answer("mark", json("id" to i.id), store.markTurn to store.turn)?.it
     val n = m?.optInt("memories") ?: i.memories
     val last = m?.optInt("last") ?: 0
-    if (!LocalLook.current.glass) {
-        // the web's small buttons: the same two rows, each a button of the style
-        Column(Modifier.width(MARKING), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Key(R.drawable.ic_minus, "Remove a memory", wide = 37.dp, high = 34.dp, glyph = 16.dp, enabled = n > 0) { store.remember(i, false, quiet = true) }
-                Text("$n", Modifier.semantics { contentDescription = if (n == 1) "1 memory" else "$n memories" }, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold)
-                Key(R.drawable.ic_plus, "Add a memory", wide = 37.dp, high = 34.dp, glyph = 16.dp) { store.remember(i, true, quiet = true) }
-            }
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Key(if (last < 0) R.drawable.ic_thumbs_down_on else R.drawable.ic_thumbs_down, "Thumbs down", wide = 37.dp, high = 34.dp, glyph = 17.dp, tint = if (last < 0) p.bad else null) { store.thumb(i, false, quiet = true) }
-                Rated(i, m?.optInt("pressed") ?: 0)
-                Key(if (last > 0) R.drawable.ic_thumbs_up_on else R.drawable.ic_thumbs_up, "Thumbs up", wide = 37.dp, high = 34.dp, glyph = 17.dp, tint = if (last > 0) p.good else null) { store.thumb(i, true, quiet = true) }
-            }
-        }
-        return
-    }
     Column(Modifier.width(MARKING)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             IconKey(R.drawable.ic_minus, "Remove a memory", Modifier.alpha(if (n > 0) 1f else 0.3f), size = 40.dp, bare = true, ink = p.fg) { if (n > 0) store.remember(i, false, quiet = true) }
