@@ -382,7 +382,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Place in the dock: Singles | yes | missing |
 | Place in the dock: Eras | yes | missing |
 | Place in the dock: Playlists | yes | missing |
-| Place in the dock: Queue | missing | yes |
+| Place in the dock: Queue | yes | yes |
 | Place in the dock: Settings | yes | yes |
 | Own page: album | yes | yes |
 | Own page: artist | yes | missing |
