@@ -126,6 +126,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
                     if (results) Results(store, entry, room) else when (entry.place.kind) {
                         "home" -> Home(store, room)
                         "library" -> Library(store, entry, room)
+                        "queue" -> QueuePage(store, room)
                         "settings" -> Settings(store, entry, palettes, room)
                         "album" -> AlbumPage(store, entry.place.id, room)
                         "artist" -> ArtistPage(store, entry.place.id, room)

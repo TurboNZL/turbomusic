@@ -9,7 +9,7 @@ use crate::menus::{Deed, Feature, Part, Shape};
 pub struct Painter { pub name: &'static str, pub places: &'static [&'static str], pub pages: &'static [&'static str], pub most: usize, pub does: fn(Deed) -> bool, /** what its menus can draw besides plain lines */ pub shapes: fn(Shape) -> bool, /** which parts of a page it can draw */ pub draws: fn(Part) -> bool, /** where each page has what it offers */ pub layout: Layout }
 
 pub const PHONE: Painter = Painter {
-    name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
+    name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "queue", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
     does: |d| match d {
         Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume => true,
         Deed::Web => false,

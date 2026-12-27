@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -357,13 +358,21 @@ fun QueueSheet(store: Store) {
     Sheet({ store.queue = false }, "Queue", whole) { Box(Modifier.weight(1f, fill = false)) { QueueList(store) } }
 }
 
+/** The queue as a page of its own, for whoever has it in the dock. */
+@Composable
+fun QueuePage(store: Store, room: PaddingValues) {
+    val state = rememberLazyListState()
+    ToTop(store) { state.animateScrollToItem(0) }
+    QueueList(store, state, room)
+}
+
 /** One line of the queue: the heading of a lineup (`item` null) or a song. `part` and `at`: where the core has it. `unseen`: songs of the lineup that are not drawn. */
 private class Line(val key: String, val part: String, val at: Int, val item: Item?, val head: Head? = null)
 private class Head(val text: String, val name: String, val count: Int, val fold: String, val folded: Boolean, val unseen: Int)
 
 /** Every lineup in the order they play. What they are and how they are called is the core's (`library::lineups`). */
 @Composable
-private fun QueueList(store: Store) {
+private fun QueueList(store: Store, state: LazyListState = rememberLazyListState(), room: PaddingValues = PaddingValues(bottom = 20.dp)) {
     val a = answer("queue", json("most" to 200), store.queueTurn to store.turn)?.it ?: return
     val folds = store.folded.toList()
     val told = remember(a, folds) { buildList {
@@ -381,7 +390,6 @@ private fun QueueList(store: Store) {
     // one and the same memory all along: a finger that began on an older list still moves this one
     var lines by remember { mutableStateOf(told) }
     LaunchedEffect(told) { lines = told }
-    val state = rememberLazyListState()
     var held by remember { mutableStateOf<String?>(null) }
     var letting by remember { mutableStateOf(false) }
     // where the upper edge of the row that is held is, in the list as it is seen
@@ -421,13 +429,13 @@ private fun QueueList(store: Store) {
             val v = state.layoutInfo
             val me = v.visibleItemsInfo.firstOrNull { it.key == held } ?: continue
             swap()
-            val by = if (letting) 0f else if (top < v.viewportStartOffset + edge * 0.3f) -11f else if (top + me.size > v.viewportEndOffset - edge * 0.3f) 11f else 0f
+            val by = if (letting) 0f else if (top < v.viewportStartOffset + v.beforeContentPadding + edge * 0.3f) -11f else if (top + me.size > v.viewportEndOffset - v.afterContentPadding - edge * 0.3f) 11f else 0f
             if (by != 0f) state.scrollBy(by)
         }
     }
     if (held == null) StaysAtStart(state, remember(lines) { lines.map { it.key } })
     val list = remember { Grips() }
-    LazyColumn(Modifier.fillMaxWidth().grips(list), state, PaddingValues(bottom = 20.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().grips(list), state, room) {
         items(lines.size, { lines[it].key }) { n ->
             val l = lines[n]
             val where = json("from" to l.part, "a" to l.at)
@@ -444,7 +452,7 @@ private fun QueueList(store: Store) {
                 }) { Deck.run("queue.jump", where) }
             }
         }
-        if (lines.isEmpty()) item("none") { Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) { Text("Nothing is queued after this song", style = MaterialTheme.typography.bodyLarge, color = LocalPalette.current.muted) } }
+        if (lines.isEmpty()) item("none") { Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) { Text(if (Deck.now == null) "The queue is empty" else "Nothing is queued after this song", style = MaterialTheme.typography.bodyLarge, color = LocalPalette.current.muted) } }
     }
 }
 /** LINEUP · FROM ALBUM: Love Sick. Pressing it folds the lineup. */
