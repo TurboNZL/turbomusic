@@ -84,6 +84,9 @@ def find(label, exact=True, tries=8, last=False):
 def on_screen(label, exact=True): return any(label == h or (not exact and label in h) for n in nodes() for h in says(n))
 def tap(label, exact=True, wait=2.0, last=False): press(find(label, exact, last=last)); time.sleep(wait)
 def hold(at): adb("shell", "input", "swipe", *map(str, (*at, *at)), "900"); time.sleep(1.5)
+def pressing(at, name):
+    """A picture while a finger is down there."""
+    finger = subprocess.Popen(["adb", "shell", "input", "swipe", *map(str, (*at, *at)), "2600"]); time.sleep(1.1); shot(name); finger.wait(timeout=60); time.sleep(1.5)
 def swipe(a, b, ms=350): adb("shell", "input", "swipe", *map(str, (*a, *b, ms))); time.sleep(1.5)
 def type_(text): adb("shell", "input", "text", text.replace(" ", "%s")); time.sleep(2)
 def back(): adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
@@ -212,8 +215,17 @@ for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
     tap("Library", wait=3); shot(f"40-{slug}-library")
     tap("Songs", wait=2); shot(f"41-{slug}-songs")
     y = find("Songs")[1]; swipe((300, y), (1000, y)); tap("Albums", wait=2) # the row stays where it was left, and Albums can be past its edge
-    bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"42-{slug}-player"); back()
+    bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"42-{slug}-player")
+    # the same with a finger on a button, on the seek bar, and with the queue
+    pressing(find("Next"), f"43-{slug}-pressed"); y = find("Place in the song")[1]; pressing((320, y), f"44-{slug}-seek")
+    tap("Queue", last=True, wait=2.5); shot(f"45-{slug}-queue"); tap("Lyrics", wait=3); shot(f"46-{slug}-lyrics"); tap("Lyrics", wait=2)
+    tap("More for", exact=False, wait=1.5); shot(f"47-{slug}-menu"); back(); back()
     tap("Settings", wait=2)
+# the light colours, in two of them
+for style in ["Play", "Expressive"]:
+    tap(style, last=True, wait=2); tap("Light", wait=3); shot(f"48-{style.lower()}-light")
+    tap("Library", wait=2); bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"49-{style.lower()}-light-player"); back(); tap("Settings", wait=2)
+tap("Dark", wait=2)
 # closed and opened again: the song is still there
 adb("shell", "am", "force-stop", APP); time.sleep(1)
 adb("shell", "am", "start", "-W", "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(6); shot("50-again")

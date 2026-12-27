@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.interaction.DragInteraction
@@ -119,6 +120,7 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
                 Text(s.artist, style = MaterialTheme.typography.bodySmall, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (!look.glass) { BarKeys(store.queue) { store.queue = !store.queue }; return@Row }
         PlayKey(46.dp, p.fg)
         IconKey(R.drawable.ic_skip_forward, "Next", size = 46.dp, bare = true, ink = p.fg) { Deck.next() }
         IconKey(R.drawable.ic_list_music, "Queue", size = 46.dp, bare = true, ink = if (store.queue) p.accent else p.fg) { store.queue = !store.queue }
@@ -148,20 +150,23 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
     val i = current(store, s)
     val m = mood(s.cover)
     val worn = LocalPalette.current
-    val p = remember(worn, m) { worn.within(m) }
+    // Liquid Glass takes every colour from the cover; the other styles keep the theme's own, as in the web app
+    val glass = LocalLook.current.glass
+    val p = remember(worn, m, glass) { if (glass) worn.within(m) else worn }
     val scope = rememberCoroutineScope()
     val pull = remember { Animatable(0f) }
     val view = LocalView.current
     if (store.full) BackHandler { if (store.face != "cover") store.face = "cover" else store.full = false }
-    // the clock is white on it, whatever the page is
-    DisposableEffect(worn.dark) {
+    // the clock is white on the cover's colours, whatever the page is
+    DisposableEffect(worn.dark, glass) {
+        if (!glass) return@DisposableEffect onDispose { }
         val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
         bars?.isAppearanceLightStatusBars = false; bars?.isAppearanceLightNavigationBars = false
         onDispose { bars?.isAppearanceLightStatusBars = !worn.dark; bars?.isAppearanceLightNavigationBars = !worn.dark }
     }
     val watching = store.full && store.face == "lyrics" && Deck.playing
     DisposableEffect(watching) { view.keepScreenOn = watching; onDispose { view.keepScreenOn = false } }
-    CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides Color.White) {
+    CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides p.fg) {
         Box(Modifier.fillMaxSize().graphicsLayer {
             val open = up()
             translationY = (1 - open) * size.height + pull.value
@@ -171,7 +176,7 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
             var at = 0f
             detectVerticalDragGestures(onDragStart = { at = pull.value }, onDragEnd = { if (at > 110.dp.toPx()) store.full = false else scope.launch { pull.animateTo(0f, spring(stiffness = 500f)) } }, onDragCancel = { scope.launch { pull.animateTo(0f) } }) { c, d -> c.consume(); at = (at + d).coerceAtLeast(0f); val to = at; scope.launch { pull.snapTo(to) } }
         }) {
-            Patches(m)
+            if (glass) Patches(m) else Veiled(m)
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
                 val flat = maxWidth > maxHeight
                 // the thumbs and memories stand beside the name while it has enough room left; otherwise they are in the menu
@@ -179,7 +184,7 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
                 val menu = { menuOf(store, i, marks = if (beside) Marks.NONE else Marks.ALL).drop(if (i.plays) 1 else 0) + MenuItem("Lyrics timing", group = true, icon = R.drawable.ic_timer) { store.timing = true } }
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        IconKey(R.drawable.ic_chevron_down, "Close the player") { store.full = false }
+                        if (glass) IconKey(R.drawable.ic_chevron_down, "Close the player") { store.full = false } else Key(R.drawable.ic_chevron_down, "Close the player") { store.full = false }
                         Dots("player", menu, s.title, size = 44.dp, bare = false)
                     }
                     if (flat) Row(Modifier.weight(1f).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -219,7 +224,9 @@ private fun BigCover(store: Store, i: Item, modifier: Modifier) = BoxWithConstra
     // it draws back a little while nothing plays
     val share by animateFloatAsState(if (Deck.playing) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 260f), label = "cover")
     val side = minOf(maxWidth, maxHeight - 24.dp).coerceAtLeast(40.dp)
-    Box(Modifier.sideways(Unit)) { Cover(i, side, Modifier.graphicsLayer { scaleX = share; scaleY = share; shadowElevation = 22.dp.toPx(); shape = RoundedCornerShape(16.dp); clip = true }, round = 16.dp) }
+    val look = LocalLook.current
+    val round = if (look.glass) 16.dp else minOf(look.card, 20.dp)
+    Box(Modifier.sideways(Unit)) { Cover(i, side, Modifier.graphicsLayer { scaleX = share; scaleY = share; shadowElevation = 22.dp.toPx(); shape = RoundedCornerShape(round); clip = true }, round = round) }
 }
 @Composable
 private fun Names(store: Store, i: Item, beside: Boolean) = Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -234,7 +241,8 @@ private fun Names(store: Store, i: Item, beside: Boolean) = Row(Modifier.fillMax
 @Composable
 private fun Controls(store: Store, s: Song) = Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
     SeekBar(s)
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+    if (!LocalLook.current.glass) Box(Modifier.padding(top = 10.dp, bottom = 16.dp)) { Transport() }
+    else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         IconKey(R.drawable.ic_skip_back, "Previous", size = 66.dp, bare = true, ink = Color.White) { Deck.previous() }
         PlayKey(88.dp, Color.White)
         IconKey(R.drawable.ic_skip_forward, "Next", size = 66.dp, bare = true, ink = Color.White) { Deck.next() }
@@ -252,11 +260,19 @@ private fun Faces(store: Store) {
         if (seen.value < 0.1f) at.snapTo(on.toFloat()) else launch { at.animateTo(on.toFloat(), spring(dampingRatio = 0.72f, stiffness = 380f)) }
         seen.animateTo(1f, tween(160))
     }
-    Box(Modifier.size(112.dp, 46.dp).then(if (LocalLook.current.glass) Modifier.glassy(RoundedCornerShape(100.dp)) else Modifier.clip(RoundedCornerShape(minOf(LocalLook.current.control, 23.dp))).background(Color.White.copy(alpha = 0.12f)))) {
-        Box(Modifier.padding(4.dp).size(52.dp, 38.dp).graphicsLayer { translationX = at.value * 52.dp.toPx(); alpha = seen.value }.clip(RoundedCornerShape(minOf(LocalLook.current.control, 19.dp))).background(Color.White.copy(alpha = 0.24f)))
+    val l = LocalLook.current
+    val p = LocalPalette.current
+    val track = RoundedCornerShape(if (l.expressive) 20.dp else minOf(l.control, 23.dp))
+    val mark = RoundedCornerShape(if (l.expressive) 16.dp else minOf(l.control, 19.dp))
+    val line = l.tonalLine(p)
+    val on2 = l.strongLine(p)
+    Box(Modifier.size(112.dp, 46.dp).then(if (l.glass) Modifier.glassy(RoundedCornerShape(100.dp)) else Modifier.clip(track).background(if (l.expressive) p.ex.s3 else l.tonal(p)).then(if (line != null) Modifier.border(if (l.id == "groove") 2.dp else 1.dp, line, track) else Modifier))) {
+        Box(Modifier.padding(4.dp).size(52.dp, 38.dp).graphicsLayer { translationX = at.value * 52.dp.toPx(); alpha = seen.value }.clip(mark).background(if (l.glass) Color.White.copy(alpha = 0.24f) else l.strong(p)).then(if (!l.glass && on2 != null) Modifier.border(1.dp, on2, mark) else Modifier))
         Row(Modifier.fillMaxSize().padding(4.dp)) {
-            for ((n, f) in listOf(Triple("lyrics", "Lyrics", R.drawable.ic_mic_vocal), Triple("queue", "Queue", R.drawable.ic_list_music)).withIndex())
-                Box(Modifier.size(52.dp, 38.dp).semantics { selected = on == n }.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { store.face = if (on == n) "cover" else f.first }, contentAlignment = Alignment.Center) { Glyph(f.third, f.second, Modifier.size(20.dp), Color.White.copy(alpha = if (on == null || on == n) 1f else 0.7f)) }
+            for ((n, f) in listOf(Triple("lyrics", "Lyrics", R.drawable.ic_mic_vocal), Triple("queue", "Queue", R.drawable.ic_list_music)).withIndex()) {
+                val ink = if (l.glass) Color.White.copy(alpha = if (on == null || on == n) 1f else 0.7f) else if (on == n) l.strongInk(p) else if (l.expressive) p.ex.onSc else p.fg
+                Box(Modifier.size(52.dp, 38.dp).semantics { selected = on == n }.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { store.face = if (on == n) "cover" else f.first }, contentAlignment = Alignment.Center) { Glyph(f.third, f.second, Modifier.size(20.dp), ink) }
+            }
         }
     }
 }
@@ -275,9 +291,10 @@ private fun SeekBar(s: Song) {
     val share = held ?: if (long > 0) (at / long.toFloat()).coerceIn(0f, 1f) else 0f
     fun to(x: Float) { if (long > 0) { at = (x * long).toLong(); Deck.seek(at) } }
     Column(Modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = "Place in the song"; progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f); setProgress { to(it); true } }
+        val touch = Modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = "Place in the song"; progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f); setProgress { to(it); true } }
             .pointerInput(s.id) { detectTapGestures(onPress = { held = (it.x / size.width).coerceIn(0f, 1f); if (tryAwaitRelease()) held?.let(::to); held = null }) }
-            .pointerInput(s.id) { detectHorizontalDragGestures(onDragStart = { held = (it.x / size.width).coerceIn(0f, 1f) }, onDragEnd = { held?.let(::to); held = null }, onDragCancel = { held = null }) { c, _ -> c.consume(); held = (c.position.x / size.width).coerceIn(0f, 1f) } }) {
+            .pointerInput(s.id) { detectHorizontalDragGestures(onDragStart = { held = (it.x / size.width).coerceIn(0f, 1f) }, onDragEnd = { held?.let(::to); held = null }, onDragCancel = { held = null }) { c, _ -> c.consume(); held = (c.position.x / size.width).coerceIn(0f, 1f) } }
+        if (!LocalLook.current.glass) Rail(share, held != null, touch) else Canvas(touch) {
             val h = thick.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2)
             drawRoundRect(Color.White.copy(alpha = 0.26f), Offset(0f, y), Size(size.width, h), r)
             if (share > 0f) drawRoundRect(Color.White.copy(alpha = 0.92f), Offset(0f, y), Size((size.width * share).coerceAtLeast(h), h), r)
@@ -302,7 +319,7 @@ private fun Lyrics(store: Store, s: Song) {
     when (a?.optString("state")) {
         "timed" -> Timed(lines, a?.optDouble("early", 0.0) ?: 0.0, big)
         "plain" -> LazyColumn(Modifier.fillMaxSize().fades(), contentPadding = PaddingValues(top = 26.dp, bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(lines.size) { Text(lines[it].second, style = big.copy(fontSize = 21.sp, lineHeight = 28.sp), color = Color.White.copy(alpha = 0.92f)) }
+            items(lines.size) { Text(lines[it].second, style = big.copy(fontSize = 21.sp, lineHeight = 28.sp), color = LocalPalette.current.fg.copy(alpha = 0.92f)) }
         }
         null, "loading" -> { var slow by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { delay(500); slow = true }; if (slow) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Loading(Modifier.size(36.dp)) } }
         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(a?.text("text").orEmpty(), style = MaterialTheme.typography.titleMedium, color = LocalPalette.current.muted, textAlign = TextAlign.Center) }
