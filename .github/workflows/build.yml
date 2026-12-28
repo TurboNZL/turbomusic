@@ -9,8 +9,9 @@
 # - Versions are year.month.counter (2026.12.3; the counter restarts each month). The version is inside the binaries and in latest*.yml.
 # - Changes to only documentation, tests, Blood or the native phone app's source build and release nothing. The native desktop app for Linux
 #   (native/desktop) is part of every release: Electron .deb installs that may move are offered it (docs/development/NATIVE_PLAN.md, step 4).
-# - A push whose newest commit says [no release] is only checked (check.yml, native.yml) and releases nothing; the next one without it brings it along.
-#   [skip ci] also skips the checks: only for changes to text.
+# - While the file `release-hold` is in the repository nothing is published, however this was started (a push, the engine sync, by hand). The checks
+#   still run and the run's page says why it held. Taking the file away IS the release: only after the owner's yes. docs/development/PACKAGING.md.
+#   [skip ci] skips the checks too: only for changes to text.
 # - Every release runs the core's, the layouts' and the parity table's checks itself (job native-linux) and is not published when one fails.
 name: Build
 on:
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
 # Releases one at a time, never cancelled half way (two runs would pick the same next version). A newer waiting run replaces an older waiting one.
 concurrency:
-  group: build-release${{ contains(github.event.head_commit.message, '[no release]') && '-none' || '' }}
+  group: build-release
   cancel-in-progress: false
 permissions:
   contents: read
@@ -31,17 +32,28 @@ env:
 jobs:
   version:
     name: Pick version
-    if: ${{ !contains(github.event.head_commit.message, '[no release]') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       version: ${{ steps.pick.outputs.version }}
+      # only the word yes lets anything be built or published
+      release: ${{ steps.hold.outputs.release }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      - name: Is there a hold?
+        id: hold
+        run: |
+          if [ -e release-hold ]; then
+            { echo "### On hold: nothing is published"; echo; cat release-hold; echo; echo "The checks still run. Taking the file release-hold away releases what is on this branch: only after the owner's yes."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=On hold, nothing is published::$(head -1 release-hold)"
+            echo "release=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=yes" >> "$GITHUB_OUTPUT"
+          fi
       - id: pick
         run: |
           prefix="$(date -u +%Y.%-m)."
@@ -52,6 +64,7 @@ jobs:
 
   desktop:
     needs: version
+    if: needs.version.outputs.release == 'yes'
     name: Desktop (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -115,16 +128,20 @@ jobs:
           key: native-desktop-${{ hashFiles('native/Cargo.lock') }}-${{ github.run_number }}
           restore-keys: native-desktop-${{ hashFiles('native/Cargo.lock') }}-
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev pkg-config cmake mesa-vulkan-drivers
-      - name: Test, build and pack
+      - name: Test (on hold too)
+        working-directory: native
+        run: cargo test --locked --profile desktop -p turbomusic-core -p turbomusic-client -p turbomusic-phone -p turbomusic-desktop
+      - name: Build and pack
+        if: needs.version.outputs.release == 'yes'
         working-directory: native
         run: |
-          cargo test --locked --profile desktop -p turbomusic-core -p turbomusic-client -p turbomusic-phone -p turbomusic-desktop
           cargo build --locked --profile desktop -p turbomusic-desktop
           [ "$(target/desktop/turbomusic --version | grep -cF "$TM_VERSION")" = 1 ]
           desktop/scripts/pack.sh "$TM_VERSION" deb
           desktop/scripts/pack.sh "$TM_VERSION" feed "https://github.com/$GITHUB_REPOSITORY/releases/download/v$TM_VERSION" desktop/out/native-deb-linux.yml
           cat desktop/out/native-deb-linux.yml
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.release == 'yes'
         with:
           name: build-native-linux
           path: native/desktop/out/*
@@ -133,6 +150,7 @@ jobs:
 
   windows-server:
     needs: version
+    if: needs.version.outputs.release == 'yes'
     name: Windows server (tray app)
     runs-on: windows-latest
     timeout-minutes: 60
@@ -163,6 +181,7 @@ jobs:
 
   android:
     needs: version
+    if: needs.version.outputs.release == 'yes'
     name: Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -195,6 +214,7 @@ jobs:
   # from the release (turbomusic-server-<version>.apk; the app tells the two apart by the name).
   android-server:
     needs: version
+    if: needs.version.outputs.release == 'yes'
     name: Android server app
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -228,6 +248,7 @@ jobs:
   # (scripts/install-server.sh and the app's "Update server" both read it)
   server-bundle:
     needs: version
+    if: needs.version.outputs.release == 'yes'
     name: Server bundle
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -257,6 +278,7 @@ jobs:
   release:
     name: Publish release
     needs: [version, desktop, native-linux, windows-server, android, android-server, server-bundle]
+    if: needs.version.outputs.release == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -281,6 +303,13 @@ jobs:
           [ ! -e files/native-linux.yml ] || { echo "native-linux.yml must not be published"; exit 1; }
           grep -q "turbomusic-native-$VERSION.deb" files/native-deb-linux.yml || { echo "files/native-deb-linux.yml is not for $VERSION"; exit 1; }
           grep -q "version: $VERSION" files/latest.yml || { echo "files/latest.yml is not version $VERSION"; exit 1; }
+      - name: No hold was set while this was building
+        run: |
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/contents/release-hold?ref=$GITHUB_REF_NAME" 2>&1); then
+            echo "::error title=On hold, nothing is published::release-hold was set on $GITHUB_REF_NAME while this was building"; exit 1
+          fi
+          # anything but "there is no such file" is no answer, and without one nothing is published
+          grep -q 'HTTP 404' <<<"$out" || { echo "$out"; exit 1; }
       - name: Create the release (this also creates the tag)
         run: |
           VERSION='${{ needs.version.outputs.version }}'

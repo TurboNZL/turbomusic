@@ -71,3 +71,12 @@ Since 2026-12-02 there are no pull requests and branches build nothing: `build.y
 
 ### Older design (2026-10-27)
 `.github/workflows/build.yml` (engine module `prebuilt-release`) replaces `release.yml`. Every push to a branch builds the Android APK, the desktop editions (Linux, Windows), the Windows server and the server bundle and keeps the files as artifacts (`--publish never`; electron-builder still writes the `latest*.yml` / `app*.yml` / `server*.yml` feeds). A push to `main` runs `scripts/ci/reuse-build.mjs --event push`: when the commit belongs to a merged pull request, that branch head has a successful run, the git tree is identical and the version stamped into it (`build-meta`) is still the next one, the release job downloads those artifacts instead of building; otherwise it builds. The release is created last, with every file attached, and refuses to publish when an expected file is missing. Why it builds on `push` and not on `pull_request`: pull requests opened by `auto-pr.yml` use the workflow token, which does not start workflows. Not run against real GitHub yet: the first merged pull request is the test; read the "Can the build a pull request already made be published as it is?" step, which prints why it did or did not reuse. Docs-only pushes build nothing, so a branch whose last commit is docs-only has no build to reuse and the merge builds again.
+
+## Holding releases back
+
+A push to main releases what is on main. While the file `release-hold` stands in the root of the repository, `build.yml` publishes nothing, whether a push, the engine sync or somebody by hand started it: it runs the native checks and says on the run's page why it held. It looks again right before publishing, so a hold set while a build runs still counts.
+
+- **Set it** as soon as main has work the owner has not approved: a file with the reason in its first line.
+- **Take it away only after the owner's yes.** That push is the release. Set it again when unapproved work follows.
+- **A fix that cannot wait**: branch from the last release's tag, put the fix there and run Build on that branch by hand, also only after the owner's yes. A branch from main carries the hold with it.
+- Running an old run again uses the files of its own commit. Never do that with a run from before the hold (2026-12-28).
