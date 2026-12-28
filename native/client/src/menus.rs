@@ -12,7 +12,7 @@ macro_rules! names { ($($(#[$m:meta])* $n:ident { $($v:ident)* })*) => { $($(#[$
 names! {
     /// Lucide's names.
     Icon { House Library Disc3 Disc User Music Clock ListMusic ListOrdered Settings Play Shuffle ListEnd ListStart ArrowDownToLine Trash2 ThumbsUp ThumbsDown Plus Minus Info ExternalLink X Timer Brain }
-    /// `of` says to what. `Go`: `kind` and `id` of a page. `Web`: `path` of a page in the web app. `Resume`: the song `id` from `at` seconds on; `held`: the player still has it, with its queue.
+    /// `of` says to what. `Go`: `kind` and `id` of a page. `Web`: `path` of a page in the web app. `Resume`: the song `id` from `at` seconds on.
     Deed { Play Shuffle PlayLast PlayNext Keep Drop ThumbUp ThumbDown Remember Forget Go Info Web Unqueue Timing Resume }
     /// What a line of a menu can be besides a plain one. `Switch`: it turns something on or off and the menu stays; `Counter`: a number with less and more beside it;
     /// `Group`: more lines in a menu beside it, and pressing the line itself does the first of them.

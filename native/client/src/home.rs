@@ -15,20 +15,17 @@ use turbomusic_core::library::{Album, Row};
 pub struct Section { pub id: Feature, pub part: Part, pub title: String, pub icon: Option<Icon>, /** things as `Shown` tells them */ pub rows: Vec<Value>, /** pressing it does this */ pub act: Option<Act>, /** what that press is called */ pub label: String, /** how far the song has come, 0 to 1 */ pub share: f64, pub quiet: bool }
 impl Section { fn new(id: Feature, part: Part, title: &str) -> Section { Section { id, part, title: title.into(), icon: None, rows: Vec::new(), act: None, label: String::new(), share: 0.0, quiet: false } } }
 
-/// The song the player of this device still has, and how far it is.
-#[derive(Clone, Copy, Debug)]
-pub struct Held<'a> { pub id: &'a str, pub at: f64, pub length: f64 }
-
 const MOST: usize = 12;
 
-/// `plays`: the newest first. `settled`: the library is here as a whole, so that an empty one may be called empty. The order is the layout's; without a place in it, nothing is worked out.
-pub fn home(s: &Shown, plays: &[Row], held: Option<Held>, settled: bool, layout: &[Slot]) -> Vec<Section> {
+/// `plays`: the newest first. `here`: the song the player of this device has. `settled`: the library is here as a whole, so that an empty one may be called empty. The order is the layout's; without a place in it, nothing is worked out.
+pub fn home(s: &Shown, plays: &[Row], here: Option<&str>, settled: bool, layout: &[Slot]) -> Vec<Section> {
     let some = |id, title: &str, rows: Vec<Value>| (!rows.is_empty()).then(|| Section { rows, ..Section::new(id, Part::Shelf, title) });
     let mut v: Vec<Section> = layout.iter().flat_map(|l| l.1).filter_map(|f| match f {
         Feature::HomeResume => {
-            let (id, at, length, held) = left_off(s, plays, held)?;
+            // the player bar says it already
+            let (id, at, length) = left_off(s, plays).filter(|l| here != Some(&l.0))?;
             let row = s.song(s.lib.track(&id)?);
-            Some(Section { rows: vec![row], act: Some(Act { act: Deed::Resume, of: json!({ "id": id, "at": at, "held": held }) }), label: format!("Resume at {}", clock(at)), share: if length > 0.0 { (at / length).clamp(0.0, 1.0) } else { 0.0 }, quiet: true, ..Section::new(*f, Part::Resume, "Pick up where you left off") })
+            Some(Section { rows: vec![row], act: Some(Act { act: Deed::Resume, of: json!({ "id": id, "at": at }) }), label: format!("Resume at {}", clock(at)), share: if length > 0.0 { (at / length).clamp(0.0, 1.0) } else { 0.0 }, quiet: true, ..Section::new(*f, Part::Resume, "Pick up where you left off") })
         }
         Feature::HomeRecent => some(*f, "Recently played", recent(s, plays)),
         Feature::HomeAdded => some(*f, "Latest additions", added(s)),
@@ -54,15 +51,13 @@ fn added(s: &Shown) -> Vec<Value> {
     new.iter().take(MOST).map(|a| s.album(a.1)).collect()
 }
 
-/// The song that was left in the middle, where, how long it is, and whether the player has it. Without one in the player it is the last play of all
-/// devices that can be played here; a song that was heard to its end was not left, and nothing older was either.
-fn left_off(s: &Shown, plays: &[Row], held: Option<Held>) -> Option<(String, f64, f64, bool)> {
+/// The song that was left in the middle, where, and how long it is: the last play of all devices that can be played here; a song that was heard to its end was not left, and nothing older was either.
+fn left_off(s: &Shown, plays: &[Row]) -> Option<(String, f64, f64)> {
     let done = |at: f64, long: f64| long > 0.0 && at >= 0.9 * long;
-    if let Some(h) = held { return (h.at > 1.0 && !done(h.at, h.length) && s.lib.track(h.id).is_some()).then(|| (h.id.into(), h.at, h.length, true)); }
     let (p, id) = plays.iter().filter(|p| js::text(&p.data, "imported").is_none() && !js::flag(&p.data, "hidden")).find_map(|p| { let id = js::text(&p.data, "trackId")?; s.lib.track(id)?.file.as_deref().filter(|f| !f.is_empty())?; Some((p, id)) })?;
     let (at, long) = (js::num(&p.data, "duration").unwrap_or(0.0), js::num(&p.data, "length").unwrap_or(0.0));
     let ended = if long > 0.0 { done(at, long) } else { !js::flag(&p.data, "isSkip") };
-    (!ended && at >= 1.0).then(|| (id.into(), at, long, false))
+    (!ended && at >= 1.0).then(|| (id.into(), at, long))
 }
 
 #[cfg(test)]
@@ -86,7 +81,7 @@ mod tests {
         let out = Out::of(&l, true);
         let s = Shown { lib: &l, out: &out, kept: &|_| false };
         let left = json!({ "duration": 40, "length": 200, "isSkip": true });
-        for (plays, held, want) in [
+        for (plays, here, want) in [
             (vec![], None, "HomeAdded: Second First"),
             (vec![play("one", left.clone()), play("lone", left.clone()), play("one", left.clone())], None, "HomeResume: One 40.0, HomeRecent: First Lone, HomeAdded: Second First"),
             // to its end, or hardly begun: nothing was left off
@@ -94,10 +89,10 @@ mod tests {
             (vec![play("one", json!({ "duration": 0.5, "length": 200 }))], None, "HomeRecent: First, HomeAdded: Second First"),
             // what cannot be played here, and what came from Spotify, is passed over
             (vec![play("mute", left.clone()), play("lone", json!({ "duration": 9, "imported": "spotify", "isSkip": true })), play("one", left.clone())], None, "HomeResume: One 40.0, HomeRecent: Mute Lone First, HomeAdded: Second First"),
-            // the player's own song comes first, and says so also when it is over
-            (vec![play("one", left.clone())], Some(Held { id: "lone", at: 61.0, length: 100.0 }), "HomeResume: Lone 61.0, HomeRecent: First, HomeAdded: Second First"),
-            (vec![play("one", left.clone())], Some(Held { id: "lone", at: 95.0, length: 100.0 }), "HomeRecent: First, HomeAdded: Second First"),
-        ] { assert_eq!(short(&home(&s, &plays, held, true, L)), want); }
+            // the player bar has it already
+            (vec![play("one", left.clone())], Some("one"), "HomeRecent: First, HomeAdded: Second First"),
+            (vec![play("one", left.clone())], Some("lone"), "HomeResume: One 40.0, HomeRecent: First, HomeAdded: Second First"),
+        ] { assert_eq!(short(&home(&s, &plays, here, true, L)), want); }
         let r = &home(&s, &[play("one", left)], None, true, L)[0];
         assert_eq!((r.label.as_str(), r.share, r.quiet), ("Resume at 0:40", 0.2, true));
         let none = Library::build(Tables::default());

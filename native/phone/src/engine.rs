@@ -254,7 +254,7 @@ impl Engine {
                 let plays = self.store(|k| k.plays(300)).unwrap_or_default();
                 let settled = l.here && !lock(&self.0.status).reading;
                 let x = lock(&self.0.lineup);
-                json!({ "sections": home::home(&s, &plays, x.current().map(|c| home::Held { id: c, at: x.at, length: x.length }), settled, PHONE.layout.home) })
+                json!({ "sections": home::home(&s, &plays, x.current(), settled, PHONE.layout.home) })
             }
             "lyrics" => {
                 let t = l.lib.track(id)?;
@@ -457,7 +457,8 @@ mod tests {
         e.ask("at", &json!({ "id": "t0", "at": 30, "length": 100 }));
         let again = Engine::open(&dir, &dir.join("cache"), "1", |_| {});
         until("the saved copy", || again.ask("status", &Value::Null)["here"] == true);
-        assert_eq!((shelf(&again, "HomeResume")["share"].as_f64(), again.ask("window", &Value::Null)["from"].as_f64()), (Some(0.3), Some(30.0)));
+        // the player bar has the song that was on; Home offers the one that was left before it
+        assert_eq!((shelf(&again, "HomeResume")["share"].as_f64(), again.ask("window", &Value::Null)["from"].as_f64()), (Some(0.2025), Some(30.0)));
         // what another device left: its album, from there
         let r = again.ask("resume", &json!({ "id": "t2", "at": 40 }));
         assert_eq!((r["start"].as_bool(), r["window"]["from"].as_f64(), r["window"]["items"][r["window"]["at"].as_u64().unwrap() as usize]["title"].as_str()), (Some(true), Some(40.0), Some("Song 2")));

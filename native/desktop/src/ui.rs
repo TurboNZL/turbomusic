@@ -25,7 +25,7 @@ use turbomusic_client::{pages, times};
 use turbomusic_core::queue::Source;
 
 #[derive(Clone)]
-pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool, /** mixed first */ bool), /** the switch in a list's menu */ Shuffle, Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str), /** a song, from there on, and whether the player still has it */ Resume(String, f64, bool) }
+pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool, /** mixed first */ bool), /** the switch in a list's menu */ Shuffle, Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str), /** a song, from there on, */ Resume(String, f64) }
 /// What a line of a menu is besides a plain one. The switch and the counter leave the menu open, and it is asked for again after them.
 #[derive(Clone)]
 enum Look { Row, Switch(Arc<Topic>), Counter(Arc<Topic>, i64), Group(Vec<Item>) }
@@ -64,7 +64,7 @@ impl Topic {
             Deed::Go => Act::Open(m.act.of["id"].as_str()?.to_owned()),
             Deed::Web => { app.set.server.as_ref()?; Act::Web(m.act.of["path"].as_str()?.to_owned()) }
             Deed::Unqueue => { let (p, i) = self.at?; Act::Drop(p, i) }
-            Deed::Resume => Act::Resume(id, m.act.of["at"].as_f64().unwrap_or(0.0), m.act.of["held"] == true),
+            Deed::Resume => Act::Resume(id, m.act.of["at"].as_f64().unwrap_or(0.0)),
             // not here yet: parity.rs says so
             Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => return None,
         };
@@ -119,6 +119,13 @@ pub struct View {
 }
 /// what a tile shows
 struct Thing<'a> { kind: &'a str, id: &'a str, title: &'a str, sub: &'a str, cover: Option<&'a str>, badge: Option<serde_json::Value>, average: bool }
+impl Thing<'_> {
+    /// As the core tells it, so that a tile says the same wherever it stands.
+    fn of(row: &serde_json::Value) -> Thing<'_> {
+        let word = |f: &str| row[f].as_str().unwrap_or("");
+        Thing { kind: word("kind"), id: word("id"), title: word("title"), sub: word("sub"), cover: row["cover"].as_str(), badge: Some(row["badge"].clone()).filter(|b| b.is_object()), average: row["average"] == true }
+    }
+}
 struct Drag { from: usize, grab: f32, y: f32 }
 /// How the queue is laid out: in a column of the page, in a half of the player or on the small sheet, which leaves out the names in its headings.
 struct Lay { r: Rect, head: f32, foot: f32, wide: f32, name: f32, cards: bool, small: bool }
@@ -355,7 +362,7 @@ impl View {
             Act::Preset(i) => app.bands(eq::PRESETS[i].1),
             Act::Motion(m) => app.set.motion = m.into(),
             Act::Drop(p, i) => app.clear(p, i, 1),
-            Act::Resume(id, at, held) => app.resume(&id, at, held),
+            Act::Resume(id, at) => app.resume(&id, at),
         }
     }
 
@@ -489,7 +496,7 @@ impl View {
         ic::draw(p, ic::PLAY, Rect::from_center_size(pos2(r.right() - 37.0, r.center().y), Vec2::splat(24.0)), k.p.fg);
         kit::glow(ui, &k, &q, r, k.l.card);
         kit::ring(ui, &k, &q, r, k.l.card);
-        if q.clicked() && let Some(a) = &s.act { self.act(ui.ctx(), app, Act::Resume(a.of["id"].as_str().unwrap_or("").into(), a.of["at"].as_f64().unwrap_or(0.0), a.of["held"] == true)); }
+        if q.clicked() && let Some(a) = &s.act { self.act(ui.ctx(), app, Act::Resume(a.of["id"].as_str().unwrap_or("").into(), a.of["at"].as_f64().unwrap_or(0.0))); }
         self.context(ui, &q, &word("title"), || menu_of(app, Asked { kind: "song", id: row["id"].as_str().unwrap_or(""), ..Default::default() }, None, None));
     }
     /// A row of things that runs on past the edge of the window.
@@ -521,8 +528,7 @@ impl View {
             if home.right() < area.left() - step || home.left() > area.right() + step { continue; }
             let g = came((now - self.since) as f32 - 0.05 * nth as f32 - 0.024 * i.min(11) as f32);
             if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
-            let word = |f: &str| row[f].as_str().unwrap_or("");
-            let q = self.tile(ui, app, name, &Thing { kind: word("kind"), id: word("id"), title: word("title"), sub: word("sub"), cover: row["cover"].as_str(), badge: Some(row["badge"].clone()).filter(|b| b.is_object()), average: row["average"] == true }, home, g);
+            let q = self.tile(ui, app, name, &Thing::of(row), home, g);
             if q.gained_focus() { ui.scroll_to_rect(home.expand2(vec2(0.0, 90.0)).with_min_x(area.left()).with_max_x(area.right()), None); let i = i as f32; to = to.clamp(((i + 1.0) * step - gap - wide).max(0.0).min(far), (i * step).min(far).max(((i + 1.0) * step - gap - wide).max(0.0).min(far))); }
         }
         ui.data_mut(|d| d.insert_temp(id, to));
@@ -563,7 +569,8 @@ impl View {
                 let Some(a) = lib.album(&id) else { continue };
                 let g = came((now - self.since) as f32 - 0.024 * i.saturating_sub(seen).min(11) as f32);
                 if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
-                let q = self.tile(ui, app, "", &Thing { kind: "album", id: &id, title: &a.title, sub: &a.artist_name, cover: a.cover.as_deref(), badge: a.rating.and_then(pages::average), average: true }, at(i), g);
+                let row = app.tells().album(a);
+                let q = self.tile(ui, app, "", &Thing::of(&row), at(i), g);
                 if q.gained_focus() { ui.scroll_to_rect(at(i).expand2(vec2(0.0, 90.0)), None); }
             }
             // what comes next: a screen and a quarter ahead, nearest first, and half a screen behind
@@ -642,7 +649,9 @@ impl View {
             let end = row.right() - 48.0;
             let rw = kit::badge(ui.painter(), &k, end, y, &pages::badge(t), false, app.mark(id).thumbs) + 12.0;
             kit::text(ui.painter(), pos2(x, y - 9.0), Align2::LEFT_CENTER, &t.title, 15.0, 550.0, ink, end - x - rw);
-            let under = if has { t.artist_name.clone() } else { format!("{} · no sound file", t.artist_name) };
+            // in an album the year is the album's; everywhere else the core says what stands here
+            let told = if covers { app.tells().song(t)["sub"].as_str().unwrap_or("").to_owned() } else { t.artist_name.clone() };
+            let under = if has { told } else { format!("{told} · no sound file") };
             kit::text(ui.painter(), pos2(x, y + 10.0), Align2::LEFT_CENTER, &under, 12.5, 400.0, k.p.muted, end - x - rw);
             kit::ring(ui, &k, &q, row.shrink(3.0), k.l.card - 9.0);
             let here = self.album.as_deref().filter(|_| self.page == Page::Albums).unwrap_or("");

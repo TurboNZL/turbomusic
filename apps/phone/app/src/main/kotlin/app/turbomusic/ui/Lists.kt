@@ -56,9 +56,9 @@ fun Home(store: Store, room: PaddingValues) {
     }
 }
 
-/** Where you were: one press goes on from there, with the queue when the player still has it, else with its album. */
+/** Where you were: one press goes on from there, with its album. */
 @Composable
-private fun Resume(i: Item, s: Section) = Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 18.dp))).clickable(onClickLabel = s.label) { if (s.act == null || s.act.optBoolean("held")) Deck.resume() else Deck.run("resume", JSONObject(s.act.toString())) }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Resume(i: Item, s: Section) = Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 18.dp))).clickable(onClickLabel = s.label) { s.act?.let { Deck.run("resume", JSONObject(it.toString())) } }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
     Cover(i, 84.dp)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(s.title, style = MaterialTheme.typography.labelMedium, color = LocalPalette.current.accent)

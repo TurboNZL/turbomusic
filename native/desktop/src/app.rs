@@ -9,7 +9,7 @@ use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Mark, Marks};
-use turbomusic_client::home::{self, Held, Section};
+use turbomusic_client::home::{self, Section};
 use turbomusic_client::pages::{self, Out, Shown};
 use turbomusic_client::parity::DESKTOP;
 use turbomusic_client::plays::{self, Play};
@@ -84,7 +84,7 @@ impl symphonia::core::io::MediaSource for Far { fn is_seekable(&self) -> bool { 
 struct Next { key: u64, state: State, source: Option<Source> }
 
 pub struct App {
-    pub lib: Arc<Library>, rules: Vec<Rule>, pub ready: bool, pub status: String, /** the library is on its way for the first time */ pub reading: bool, pub notice: Option<(String, f64)>,
+    pub lib: Arc<Library>, /** what the lists leave out, and what is out of the vault */ out: Out, rules: Vec<Rule>, pub ready: bool, pub status: String, /** the library is on its way for the first time */ pub reading: bool, pub notice: Option<(String, f64)>,
     pub set: Settings, saved: Settings, dirty_since: Option<f64>, keep: bool,
     /** the queue, by the rules every app has */ pub line: Lineup, seen: Option<Arc<Vec<lineups::Lineup>>>,
     marks: Marks, /** the library this follows, and how the thread that does is spoken to */ link: Arc<Reins>, /** a connection of our own to what is saved: `follow` holds the other */ store: Option<Store>, file: PathBuf, keeps: PathBuf, device: String, /** changes that wait for the server */ pub waiting: usize,
@@ -112,7 +112,7 @@ impl App {
         player.bands(set.bands);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, play: None, noted: (0.0, false), unwritten: Vec::new() };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, play: None, noted: (0.0, false), unwritten: Vec::new() };
         me.connect(me.set.server.clone());
         // what was taken over is ours from now on
         if keep && !Settings::file().exists() { me.set.write(); }
@@ -146,7 +146,7 @@ impl App {
             self.store = Some(kept);
             return self.read_demo();
         };
-        self.lib = Arc::new(Library::build(Tables::default())); self.version += 1;
+        self.lib = Arc::new(Library::build(Tables::default())); self.out = Out::default(); self.version += 1;
         self.file = follow::file_for(&self.keeps, &s);
         plays::recover(&self.file, &self.device);
         let (reins, file, tx, wake) = (self.link.clone(), self.file.clone(), self.tx.clone(), self.wake.clone());
@@ -163,7 +163,7 @@ impl App {
         let old = std::mem::replace(&mut self.lib, Arc::new(lib));
         // letting go of a large one takes a while
         let _ = std::thread::Builder::new().name("old library".into()).spawn(move || drop(old));
-        self.rules = rules; self.ready = true; self.version += 1;
+        self.rules = rules; self.out = Out::of(&self.lib, true); self.ready = true; self.version += 1;
         let lib = self.lib.clone();
         self.line.tidy(&lib); self.seen = None; }
 
@@ -335,16 +335,15 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         self.left(true);
         if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); }
     }
+    /// The core's words for things: what stands under an album or a song.
+    pub fn tells(&self) -> Shown<'_> { Shown { lib: &self.lib, out: &self.out, kept: &|_| false } }
     /// What Home shows, as the core has it.
     pub fn home(&self) -> Vec<Section> {
-        let (out, kept) = (Out::of(&self.lib, true), |_: &str| false);
         let plays = self.store.as_ref().map(|s| s.plays(300)).or_else(|| Store::open(&self.file).ok().map(|s| s.plays(300))).unwrap_or_default();
-        let held = self.line.state.current_id.as_deref().map(|id| Held { id, at: self.at, length: self.player.heard().length });
-        home::home(&Shown { lib: &self.lib, out: &out, kept: &kept }, &plays, held, self.ready && !self.reading, DESKTOP.layout.home)
+        home::home(&self.tells(), &plays, self.line.state.current_id.as_deref(), self.ready && !self.reading, DESKTOP.layout.home)
     }
-    /// Goes on with a song that was left in the middle. `held`: it is still on, with its queue; else its album goes on from there.
-    pub fn resume(&mut self, id: &str, at: f64, held: bool) {
-        if held && self.line.state.current_id.as_deref() == Some(id) { if !self.playing() { self.toggle(); } return; }
+    /// Goes on with a song that was left in the middle. Its album goes on from there.
+    pub fn resume(&mut self, id: &str, at: f64) {
         let (lib, rules) = (self.lib.clone(), self.rules.clone());
         let Some(t) = lib.track(id) else { return };
         let (kind, of) = t.album_id.as_deref().map_or(("song", id), |a| ("album", a));
@@ -532,8 +531,8 @@ mod tests {
     #[test] fn the_queue() {
         let mut a = app();
         a.play_album("album-2", None, false);
-        a.enqueue(&["demo-3-0".into()], None, true);
-        a.enqueue(&["demo-4-0".into()], None, false);
+        a.enqueue(&["demo-3-0".into()], None, true, false);
+        a.enqueue(&["demo-4-0".into()], None, false, false);
         assert_eq!(a.line.state.user, ["demo-3-0"]);
         a.shift((Part::List, 0), (Part::List, 2));
         assert_eq!(a.line.state.active, ["demo-2-2", "demo-2-3", "demo-2-1", "demo-2-4"]);
