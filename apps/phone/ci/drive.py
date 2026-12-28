@@ -90,10 +90,12 @@ def pressing(at, name):
 def swipe(a, b, ms=350): adb("shell", "input", "swipe", *map(str, (*a, *b, ms))); time.sleep(1.5)
 def type_(text): adb("shell", "input", "text", text.replace(" ", "%s")); time.sleep(2)
 def back(): adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
+wrong = []
 def check(what, ok):
     no_crash(what)
     print(("ok   " if ok else "FAIL ") + what, flush=True)
-    if not ok: shot("failed"); print([says(n) for n in nodes() if any(says(n))]); sys.exit(1)
+    # the rest is still looked at: one run says all there is to say
+    if not ok: wrong.append(what); shot(f"failed-{len(wrong)}"); print([says(n) for n in nodes() if any(says(n))])
 def memories(): return next((int(h.split()[0]) for n in nodes() for h in says(n) if re.fullmatch(r"\d+ memor(y|ies)", h)), None)
 def session(): return adb("shell", "dumpsys", "media_session").decode(errors="replace")
 def playing(): s = session(); at = s.find(APP); return at >= 0 and re.search(r"state=(PLAYING|3)\b|state=PlaybackState \{state=(PLAYING\(3\)|3)", s[at:]) is not None
@@ -196,7 +198,8 @@ check("a finger pulls the player up", on_screen("Place in the song")); swipe((27
 check("and down again", not on_screen("Place in the song"))
 # the bar's song
 bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot("19-player")
-before = memories(); tap("Thumbs up", wait=1); tap("Add a memory", wait=1); tap("Add a memory", wait=1); tap("Remove a memory", wait=2); shot("19-thumbs")
+# the song from its start, so that it does not end meanwhile
+tap("Previous"); before = memories(); tap("Thumbs up", wait=1); tap("Add a memory", wait=1); tap("Add a memory", wait=1); tap("Remove a memory", wait=2); shot("19-thumbs")
 check("a memory added twice and removed once is one more", memories() == before + 1)
 tap("Lyrics", wait=9); shot("20-lyrics")
 time.sleep(4); shot("21-lyrics-later")
@@ -272,3 +275,4 @@ tap("Play songs you have never played", wait=5); check("songs never played play 
 tap("Queue", wait=3); shot("52-new-queue"); check("and are a lineup of their own", on_screen("Try something new", exact=False))
 no_crash("the end")
 print("all done")
+if wrong: sys.exit("not as it should be: " + "; ".join(wrong))
