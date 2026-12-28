@@ -69,6 +69,8 @@ impl Topic {
             Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => return None,
             // only ever pressed on Home
             Deed::Vote | Deed::Another | Deed::Listen => return None,
+            // the player's own
+            Deed::Previous | Deed::Toggle | Deed::Next | Deed::Seek | Deed::Volume | Deed::Face => return None,
         };
         let look = match m.shape {
             None => Look::Row,

@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import turbonzl.kit.*
+import turbonzl.kit.paint.LocalKitchen
 
 private object Still : HapticFeedback { override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {} }
 
@@ -107,7 +108,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
     val keyboard = LocalSoftwareKeyboardController.current
     // not every keyboard takes Back for itself: it goes first, and the words stay
     BackHandler(store.canBack || typing) { if (typing) { keyboard?.hide(); nowhere.requestFocus() } else store.back() }
-    CompositionLocalProvider(LocalMenus provides menus, LocalLayers provides layers) { Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalMenus provides menus, LocalLayers provides layers, LocalKitchen provides KITCHEN) { Box(Modifier.fillMaxSize()) {
         // clearing the focus would only give it to the first field on the screen: it goes here instead
         Box(Modifier.size(0.dp).focusRequester(nowhere).focusable())
         // what lies under a sheet, a question or the full-screen player cannot be reached, by a screen reader either

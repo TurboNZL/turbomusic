@@ -5,7 +5,6 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.interaction.DragInteraction
@@ -16,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Canvas
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,30 +25,19 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -58,6 +45,7 @@ import androidx.core.view.WindowCompat
 import app.turbomusic.Prefs
 import app.turbomusic.R
 import app.turbomusic.core.*
+import app.turbomusic.core.text
 import app.turbomusic.play.Deck
 import app.turbomusic.play.Song
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -69,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import turbonzl.kit.*
+import turbonzl.kit.paint.*
 
 /** The song that is on as every list knows it; until the core has said so, what the player knows. */
 @Composable
@@ -76,6 +65,36 @@ private fun current(store: Store, s: Song): Item {
     val a = answer("song", json("id" to s.id), store.turn)?.it
     return remember(a, s) { a?.let(::item) ?: Item("song", s.id, s.title, s.artist, s.cover, emptyList(), false, null, false, 0, true, false, false, 0, null, null, null, null, s.artist, emptyList()) }
 }
+
+/** What the core says of the player of this song (`player.rs`): its keys, their words and what they do. Null until it knows the song. */
+@Composable
+private fun described(store: Store, id: String): JSONObject? {
+    val told = answer("player", json("id" to id), store.markTurn to store.turn)?.it
+    // while the next song is asked for, nothing jumps
+    val last = remember { arrayOfNulls<JSONObject>(1) }
+    if (told != null) last[0] = told
+    return last[0]
+}
+private val LIVE = Live({ Deck.position / 1000f }, { Deck.length / 1000f }, { Deck.playing }, { Deck.loading })
+/** Does what a key of the player asks for. */
+@Composable
+private fun desk(store: Store): Desk = remember(store) { Desk { act, value ->
+    val of = act.optJSONObject("of") ?: JSONObject()
+    val id = of.optString("id")
+    when (Deed.entries.firstOrNull { it.name == act.optString("act") }) {
+        Deed.Previous -> Deck.previous()
+        Deed.Toggle -> Deck.toggle()
+        Deed.Next -> Deck.next()
+        Deed.Seek -> (value as? Float)?.let { Deck.seek((it * 1000).toLong()) }
+        Deed.Face -> store.face = (value as? String).orEmpty().ifEmpty { "cover" }
+        Deed.ThumbUp -> store.mark("thumb", id, true)
+        Deed.ThumbDown -> store.mark("thumb", id, false)
+        Deed.Remember -> store.mark("memory", id, true)
+        Deed.Forget -> store.mark("memory", id, false)
+        Deed.Go -> store.go(Place(of.optString("kind"), id))
+        else -> {}
+    }
+} }
 
 /** Pulled aside it is the next song, or the one before. It follows the finger, leaves on that side and the new one comes in from the other. */
 @Composable
@@ -120,18 +139,9 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
                 Text(s.artist, style = MaterialTheme.typography.bodySmall, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        PlayKey(46.dp, p.fg)
-        IconKey(R.drawable.ic_skip_forward, "Next", size = 46.dp, bare = true, ink = p.fg) { Deck.next() }
-        IconKey(R.drawable.ic_list_music, "Queue", size = 46.dp, bare = true, ink = if (store.queue) p.accent else p.fg) { store.queue = !store.queue }
+        val keys = described(store, s.id)?.optJSONObject("transport") ?: answer("transport", JSONObject(), Unit)?.it
+        if (keys != null) BarKeysOf(keys, desk(store), LIVE, R.drawable.ic_list_music, "Queue", store.queue) { store.queue = !store.queue }
     }
-}
-@Composable
-private fun PlayKey(size: Dp, ink: Color) = Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-    // it only turns into a wheel when the sound is really slow to come
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(Deck.loading) { if (Deck.loading) { delay(400); slow = true } else slow = false }
-    if (slow) Loading(Modifier.size(size * 0.6f))
-    IconKey(if (Deck.playing) R.drawable.ic_pause else R.drawable.ic_play, if (Deck.playing) "Pause" else "Play", size = size, bare = true, ink = if (slow) Color.Transparent else ink) { Deck.toggle() }
 }
 
 /** Over everything, on the cover's own colours. Pulled down or with Back it goes the way it came. */
@@ -149,20 +159,25 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
     val i = current(store, s)
     val m = mood(s.cover)
     val worn = LocalPalette.current
-    val p = remember(worn, m) { worn.within(m) }
+    // Liquid Glass takes every colour from the cover; the other styles keep the theme's own, as in the web app
+    val glass = LocalLook.current.glass
+    val p = remember(worn, m, glass) { if (glass) worn.within(m) else worn }
+    val told = described(store, s.id)
+    val desk = desk(store)
     val scope = rememberCoroutineScope()
     val pull = remember { Animatable(0f) }
     val view = LocalView.current
     if (store.full) BackHandler { if (store.face != "cover") store.face = "cover" else store.full = false }
-    // the clock is white on it, whatever the page is
-    DisposableEffect(worn.dark) {
+    // the clock is white on the cover's colours, whatever the page is
+    DisposableEffect(worn.dark, glass) {
+        if (!glass) return@DisposableEffect onDispose { }
         val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
         bars?.isAppearanceLightStatusBars = false; bars?.isAppearanceLightNavigationBars = false
         onDispose { bars?.isAppearanceLightStatusBars = !worn.dark; bars?.isAppearanceLightNavigationBars = !worn.dark }
     }
     val watching = store.full && store.face == "lyrics" && Deck.playing
     DisposableEffect(watching) { view.keepScreenOn = watching; onDispose { view.keepScreenOn = false } }
-    CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides Color.White) {
+    CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides p.fg) {
         Box(Modifier.fillMaxSize().graphicsLayer {
             val open = up()
             translationY = (1 - open) * size.height + pull.value
@@ -172,22 +187,26 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
             var at = 0f
             detectVerticalDragGestures(onDragStart = { at = pull.value }, onDragEnd = { if (at > 110.dp.toPx()) store.full = false else scope.launch { pull.animateTo(0f, spring(stiffness = 500f)) } }, onDragCancel = { scope.launch { pull.animateTo(0f) } }) { c, d -> c.consume(); at = (at + d).coerceAtLeast(0f); val to = at; scope.launch { pull.snapTo(to) } }
         }) {
-            Patches(m)
+            if (glass) Patches(m) else {
+                // the patches are dark, for white letters; on a light page they are taken up to their full brightness
+                val lit = remember(m, p.dark) { if (p.dark) m else m.copy(inks = m.inks.map { val top = maxOf(it.red, it.green, it.blue, 0.01f); Color(it.red / top, it.green / top, it.blue / top) }) }
+                Veiled { Patches(lit) }
+            }
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
                 val flat = maxWidth > maxHeight
                 // the thumbs and memories stand beside the name while it has enough room left; otherwise they are in the menu
-                val beside = store.face == "cover" && (if (flat) (maxWidth - 80.dp) * 0.55f else maxWidth - 48.dp) >= MARKING + 160.dp
+                val beside = store.face == "cover" && (if (flat) (maxWidth - 80.dp) * 0.55f else maxWidth - 48.dp) >= THUMBS_WIDE + 160.dp
                 val menu = { menuOf(store, i, marks = if (beside) Marks.NONE else Marks.ALL, buttons = true, player = true) }
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        IconKey(R.drawable.ic_chevron_down, "Close the player") { store.full = false }
+                        WornKey(R.drawable.ic_chevron_down, "Close the player") { store.full = false }
                         Dots("player", menu, s.title, size = 44.dp, bare = false)
                     }
                     if (flat) Row(Modifier.weight(1f).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                         BigCover(store, i, Modifier.weight(0.8f).fillMaxHeight())
                         Column(Modifier.weight(1f)) {
                             if (store.face == "cover") Spacer(Modifier.weight(1f)) else Face(store, s, Modifier.weight(1f))
-                            Names(store, i, beside); Controls(store, s)
+                            Names(store, i, told, desk, beside); Controls(store, told, desk)
                         }
                     }
                     else {
@@ -204,8 +223,8 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
                                 Face(store, s, Modifier.weight(1f), face)
                             }
                         }
-                        AnimatedVisibility(store.face == "cover") { Names(store, i, beside) }
-                        Controls(store, s)
+                        AnimatedVisibility(store.face == "cover") { Names(store, i, told, desk, beside) }
+                        Controls(store, told, desk)
                     }
                 }
             }
@@ -220,75 +239,27 @@ private fun BigCover(store: Store, i: Item, modifier: Modifier) = BoxWithConstra
     // it draws back a little while nothing plays
     val share by animateFloatAsState(if (Deck.playing) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 260f), label = "cover")
     val side = minOf(maxWidth, maxHeight - 24.dp).coerceAtLeast(40.dp)
-    Box(Modifier.sideways(Unit)) { Cover(i, side, Modifier.graphicsLayer { scaleX = share; scaleY = share; shadowElevation = 22.dp.toPx(); shape = RoundedCornerShape(16.dp); clip = true }, round = 16.dp) }
+    val look = LocalLook.current
+    val round = if (look.glass) 16.dp else minOf(look.card, 20.dp)
+    Box(Modifier.sideways(Unit)) { Cover(i, side, Modifier.graphicsLayer { scaleX = share; scaleY = share; shadowElevation = 22.dp.toPx(); shape = RoundedCornerShape(round); clip = true }, round = round) }
 }
 @Composable
-private fun Names(store: Store, i: Item, beside: Boolean) = Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Names(store: Store, i: Item, told: JSONObject?, desk: Desk, beside: Boolean) = Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
         val album = i.albumId
         Text(i.title, Modifier.clip(RoundedCornerShape(8.dp)).then(if (album != null) Modifier.clickable(onClickLabel = "Go to the album") { store.go(Place("album", album)) } else Modifier), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val by = i.leads.firstOrNull()
         Text(i.artist, Modifier.clip(RoundedCornerShape(8.dp)).then(if (by != null) Modifier.clickable(onClickLabel = "Go to the artist") { store.go(Place("artist", by.first)) } else Modifier).padding(vertical = 3.dp), style = MaterialTheme.typography.titleMedium, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    if (beside) Marking(store, i) else Rated(i)
+    val thumbs = told?.optJSONObject("thumbs")
+    if (beside && thumbs != null) ThumbsOf(thumbs, desk) else Rated(i)
 }
 @Composable
-private fun Controls(store: Store, s: Song) = Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-    SeekBar(s)
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        IconKey(R.drawable.ic_skip_back, "Previous", size = 66.dp, bare = true, ink = Color.White) { Deck.previous() }
-        PlayKey(88.dp, Color.White)
-        IconKey(R.drawable.ic_skip_forward, "Next", size = 66.dp, bare = true, ink = Color.White) { Deck.next() }
-    }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Faces(store) }
-}
-/** Lyrics or the queue in place of the cover. The mark flows from one to the other, and fades where it is when the one that is on is pressed again. */
-@Composable
-private fun Faces(store: Store) {
-    val on = when (store.face) { "lyrics" -> 0; "queue" -> 1; else -> null }
-    val at = remember { Animatable((on ?: 0).toFloat()) }
-    val seen = remember { Animatable(if (on == null) 0f else 1f) }
-    LaunchedEffect(on) {
-        if (on == null) { seen.animateTo(0f, tween(200)); return@LaunchedEffect }
-        if (seen.value < 0.1f) at.snapTo(on.toFloat()) else launch { at.animateTo(on.toFloat(), spring(dampingRatio = 0.72f, stiffness = 380f)) }
-        seen.animateTo(1f, tween(160))
-    }
-    Box(Modifier.size(112.dp, 46.dp).then(if (LocalLook.current.glass) Modifier.glassy(RoundedCornerShape(100.dp)) else Modifier.clip(RoundedCornerShape(minOf(LocalLook.current.control, 23.dp))).background(Color.White.copy(alpha = 0.12f)))) {
-        Box(Modifier.padding(4.dp).size(52.dp, 38.dp).graphicsLayer { translationX = at.value * 52.dp.toPx(); alpha = seen.value }.clip(RoundedCornerShape(minOf(LocalLook.current.control, 19.dp))).background(Color.White.copy(alpha = 0.24f)))
-        Row(Modifier.fillMaxSize().padding(4.dp)) {
-            for ((n, f) in listOf(Triple("lyrics", "Lyrics", R.drawable.ic_mic_vocal), Triple("queue", "Queue", R.drawable.ic_list_music)).withIndex())
-                Box(Modifier.size(52.dp, 38.dp).semantics { selected = on == n }.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { store.face = if (on == n) "cover" else f.first }, contentAlignment = Alignment.Center) { Glyph(f.third, f.second, Modifier.size(20.dp), Color.White.copy(alpha = if (on == null || on == n) 1f else 0.7f)) }
-        }
-    }
-}
-
-private fun clock(ms: Long): String { val s = ms.coerceAtLeast(0) / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
-
-/** Thin, without a handle; under the finger it grows. The song only jumps when the finger lets go. */
-@Composable
-private fun SeekBar(s: Song) {
-    val p = LocalPalette.current
-    var at by remember(s.id) { mutableLongStateOf(Deck.position) }
-    var long by remember(s.id) { mutableLongStateOf(Deck.length) }
-    LaunchedEffect(s.id) { while (true) { at = Deck.position; long = Deck.length; delay(200) } }
-    var held by remember { mutableStateOf<Float?>(null) }
-    val thick by animateDpAsState(if (held != null) 9.dp else 4.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "thick")
-    val share = held ?: if (long > 0) (at / long.toFloat()).coerceIn(0f, 1f) else 0f
-    fun to(x: Float) { if (long > 0) { at = (x * long).toLong(); Deck.seek(at) } }
-    Column(Modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = "Place in the song"; progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f); setProgress { to(it); true } }
-            .pointerInput(s.id) { detectTapGestures(onPress = { held = (it.x / size.width).coerceIn(0f, 1f); if (tryAwaitRelease()) held?.let(::to); held = null }) }
-            .pointerInput(s.id) { detectHorizontalDragGestures(onDragStart = { held = (it.x / size.width).coerceIn(0f, 1f) }, onDragEnd = { held?.let(::to); held = null }, onDragCancel = { held = null }) { c, _ -> c.consume(); held = (c.position.x / size.width).coerceIn(0f, 1f) } }) {
-            val h = thick.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2)
-            drawRoundRect(Color.White.copy(alpha = 0.26f), Offset(0f, y), Size(size.width, h), r)
-            if (share > 0f) drawRoundRect(Color.White.copy(alpha = 0.92f), Offset(0f, y), Size((size.width * share).coerceAtLeast(h), h), r)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            val here = (share * long).toLong()
-            Text(clock(here), style = MaterialTheme.typography.labelMedium, color = p.muted)
-            Text(if (long > 0) "-" + clock(long - here) else "", style = MaterialTheme.typography.labelMedium, color = p.muted)
-        }
-    }
+private fun Controls(store: Store, told: JSONObject?, desk: Desk) = Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+    if (told == null) return@Column
+    SeekOf(told.getJSONObject("seek"), desk, LIVE)
+    TransportOf(told.getJSONObject("transport"), desk, LIVE)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FacesOf(told.getJSONObject("faces"), desk, store.face) }
 }
 
 // ---- lyrics
@@ -303,7 +274,7 @@ private fun Lyrics(store: Store, s: Song) {
     when (a?.optString("state")) {
         "timed" -> Timed(lines, a?.optDouble("early", 0.0) ?: 0.0, big)
         "plain" -> LazyColumn(Modifier.fillMaxSize().fades(), contentPadding = PaddingValues(top = 26.dp, bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(lines.size) { Text(lines[it].second, style = big.copy(fontSize = 21.sp, lineHeight = 28.sp), color = Color.White.copy(alpha = 0.92f)) }
+            items(lines.size) { Text(lines[it].second, style = big.copy(fontSize = 21.sp, lineHeight = 28.sp), color = LocalPalette.current.fg.copy(alpha = 0.92f)) }
         }
         null, "loading" -> { var slow by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { delay(500); slow = true }; if (slow) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Loading(Modifier.size(36.dp)) } }
         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(a?.text("text").orEmpty(), style = MaterialTheme.typography.titleMedium, color = LocalPalette.current.muted, textAlign = TextAlign.Center) }
@@ -366,9 +337,9 @@ fun QueuePage(store: Store, room: PaddingValues) {
     QueueList(store, state, room)
 }
 
-/** One line of the queue: the heading of a lineup (`item` null) or a song. `part` and `at`: where the core has it. `unseen`: songs of the lineup that are not drawn. */
-private class Line(val key: String, val part: String, val at: Int, val item: Item?, val head: Head? = null)
-private class Head(val text: String, val name: String, val count: Int, val fold: String, val folded: Boolean, val unseen: Int)
+/** One line of the queue: the heading of a lineup (`item` null) or a song. `id`: its name in the core. `more`: the first line of the lineup that is not drawn. */
+private class Line(val key: String, val id: String, val item: Item?, val head: Head? = null)
+private class Head(val text: String, val name: String, val count: Int, val folded: Boolean, val more: String?)
 
 /** Every lineup in the order they play. What they are and how they are called is the core's (`library::lineups`). */
 @Composable
@@ -376,15 +347,10 @@ private fun QueueList(store: Store, state: LazyListState = rememberLazyListState
     val a = answer("queue", json("most" to 200), store.queueTurn to store.turn)?.it ?: return
     val folds = store.folded.toList()
     val told = remember(a, folds) { buildList {
-        val seen = HashMap<String, Int>()
-        fun key(of: String) = "$of ${seen.merge(of, 1, Int::plus)}"
         a.list("lineups").each { g ->
-            val part = g.optString("part"); val from = g.optInt("from"); val count = g.optInt("count")
-            val head = key("lineup/${g.optString("heading")} ${g.optString("name")}")
-            val folded = head in folds
-            val songs = if (folded) emptyList() else g.items("songs")
-            add(Line(head, part, from, null, Head(g.optString("heading"), g.optString("name"), count, head, folded, count - songs.size)))
-            songs.forEachIndexed { n, i -> add(Line(key(i.id), part, from + n, i)) }
+            val id = g.optString("id"); val folded = id in folds
+            add(Line("lineup/$id", id, null, Head(g.optString("heading"), g.optString("name"), g.optInt("count"), folded, g.text("more"))))
+            if (!folded) { val lines = g.list("lines"); g.items("songs").forEachIndexed { n, i -> add(Line(lines.getString(n), lines.getString(n), i)) } }
         }
     } }
     // one and the same memory all along: a finger that began on an older list still moves this one
@@ -414,13 +380,12 @@ private fun QueueList(store: Store, state: LazyListState = rememberLazyListState
         val n = lines.indexOfFirst { it.key == held }
         held = null; letting = false
         if (n < 0) return
-        val l = lines[n]
-        val part = lines[(n downTo 0).first { lines[it].head != null }].part
-        // how many songs of that part come before it, the ones that are not drawn too
-        var at = 0; var unseen = 0; var closed = false
-        for (x in lines.subList(0, n)) if (x.head != null) { if (x.part == part) at += unseen; unseen = if (x.part == part) x.head.unseen else 0; closed = x.head.folded } else if (x.part == part) at++
-        if (closed) at += unseen
-        if (part != l.part || at != l.at) Deck.run("queue.move", json("from" to l.part, "a" to l.at, "to" to part, "b" to at))
+        val was = told.indexOfFirst { it.key == lines[n].key }
+        if (was == n) return
+        val into = lines[(n downTo 0).first { lines[it].head != null }]
+        // before the song that follows it there, else before the first that is not drawn, else at the end; in a folded lineup always at the end
+        val before = if (into.head?.folded == true) null else lines.getOrNull(n + 1)?.takeIf { it.head == null }?.id ?: into.head?.more
+        Deck.run("queue.move", json("line" to lines[n].id, "to" to into.id, "before" to before))
     }
     // held at an edge, the list moves under it
     LaunchedEffect(held) {
@@ -438,10 +403,10 @@ private fun QueueList(store: Store, state: LazyListState = rememberLazyListState
     LazyColumn(Modifier.fillMaxWidth().grips(list), state, room) {
         items(lines.size, { lines[it].key }) { n ->
             val l = lines[n]
-            val where = json("from" to l.part, "a" to l.at)
+            val where = json("line" to l.id)
             val mine = held == l.key
             Box((if (mine) Modifier.zIndex(1f).graphicsLayer { translationY = top - (state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == l.key }?.offset ?: 0); scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem()).fillMaxWidth()) {
-                if (l.head != null) LineupHead(l.head, { if (!store.folded.remove(l.head.fold)) store.folded.add(l.head.fold) }, json("from" to l.part, "a" to l.at, "count" to l.head.count))
+                if (l.head != null) LineupHead(l.head, { if (!store.folded.remove(l.id)) store.folded.add(l.id) }, json("lineup" to l.id))
                 else if (l.item != null) ListRow(store, l.item, queued = where, end = {
                     Box(Modifier.size(44.dp).grip(list, l.key) {
                         val from = (state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == l.key }?.offset ?: 0).toFloat()

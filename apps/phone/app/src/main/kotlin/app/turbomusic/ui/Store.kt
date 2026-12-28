@@ -167,10 +167,11 @@ class Store : ViewModel() {
 
     // ---- thumbs and memories
 
-    /** `quiet`: what was pressed shows it by itself */
-    fun thumb(i: Item, up: Boolean, quiet: Boolean = false) = marked("thumb", i, up, if (quiet) null else if (up) "Thumbs up for ${i.title}" else "Thumbs down for ${i.title}")
-    fun remember(i: Item, more: Boolean, quiet: Boolean = false) = marked("memory", i, more, if (quiet) null else if (more) "A memory added to ${i.title}" else "A memory removed from ${i.title}")
+    fun thumb(i: Item, up: Boolean) = marked("thumb", i, up, if (up) "Thumbs up for ${i.title}" else "Thumbs down for ${i.title}")
+    fun remember(i: Item, more: Boolean) = marked("memory", i, more, if (more) "A memory added to ${i.title}" else "A memory removed from ${i.title}")
     private fun marked(op: String, i: Item, more: Boolean, words: String?) = saved(op, json("id" to i.id, "more" to more), words)
+    /** The same on buttons in sight, which show it themselves. */
+    fun mark(op: String, id: String, more: Boolean) = saved(op, json("id" to id, "more" to more), null)
     /** An answer to which of two songs is better. */
     fun vote(of: JSONObject, said: String) = saved("vote", of, said)
     private fun saved(op: String, q: JSONObject, words: String?) = tell(op, q) { a ->

@@ -11,8 +11,8 @@ pub struct Painter { pub name: &'static str, pub places: &'static [&'static str]
 pub const PHONE: Painter = Painter {
     name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "queue", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
     does: |d| match d {
-        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen => true,
-        Deed::Web => false,
+        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen | Deed::Previous | Deed::Toggle | Deed::Next | Deed::Seek | Deed::Face => true,
+        Deed::Web | Deed::Volume => false,
     },
     // the kit's menu has them as soon as the shared kit does
     shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => false },
@@ -22,7 +22,7 @@ pub const PHONE: Painter = Painter {
 pub const DESKTOP: Painter = Painter {
     name: "Desktop", places: &["home", "library", "albums", "songs", "queue", "settings"], pages: &["album"], most: 9,
     does: |d| match d {
-        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Web | Deed::Unqueue | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen => true,
+        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Web | Deed::Unqueue | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen | Deed::Previous | Deed::Toggle | Deed::Next | Deed::Seek | Deed::Volume | Deed::Face => true,
         Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => false,
     },
     shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => true },

@@ -84,6 +84,9 @@ def find(label, exact=True, tries=8, last=False):
 def on_screen(label, exact=True): return any(label == h or (not exact and label in h) for n in nodes() for h in says(n))
 def tap(label, exact=True, wait=2.0, last=False): press(find(label, exact, last=last)); time.sleep(wait)
 def hold(at): adb("shell", "input", "swipe", *map(str, (*at, *at)), "900"); time.sleep(1.5)
+def pressing(at, name):
+    """A picture while a finger is down there."""
+    finger = subprocess.Popen(["adb", "shell", "input", "swipe", *map(str, (*at, *at)), "2600"]); time.sleep(1.1); shot(name); finger.wait(timeout=60); time.sleep(1.5)
 def swipe(a, b, ms=350): adb("shell", "input", "swipe", *map(str, (*a, *b, ms))); time.sleep(1.5)
 def type_(text): adb("shell", "input", "text", text.replace(" ", "%s")); time.sleep(2)
 def back(): adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
@@ -108,17 +111,22 @@ tap("Pair", last=True, wait=7)
 check("a shared code pairs it", on_screen("Recently played"))
 shot("03-home")
 check("a song that was left in the middle can go on", on_screen("Resume at 1:14"))
+# Home is long, and at full size every picture of it takes the emulator a second or two (no graphics card), so that a swipe hardly arrives: scrolled with a quarter of the points
+def screen(small):
+    for what, size in (("size", "540x1200"), ("density", "210")): adb("shell", "wm", what, size if small else "reset")
+    time.sleep(8); no_crash("another screen size")
+screen(True)
 # one slow swipe, measured: how far the page follows the finger, and how long its frames take
 adb("shell", "dumpsys", "gfxinfo", APP, "reset"); was = find("Recently played")[1]
-swipe((540, 1900), (540, 1300), 900); went = was - find("Recently played")[1]
-print(f"note a finger that moved 600 moved Home {went}", flush=True)
+swipe((270, 900), (270, 600), 900); went = was - find("Recently played")[1]
+print(f"note a finger that moved 300 moved Home {went}", flush=True)
 print("\n".join("note " + l.strip() for l in adb("shell", "dumpsys", "gfxinfo", APP).decode(errors="replace").splitlines() if re.search(r"Total frames|Janky frames|percentile|Number", l)), flush=True)
 def down_to(label, tries=14):
     """Scrolls until the words are well in view, clear of the dock."""
     for _ in range(tries):
         at = next((middle(n) for n in nodes() if label in says(n)), None)
-        if at and at[1] < 1500: return
-        swipe((540, 1700), (540, 1000), 500)
+        if at and at[1] < 800: return
+        swipe((270, 850), (270, 500), 500)
     shot("missing"); print([says(n) for n in nodes() if any(says(n))]); sys.exit(f"Home never came to {label!r}")
 down_to("Another question"); shot("03-home-question")
 def votes(): return [r for r in json.load(urllib.request.urlopen("http://localhost:47813/pushed")) if r["table"] == "votes"]
@@ -130,7 +138,8 @@ at = next(middle(n) for n in nodes() if n.get("text") == "This one"); press(at);
 check("the answer reaches the server as a vote", any(not r["deleted"] and r["data"].get("winnerId") for r in votes()))
 check("and the next two come", len(two()) == 2 and two() != other)
 down_to("How it was made"); tap("How it was made"); shot("03-home-note")
-for _ in range(6): swipe((540, 700), (540, 2000))
+for _ in range(8): swipe((270, 350), (270, 1000))
+screen(False)
 tap("Library", wait=3); shot("04-albums")
 tap("Tracks"); shot("05-songs")
 check("songs have an order", on_screen("Rating"))
@@ -180,7 +189,7 @@ top, end = find("Recently played")[1], find("Latest additions")[1]
 left = min(int(re.search(r"\d+", n.get("bounds"))[0]) for n in nodes() if any(says(n)) and top + 40 < middle(n)[1] < end - 60)
 check(f"what was played last is first in its row, not cut off (from {left})", left >= 40)
 # the player blurs a whole screen in every picture; without a graphics card the emulator stops answering, so from here on its screen has a quarter of the points
-adb("shell", "wm", "size", "540x1200"); adb("shell", "wm", "density", "210"); time.sleep(8); no_crash("another screen size"); shot("18-small-screen")
+screen(True); shot("18-small-screen")
 # pulled up with the finger, and down again
 bar = find("Queue"); swipe((bar[0] - 300, bar[1]), (bar[0] - 300, bar[1] - 550), 500); shot("18-pulled-up")
 check("a finger pulls the player up", on_screen("Place in the song")); swipe((270, 350), (270, 850), 400)
@@ -241,8 +250,17 @@ for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
     tap("Library", wait=3); shot(f"40-{slug}-library")
     tap("Tracks", wait=2); shot(f"41-{slug}-songs")
     y = find("Tracks")[1]; swipe((300, y), (1000, y)); tap("Albums", wait=2) # the row stays where it was left, and Albums can be past its edge
-    bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"42-{slug}-player"); back()
+    bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"42-{slug}-player")
+    # the same with a finger on a button, on the seek bar, and with the queue
+    pressing(find("Next"), f"43-{slug}-pressed"); y = find("Place in the song")[1]; pressing((320, y), f"44-{slug}-seek")
+    tap("Queue", last=True, wait=2.5); shot(f"45-{slug}-queue"); tap("Lyrics", wait=3); shot(f"46-{slug}-lyrics"); tap("Lyrics", wait=2)
+    tap("More for", exact=False, wait=1.5); shot(f"47-{slug}-menu"); back(); back()
     tap("Settings", wait=2)
+# the light colours, in two of them
+for style in ["Play", "Expressive"]:
+    tap(style, last=True, wait=2); tap("Light", wait=3); shot(f"48-{style.lower()}-light")
+    tap("Library", wait=2); bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"49-{style.lower()}-light-player"); back(); tap("Settings", wait=2)
+tap("Dark", wait=2)
 # closed and opened again: the song is still there
 adb("shell", "am", "force-stop", APP); time.sleep(1)
 adb("shell", "am", "start", "-W", "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(6); shot("50-again")

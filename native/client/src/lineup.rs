@@ -18,6 +18,17 @@ impl Default for Lineup { fn default() -> Self { Lineup { state: State::default(
 
 fn playable(lib: &Library, id: &str) -> bool { lib.track(id).is_some_and(|t| t.file.as_deref().is_some_and(|f| !f.is_empty())) }
 
+/// A lineup as a page shows it, with names that stay the same while the queue changes: what a finger holds is still that line when another song has begun.
+pub struct Group { pub id: String, pub lineup: lineups::Lineup, /** one for each song in it. It belongs to the place in the queue, not to the song, which can wait in it twice. */ pub lines: Vec<String> }
+
+/// Names for things that can be there more than once: counted from the end, so that what plays at the front renames nothing.
+fn named(of: &[String]) -> Vec<String> {
+    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut out: Vec<String> = of.iter().rev().map(|x| { let n = seen.entry(x).or_insert(0); *n += 1; if *n == 1 { x.clone() } else { format!("{x}~{n}") } }).collect();
+    out.reverse();
+    out
+}
+
 impl Lineup {
     pub fn json(&self) -> Value { json!({ "state": self.state, "source": self.source, "labels": self.labels, "history": self.history, "at": self.at, "when": self.when, "length": self.length }) }
     pub fn read(v: &Value) -> Option<Lineup> {
@@ -78,6 +89,32 @@ impl Lineup {
 
     /// The queue as everybody sees it: lineups, in the order they play.
     pub fn lineups(&self, lib: &Library) -> Vec<lineups::Lineup> { lineups::lineups(lib, &self.state, &self.source, &self.labels) }
+    /// Every place in the queue with its name, in the order they play.
+    fn seats(&self) -> Vec<(String, Part, usize)> {
+        let s = &self.state;
+        let parts = [(Part::User, &s.user), (Part::List, &s.active)].into_iter().chain(s.parked.iter().flatten().enumerate().map(|(n, g)| (Part::Parked(n), &g.ids)));
+        let (ids, at): (Vec<String>, Vec<_>) = parts.flat_map(|(p, v)| v.iter().enumerate().map(move |(i, id)| (id.clone(), (p, i)))).unzip();
+        named(&ids).into_iter().zip(at).map(|(n, (p, i))| (n, p, i)).collect()
+    }
+    pub fn groups(&self, lib: &Library) -> Vec<Group> {
+        let all = self.lineups(lib);
+        let names = named(&all.iter().map(|g| format!("{} {}", g.heading(false), g.name)).collect::<Vec<_>>());
+        // a name begins with its song's id: those the library does not have are in no lineup
+        let mut seats = self.seats().into_iter().map(|s| s.0).filter(|n| lib.track(n).or_else(|| lib.track(n.rsplit_once('~')?.0)).is_some());
+        all.into_iter().zip(names).map(|(lineup, id)| Group { lines: seats.by_ref().take(lineup.ids.len()).collect(), id, lineup }).collect()
+    }
+    /// Where a line is now.
+    pub fn place(&self, line: &str) -> Option<(Part, usize)> { self.seats().into_iter().find(|s| s.0 == line).map(|s| (s.1, s.2)) }
+    /// Puts a line into a lineup, before another line of it or at its end. False: one of them is not in the queue any more, and nothing changed.
+    pub fn put(&mut self, lib: &Library, line: &str, to: &str, before: Option<&str>) -> bool {
+        let Some(from) = self.place(line) else { return false };
+        let Some(g) = self.groups(lib).into_iter().find(|g| g.id == to) else { return false };
+        let spot = match before { Some(b) => self.place(b), None => g.lines.iter().rev().find(|l| *l != line).and_then(|l| self.place(l)).map(|(p, i)| (p, i + 1)) };
+        let Some((p, i)) = spot.filter(|s| s.0 == g.lineup.part) else { return false };
+        // `shift` counts without the song itself
+        self.shift(lib, from, (p, i - usize::from(p == from.0 && from.1 < i)));
+        true
+    }
     fn part(&mut self, p: Part) -> Option<&mut Vec<String>> { match p { Part::User => Some(&mut self.state.user), Part::List => Some(&mut self.state.active), Part::Parked(n) => self.state.parked.as_mut()?.get_mut(n).map(|g| &mut g.ids) } }
     fn len(&mut self, p: Part) -> usize { self.part(p).map_or(0, |v| v.len()) }
     /// What a song comes from while it waits in this part.
@@ -227,6 +264,26 @@ mod tests {
         assert!(q.jump(&[], Part::Parked(0), 0) && q.current() == Some("t7"));
         assert_eq!(heads(&q)[2], "parked:0 0 \"\" 17");
         assert_eq!(Lineup::read(&q.json()).unwrap().labels, q.labels);
+    }
+    #[test] fn a_line_is_moved_by_its_name() {
+        let (l, mut q) = started();
+        q.next(&l, &[], &["t9".into(), "t8".into()], Some("Artist: X"));
+        q.last(&l, &[], &["t9".into(), "t7".into()], Some("Playlist: Gym"));
+        let g = q.groups(&l);
+        assert_eq!(g.iter().map(|g| g.lineup.ids.len()).collect::<Vec<_>>(), g.iter().map(|g| g.lines.len()).collect::<Vec<_>>());
+        assert_eq!((g[0].lines.clone(), g[2].lines.clone()), (vec!["t9~3".to_string(), "t8~2".into()], vec!["t9".to_string(), "t7".into()]), "the same song three times, and three names");
+        let (gym, list) = (g[2].id.clone(), g[1].id.clone());
+        // the first song plays meanwhile, and the line that is held is still the same one
+        q.moved(&[], "t9", true);
+        assert_eq!(q.place("t9~2").map(|p| p.0), Some(Part::List));
+        assert!(q.put(&l, "t9~2", &gym, Some("t7")));
+        assert_eq!((q.state.active.contains(&"t9".to_string()), q.state.parked.as_ref().unwrap()[0].ids.clone()), (false, ["t9", "t9", "t7"].map(String::from).to_vec()));
+        // down and up in one lineup, and to its end
+        assert!(q.put(&l, "t2", &list, Some("t5")) && q.put(&l, "t6", &list, Some("t2")) && q.put(&l, "t4", &list, None));
+        assert_eq!((q.state.active[..3].to_vec(), q.state.active.last().unwrap().as_str()), (["t6", "t2", "t5"].map(String::from).to_vec(), "t4"));
+        let was = q.json();
+        assert!(!q.put(&l, "t29", &list, None) && !q.put(&l, "t2", "gone", None) && !q.put(&l, "t2", &gym, Some("t5")));
+        assert_eq!(q.json(), was);
     }
     #[test] fn a_pair_stays_together() {
         let l = lib();

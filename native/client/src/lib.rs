@@ -13,6 +13,7 @@ pub mod pages;
 pub mod parity;
 pub mod places;
 pub mod past;
+pub mod player;
 pub mod plays;
 pub mod question;
 pub mod store;

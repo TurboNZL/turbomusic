@@ -27,26 +27,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.turbomusic.Prefs
 import app.turbomusic.R
 import app.turbomusic.play.Deck
 import app.turbomusic.core.*
+import app.turbomusic.core.text
 import org.json.JSONObject
 import turbonzl.kit.*
+import turbonzl.kit.paint.*
 
 // The parts every page is made of. The same thing is drawn by the same part everywhere, and answers to the same hand.
 
+/** The same by name for the shared painter, with the few that are drawn filled when they are on. */
+val KITCHEN = Kitchen { name -> when (name) { "ThumbsUpFilled" -> R.drawable.ic_thumbs_up_on; "ThumbsDownFilled" -> R.drawable.ic_thumbs_down_on; "Star" -> R.drawable.ic_star; else -> Icon.entries.firstOrNull { it.name == name }?.drawable } }
 /** The core's names of the icons, as this app has them. */
 val Icon.drawable: Int get() = when (this) {
     Icon.House -> R.drawable.ic_house; Icon.Library -> R.drawable.ic_library; Icon.Disc3 -> R.drawable.ic_disc_3; Icon.Disc -> R.drawable.ic_disc; Icon.User -> R.drawable.ic_user; Icon.Music -> R.drawable.ic_music
@@ -54,6 +54,7 @@ val Icon.drawable: Int get() = when (this) {
     Icon.Shuffle -> R.drawable.ic_shuffle; Icon.ListEnd -> R.drawable.ic_list_end; Icon.ListStart -> R.drawable.ic_list_start; Icon.ArrowDownToLine -> R.drawable.ic_arrow_down_to_line; Icon.Trash2 -> R.drawable.ic_trash_2
     Icon.ThumbsUp -> R.drawable.ic_thumbs_up; Icon.ThumbsDown -> R.drawable.ic_thumbs_down; Icon.Plus -> R.drawable.ic_plus; Icon.Minus -> R.drawable.ic_minus; Icon.Info -> R.drawable.ic_info
     Icon.ExternalLink -> R.drawable.ic_external_link; Icon.X -> R.drawable.ic_x; Icon.Timer -> R.drawable.ic_timer; Icon.Brain -> R.drawable.ic_brain; Icon.RefreshCw -> R.drawable.ic_refresh_cw
+    Icon.Pause -> R.drawable.ic_pause; Icon.SkipBack -> R.drawable.ic_skip_back; Icon.SkipForward -> R.drawable.ic_skip_forward; Icon.MicVocal -> R.drawable.ic_mic_vocal; Icon.Volume2 -> R.drawable.ic_volume_2
 }
 
 /** Which marks have no buttons in sight and so are in the menu. */
@@ -87,6 +88,8 @@ fun menuOf(store: Store, i: Item, from: JSONObject? = null, queued: JSONObject? 
             Deed.Web -> {}
             // only on Home, which does it itself
             Deed.Resume, Deed.Vote, Deed.Another, Deed.Listen -> {}
+            // only in the player, which does it itself
+            Deed.Previous, Deed.Toggle, Deed.Next, Deed.Seek, Deed.Volume, Deed.Face -> {}
         } }
     }.orEmpty()
 }
@@ -112,50 +115,15 @@ fun Dots(key: String, menu: () -> List<MenuItem>, name: String, modifier: Modifi
     val menus = LocalMenus.current
     val spot = remember { Spot() }
     Box(modifier.spot(spot)) {
-        IconKey(R.drawable.ic_ellipsis_vertical, "More for $name", if (bare) Modifier else Modifier.lent(key), size = size, bare = bare) {
-            menus.open = if (menus.open?.key == key) null else MenuSpec(spot.rect, menu(), key = key, glassy = !bare)
-        }
+        val open = { menus.open = if (menus.open?.key == key) null else MenuSpec(spot.rect, menu(), key = key, glassy = !bare) }
+        if (bare || LocalLook.current.glass) IconKey(R.drawable.ic_ellipsis_vertical, "More for $name", if (bare) Modifier else Modifier.lent(key), size = size, bare = bare) { open() }
+        else WornKey(R.drawable.ic_ellipsis_vertical, "More for $name", wide = size) { open() }
     }
 }
 
-/** The rating badge: a star, the number in the colour of its band and, small, how often the song was compared. One size everywhere. An album's or an artist's is the average of its songs, and says so. */
+/** The rating badge. An album's or an artist's is the average of its songs, and says so. */
 @Composable
-fun Rated(i: Item, more: Int = 0) {
-    val p = LocalPalette.current
-    val text = i.rating ?: return
-    val ink = when (i.band) { "top" -> p.top; "good" -> p.good; "warn" -> p.warn; "bad" -> p.bad; else -> p.muted }
-    // a thumb that the library does not have yet counts at once
-    val count = if (more == 0 || i.count.endsWith("+")) i.count else ((i.count.toIntOrNull() ?: 0) + more).takeIf { it > 0 }?.toString().orEmpty()
-    val tight = MaterialTheme.typography.labelMedium.copy(platformStyle = PlatformTextStyle(includeFontPadding = false), lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both), fontFeatureSettings = "tnum")
-    Row(Modifier.width(66.dp).height(26.dp).clip(RoundedCornerShape(100.dp)).background(p.surface.copy(alpha = 0.55f)).border(1.dp, p.line, RoundedCornerShape(100.dp)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        if (i.average) Text("AVG", Modifier.padding(end = 4.dp), style = tight.copy(fontSize = 8.sp), color = p.muted)
-        Glyph(R.drawable.ic_star, null, Modifier.size(11.dp), ink.copy(alpha = 0.6f))
-        Text(text, Modifier.widthIn(min = 26.dp), style = tight.copy(fontSize = 12.sp), fontWeight = FontWeight.Bold, color = ink, textAlign = TextAlign.Center, maxLines = 1)
-        if (count.isNotEmpty()) Text(count, Modifier.width(15.dp), style = tight.copy(fontSize = when (count.length) { 1 -> 10.sp; 2 -> 9.sp; else -> 7.5.sp }), color = p.muted, textAlign = TextAlign.Center, maxLines = 1)
-    }
-}
-
-/** Memories above, and the thumbs beside the rating below: two rows of one width. */
-@Composable
-fun Marking(store: Store, i: Item) {
-    val p = LocalPalette.current
-    val m = answer("mark", json("id" to i.id), store.markTurn to store.turn)?.it
-    val n = m?.optInt("memories") ?: i.memories
-    val last = m?.optInt("last") ?: 0
-    Column(Modifier.width(MARKING)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            IconKey(R.drawable.ic_minus, "Remove a memory", Modifier.alpha(if (n > 0) 1f else 0.3f), size = 40.dp, bare = true, ink = p.fg) { if (n > 0) store.remember(i, false, quiet = true) }
-            Text("$n", Modifier.semantics { contentDescription = if (n == 1) "1 memory" else "$n memories" }, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold)
-            IconKey(R.drawable.ic_plus, "Add a memory", size = 40.dp, bare = true, ink = p.fg) { store.remember(i, true, quiet = true) }
-        }
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            IconKey(if (last < 0) R.drawable.ic_thumbs_down_on else R.drawable.ic_thumbs_down, "Thumbs down", size = 40.dp, bare = true, ink = if (last < 0) p.bad else p.fg) { store.thumb(i, false, quiet = true) }
-            Rated(i, m?.optInt("pressed") ?: 0)
-            IconKey(if (last > 0) R.drawable.ic_thumbs_up_on else R.drawable.ic_thumbs_up, "Thumbs up", size = 40.dp, bare = true, ink = if (last > 0) p.good else p.fg) { store.thumb(i, true, quiet = true) }
-        }
-    }
-}
-val MARKING = 146.dp
+fun Rated(i: Item) { BadgeOf(i.rating ?: return, i.band, i.count, if (i.average) "AVG" else "") }
 
 /** The one row of every list. `lead`: a number in place of the picture (an album's songs). `sub` null: what the thing says of itself. */
 @Composable

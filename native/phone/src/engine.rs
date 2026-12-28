@@ -3,13 +3,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use turbomusic_client::follow::{self, News, Reins};
-use turbomusic_client::lineup::{Lineup, Part};
+use turbomusic_client::lineup::{Group, Lineup};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Marks, Undone, ms, new_id};
 use turbomusic_client::home;
 use turbomusic_client::menus;
 use turbomusic_client::parity::PHONE;
 use turbomusic_client::places;
+use turbomusic_client::player;
 use turbomusic_client::plays;
 use turbomusic_client::question::Question;
 use turbomusic_client::net::{Client, Server};
@@ -45,8 +46,6 @@ fn chance() -> f64 { (u64::from_le_bytes(random()) >> 11) as f64 / (1u64 << 53) 
 /// Written beside it first, so that it is never half there.
 fn write(file: &Path, v: &Value) { let part = file.with_extension("part"); if std::fs::write(&part, v.to_string()).is_ok() { let _ = std::fs::rename(part, file); } }
 fn read(file: &Path) -> Value { std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null) }
-fn part(v: &Value, list: &str, at: &str) -> (Part, usize) { (Part::read(v[list].as_str().unwrap_or("")), v[at].as_u64().unwrap_or(u32::MAX as u64) as usize) }
-fn count(v: &Value) -> usize { v["count"].as_u64().unwrap_or(0) as usize }
 fn seconds(t: &turbomusic_core::library::Track) -> f64 { t.data.get("audioCheck").and_then(|c| c["seconds"].as_f64()).or_else(|| t.data.get("sourceSeconds").and_then(Value::as_f64)).unwrap_or(0.0) }
 
 fn tab(t: &places::Tab) -> Value { json!({ "id": t.id, "label": t.label, "icon": t.icon, "list": t.list }) }
@@ -295,17 +294,24 @@ impl Engine {
             }
             "next" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.next(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
             "last" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.last(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
-            "queue.move" => self.queue(l, q, |x| { x.shift(&l.lib, part(q, "from", "a"), part(q, "to", "b")); false }),
-            "queue.remove" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.remove(p, i); false }),
-            // one lineup: `count` songs from `a` on
-            "queue.clear" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.clear(p, i, count(q)); false }),
-            "queue.mix" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.mix(&l.rules, p, i, count(q), &mut chance); false }),
-            "queue.jump" => self.queue(l, q, |x| { let (p, i) = part(q, "from", "a"); x.jump(&l.rules, p, i) }),
+            // everything is said with the names of `queue`: what has gone meanwhile changes nothing
+            "queue.move" => self.queue(l, q, |x| { x.put(&l.lib, q["line"].as_str().unwrap_or(""), q["to"].as_str().unwrap_or(""), q["before"].as_str()); false }),
+            "queue.remove" => self.queue(l, q, |x| { if let Some((p, i)) = x.place(q["line"].as_str().unwrap_or("")) { x.remove(p, i); } false }),
+            "queue.jump" => self.queue(l, q, |x| x.place(q["line"].as_str().unwrap_or("")).is_some_and(|(p, i)| x.jump(&l.rules, p, i))),
+            // one lineup
+            "queue.clear" | "queue.mix" => self.queue(l, q, |x| {
+                if let Some(g) = x.groups(&l.lib).into_iter().find(|g| q["lineup"] == g.id.as_str()) {
+                    let (p, from, many) = (g.lineup.part, g.lineup.from, g.lines.len());
+                    if op == "queue.mix" { x.mix(&l.rules, p, from, many, &mut chance); } else { x.clear(p, from, many); }
+                }
+                false
+            }),
             "queue" => {
                 let x = lock(&self.0.lineup);
                 let most = q["most"].as_u64().unwrap_or(200) as usize;
                 json!({ "now": x.current().and_then(|c| l.lib.track(c)).map(|t| s.song(t)), "source": { "kind": x.source.kind, "id": x.source.id },
-                    "lineups": x.lineups(&l.lib).iter().map(|g| json!({ "part": g.part.text(), "from": g.from, "count": g.ids.len(), "heading": g.heading(false), "name": g.name, "songs": s.rows("songs", &g.ids[..g.ids.len().min(most)]) })).collect::<Vec<_>>() })
+                    // `more`: the first line that is not in it
+                    "lineups": x.groups(&l.lib).iter().map(|Group { id, lineup: g, lines }| { let n = lines.len().min(most); json!({ "id": id, "count": lines.len(), "heading": g.heading(false), "name": g.name, "lines": lines[..n], "more": lines.get(n), "songs": s.rows("songs", &g.ids[..n]) }) }).collect::<Vec<_>>() })
             }
             "window" => self.window(l),
             // the player went on to another song; `left` was heard for `heard` seconds
@@ -323,6 +329,9 @@ impl Engine {
 
             // ---- thumbs and memories
             "mark" => self.mark(l, id)?,
+            // the bar's keys are the same with every song
+            "transport" => json!(player::transport()),
+            "player" => json!(player::player(&l.lib, l.lib.track(id)?, &lock(&self.0.marks).of(id), &PHONE)),
             "thumb" | "memory" => {
                 l.lib.track(id)?;
                 let more = q["more"] != false;

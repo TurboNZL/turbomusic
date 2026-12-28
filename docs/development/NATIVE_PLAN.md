@@ -407,6 +407,12 @@ From the pages, settings and server routes in the code. **The build writes the c
 | What can be done: Vote | yes | yes |
 | What can be done: Another | yes | yes |
 | What can be done: Listen | yes | yes |
+| What can be done: Previous | yes | yes |
+| What can be done: Toggle | yes | yes |
+| What can be done: Next | yes | yes |
+| What can be done: Seek | yes | yes |
+| What can be done: Volume | missing | yes |
+| What can be done: Face | yes | yes |
 | In a menu: switch | missing | yes |
 | In a menu: counter | missing | yes |
 | In a menu: group | missing | yes |
