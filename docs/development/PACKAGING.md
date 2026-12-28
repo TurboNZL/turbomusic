@@ -80,3 +80,6 @@ A push to main releases what is on main. While the file `release-hold` stands in
 - **Take it away only after the owner's yes.** That push is the release. Set it again when unapproved work follows.
 - **A fix that cannot wait**: branch from the last release's tag, put the fix there and run Build on that branch by hand, also only after the owner's yes. A branch from main carries the hold with it.
 - Running an old run again uses the files of its own commit. Never do that with a run from before the hold (2026-12-28).
+
+## The software centre's list
+Every `.deb` brings an AppStream file, so that KDE Discover and GNOME Software show the app under Installed (the engine's module `appstream`, `scripts/appstream.mjs`). The native package writes it in `native/desktop/scripts/pack.sh`; the Electron and server packages get theirs from `apps/electron/scripts/build.mjs`, through `deb.fpm` in each electron-builder config. The native and the whole Electron app share a package name and so an entry; the server has its own. `apps/electron/ci/debs.sh` (workflow "Server package") installs each one, takes it away and checks that the settings and the library stay; a release is not published when a package has no valid entry.

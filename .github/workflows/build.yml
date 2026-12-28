@@ -290,6 +290,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
+        with: { path: source, sparse-checkout: scripts }
       - name: Get the files
         uses: actions/download-artifact@v4
         with:
@@ -308,6 +310,8 @@ jobs:
           [ ! -e files/native-linux.yml ] || { echo "native-linux.yml must not be published"; exit 1; }
           grep -q "turbomusic-native-$VERSION.deb" files/native-deb-linux.yml || { echo "files/native-deb-linux.yml is not for $VERSION"; exit 1; }
           grep -q "version: $VERSION" files/latest.yml || { echo "files/latest.yml is not version $VERSION"; exit 1; }
+      - name: The Linux packages are known to the software centre (KDE Discover lists them as installed)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq appstream && node source/scripts/appstream.mjs check files/*.deb
       - name: No hold was set while this was building
         run: |
           if out=$(gh api "repos/$GITHUB_REPOSITORY/contents/release-hold?ref=$GITHUB_REF_NAME" 2>&1); then

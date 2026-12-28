@@ -47,7 +47,8 @@
       "ffmpeg"
     ],
     "fpm": [
-      "--before-remove=build/server-prerm.sh"
+      "--before-remove=build/server-prerm.sh",
+      "build/turbomusic-server.metainfo.xml=/usr/share/metainfo/io.github.turbonzl.turbomusic_server.metainfo.xml"
     ]
   }
 }

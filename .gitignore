@@ -89,3 +89,4 @@ server/bin/
 apps/electron/dist
 apps/electron/release
 !apps/electron/build/
+apps/electron/build/*.metainfo.xml

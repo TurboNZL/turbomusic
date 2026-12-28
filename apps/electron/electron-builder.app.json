@@ -44,7 +44,8 @@
   },
   "deb": {
     "packageName": "turbomusic-app",
-    "artifactName": "turbomusic-app-${version}-linux-${arch}.${ext}"
+    "artifactName": "turbomusic-app-${version}-linux-${arch}.${ext}",
+    "fpm": ["build/turbomusic-app.metainfo.xml=/usr/share/metainfo/io.github.turbonzl.turbomusic_app.metainfo.xml"]
   },
   "win": {
     "target": [

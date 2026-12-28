@@ -74,7 +74,8 @@
     },
     "deb": {
       "packageName": "turbomusic",
-      "artifactName": "turbomusic-${version}.${ext}"
+      "artifactName": "turbomusic-${version}.${ext}",
+      "fpm": ["build/turbomusic.metainfo.xml=/usr/share/metainfo/io.github.turbonzl.turbomusic.metainfo.xml"]
     },
     "win": {
       "target": [

@@ -28,3 +28,14 @@ await build({
   ...common, entryPoints: ['src/headless.ts'], outfile: 'dist/headless.mjs', format: 'esm', external: ['node:sqlite'],
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
 });
+
+// What KDE Discover and GNOME Software know of the Linux packages: each electron-builder config puts its own into the .deb (deb.fpm). The whole app shares its
+// entry with the native one, which has the same package name.
+const { metainfo } = await import('../../../scripts/appstream.mjs');
+const { readFileSync, writeFileSync } = await import('node:fs');
+const own = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+for (const [pkg, name, summary, categories] of [
+  ['turbomusic', 'TurboMusic', 'Your music, from your own server', 'AudioVideo;Audio;Player'],
+  ['turbomusic-app', 'TurboMusic App', 'Your music, from your own server', 'AudioVideo;Audio;Player'],
+  ['turbomusic-server', 'TurboMusic Server', 'Keeps your music library and plays it on your other devices', 'AudioVideo;Audio'],
+]) writeFileSync(join(root, `build/${pkg}.metainfo.xml`), metainfo({ package: pkg, name, summary, categories, homepage: own.homepage, licence: own.license, version: own.version }));

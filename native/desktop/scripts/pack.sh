@@ -27,6 +27,10 @@ deb)
   install -Dm644 desktop/assets/icon.svg "$d/usr/share/icons/hicolor/scalable/apps/$n.svg"
   install -Dm644 ../LICENSE "$d/usr/share/doc/$n/copyright"
   entry "$home/turbomusic" | install -Dm644 /dev/stdin "$d/usr/share/applications/$n.desktop"
+  # KDE Discover and GNOME Software list the app with this
+  to=$d$(node ../scripts/appstream.mjs name --package "$n"); mkdir -p "$(dirname "$to")"
+  node ../scripts/appstream.mjs write --package "$n" --entry "$d/usr/share/applications/$n.desktop" --homepage https://github.com/TurboNZL/turbomusic --licence PolyForm-Noncommercial-1.0.0 --version "$v" > "$to"
+  chmod 644 "$to"
   mkdir "$d/DEBIAN"
   cat > "$d/DEBIAN/control" <<X
 Package: $n
