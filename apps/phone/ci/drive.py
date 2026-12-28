@@ -108,9 +108,29 @@ tap("Pair", last=True, wait=7)
 check("a shared code pairs it", on_screen("Recently played"))
 shot("03-home")
 check("a song that was left in the middle can go on", on_screen("Resume at 1:14"))
-swipe((540, 1900), (540, 700), 900); shot("03-home-below"); swipe((540, 1900), (540, 500), 900); shot("03-home-further")
-swipe((540, 1900), (540, 500), 900); tap("How it was made"); shot("03-home-note")
-for _ in range(4): swipe((540, 700), (540, 2000))
+# one slow swipe, measured: how far the page follows the finger, and how long its frames take
+adb("shell", "dumpsys", "gfxinfo", APP, "reset"); was = find("Recently played")[1]
+swipe((540, 1900), (540, 1300), 900); went = was - find("Recently played")[1]
+print(f"note a finger that moved 600 moved Home {went}", flush=True)
+print("\n".join("note " + l.strip() for l in adb("shell", "dumpsys", "gfxinfo", APP).decode(errors="replace").splitlines() if re.search(r"Total frames|Janky frames|percentile|Number", l)), flush=True)
+def down_to(label, tries=14):
+    """Scrolls until the words are well in view, clear of the dock."""
+    for _ in range(tries):
+        at = next((middle(n) for n in nodes() if label in says(n)), None)
+        if at and at[1] < 1500: return
+        swipe((540, 1700), (540, 1000), 500)
+    shot("missing"); print([says(n) for n in nodes() if any(says(n))]); sys.exit(f"Home never came to {label!r}")
+down_to("Another question"); shot("03-home-question")
+def votes(): return [r for r in json.load(urllib.request.urlopen("http://localhost:47813/pushed")) if r["table"] == "votes"]
+def two(): return [h for n in nodes() for h in says(n) if h.startswith("Listen to ")]
+asked = two(); check("Home asks about two songs", len(asked) == 2)
+at = find(asked[0]); press(at); time.sleep(4); shot("03-home-listening"); press(at); time.sleep(1)
+tap("Another question"); other = two(); check("another question brings two others", len(other) == 2 and other != asked)
+at = next(middle(n) for n in nodes() if n.get("text") == "This one"); press(at); time.sleep(1); shot("03-home-answered"); time.sleep(5)
+check("the answer reaches the server as a vote", any(not r["deleted"] and r["data"].get("winnerId") for r in votes()))
+check("and the next two come", len(two()) == 2 and two() != other)
+down_to("How it was made"); tap("How it was made"); shot("03-home-note")
+for _ in range(6): swipe((540, 700), (540, 2000))
 tap("Library", wait=3); shot("04-albums")
 tap("Tracks"); shot("05-songs")
 check("songs have an order", on_screen("Rating"))

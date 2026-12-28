@@ -1,10 +1,15 @@
 // Home, the Library and what a search finds.
 package app.turbomusic.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -14,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +34,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +49,7 @@ import app.turbomusic.Prefs
 import app.turbomusic.R
 import app.turbomusic.core.*
 import app.turbomusic.play.Deck
+import app.turbomusic.play.Taste
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import turbonzl.kit.*
@@ -47,13 +60,16 @@ import turbonzl.kit.*
 fun ToTop(store: Store, top: suspend () -> Unit) { val first = remember { store.tops }; LaunchedEffect(store.tops) { if (store.tops != first) top() } }
 
 /** One part of a page, as the core describes it (`home.rs`). */
-private class Section(val id: String, val part: Part, val title: String, val icon: Icon?, val rows: List<Item>, val label: String, val text: String, val quiet: Boolean, val act: JSONObject?)
-private fun section(o: JSONObject) = Section(o.optString("id"), Part.valueOf(o.optString("part")), o.optString("title"), o.text("icon")?.let(Icon::valueOf), o.items("rows"), o.optString("label"), o.optString("text"), o.optBoolean("quiet"), o.optJSONObject("act")?.optJSONObject("of"))
+private class Section(val id: String, val part: Part, val title: String, val icon: Icon?, val rows: List<Item>, val label: String, val text: String, val quiet: Boolean, val act: JSONObject?, val picks: List<Pressed>)
+/** What can be pressed in it besides. With an icon it stands beside the title. */
+private class Pressed(val label: String, val icon: Icon?, val said: String, val deed: Deed, val of: JSONObject)
+private fun section(o: JSONObject) = Section(o.optString("id"), Part.valueOf(o.optString("part")), o.optString("title"), o.text("icon")?.let(Icon::valueOf), o.items("rows"), o.optString("label"), o.optString("text"), o.optBoolean("quiet"), o.optJSONObject("act")?.optJSONObject("of"),
+    o.list("picks").each { val a = it.getJSONObject("act"); Pressed(it.optString("label"), it.text("icon")?.let(Icon::valueOf), it.optString("said"), Deed.valueOf(a.optString("act")), a.optJSONObject("of") ?: JSONObject()) })
 
 /** What is on it, in which order and with which words is the core's; this only draws it. */
 @Composable
 fun Home(store: Store, room: PaddingValues) {
-    val a = answer("home", JSONObject(), store.turn to Deck.now?.id)?.it
+    val a = answer("home", JSONObject(), Triple(store.turn, Deck.now?.id, store.askTurn))?.it
     val state = rememberLazyListState()
     ToTop(store) { state.animateScrollToItem(0) }
     val all = remember(a) { a?.list("sections")?.each(::section).orEmpty() }.filter { !it.quiet || !Deck.playing }
@@ -67,6 +83,7 @@ fun Home(store: Store, room: PaddingValues) {
             Part.Rows -> Column(Modifier.animateItem().padding(bottom = 10.dp)) { Title(s.title); for (i in s.rows) ListRow(store, i, from = s.act) }
             Part.Mix -> Mix(s, Modifier.animateItem().padding(bottom = 10.dp))
             Part.Note -> s.rows.firstOrNull()?.let { FromNote(it, s, Modifier.animateItem()) }
+            Part.Duel -> Duel(store, s, Modifier.animateItem().padding(bottom = 10.dp))
             Part.Blank -> Blank((s.icon ?: Icon.Disc3).drawable, s.title)
         } }
     }
@@ -100,6 +117,51 @@ private fun Resume(i: Item, s: Section, modifier: Modifier) {
             Glyph(R.drawable.ic_play, null, Modifier.size(18.dp), dark)
             Text(s.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = dark, maxLines = 1)
         }
+    }
+}
+
+/** Two covers beside each other: pressed, a few seconds of the song are heard. Under them what can be answered. */
+@Composable
+private fun Duel(store: Store, s: Section, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
+    val run = { b: Pressed -> when (b.deed) { Deed.Vote -> { Taste.stop(); store.vote(b.of, b.said) }; Deed.Another -> { Taste.stop(); store.tell("another") }; else -> {} } }
+    DisposableEffect(Unit) { onDispose { Taste.stop() } }
+    LaunchedEffect(store.full) { if (store.full) Taste.stop() }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Title(s.title, Modifier.weight(1f))
+        for (b in s.picks) if (b.icon != null) IconKey(b.icon.drawable, b.label, bare = true) { run(b) }
+    }
+    // the next two come in where these were, and nothing around them moves
+    AnimatedContent(s.rows, Modifier.padding(horizontal = 6.dp), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, contentKey = { it.map(Item::id) }, label = "question") { two ->
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { for (i in two) Listen(store, i, "${s.label} ${i.title}", Modifier.weight(1f)) }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        for (b in s.picks) if (b.icon == null) KButton(b.label, Modifier.semantics { contentDescription = b.said }) { run(b) }
+    }
+}
+@Composable
+private fun Listen(store: Store, i: Item, name: String, modifier: Modifier) {
+    val context = LocalContext.current
+    val source = remember { MutableInteractionSource() }
+    val on = Taste.on == i.id
+    val dim by animateFloatAsState(if (on) 1f else 0f, tween(180), label = "heard")
+    Column(modifier.squeeze(source).semantics { contentDescription = name; selected = on }.handy({ menuOf(store, i) }, i.title, source) { Taste.press(context, i.id) }) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            Cover(i, maxWidth, round = minOf(LocalLook.current.card, 14.dp))
+            if (dim > 0f) Box(Modifier.size(64.dp).graphicsLayer { alpha = dim }.background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+                if (Taste.loading) Loading(Modifier.size(34.dp)) else {
+                    var share by remember { mutableFloatStateOf(0f) }
+                    LaunchedEffect(on) { while (on) withFrameNanos { share = Taste.share } }
+                    Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+                        val line = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+                        drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, style = line)
+                        drawArc(Color.White, -90f, 360f * share, false, style = line)
+                    }
+                    Glyph(R.drawable.ic_pause, null, Modifier.size(22.dp), Color.White)
+                }
+            }
+        }
+        Text(i.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(i.artist, style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

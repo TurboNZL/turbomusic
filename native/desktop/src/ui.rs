@@ -67,6 +67,8 @@ impl Topic {
             Deed::Resume => Act::Resume(id, m.act.of["at"].as_f64().unwrap_or(0.0)),
             // not here yet: parity.rs says so
             Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => return None,
+            // only ever pressed on Home
+            Deed::Vote | Deed::Another | Deed::Listen => return None,
         };
         let look = match m.shape {
             None => Look::Row,
@@ -107,6 +109,9 @@ const OUT: f32 = 136.0;
 const TOP: f32 = 50.0;
 /// Home: the card of the song that was left, wide and narrow; a heading with what is under it; a song; how far a row's light goes past its column; the picture of a note
 const HERO: f32 = 296.0;
+/// the question without its two covers, and how large those are beside each other
+const DUEL_REST: f32 = HEADING + 46.0 + 14.0 + 44.0;
+const DUEL_PIC: f32 = 179.0;
 const HERO_LOW: f32 = 210.0;
 const HEADING: f32 = 42.0;
 const LINE: f32 = 56.0;
@@ -118,7 +123,7 @@ fn list_of(app: &App, s: &Section) -> Option<(Vec<String>, Source)> { let of = &
 pub struct View {
     k: Kit, dressed: String, pub palettes: Vec<(String, Palette)>,
     words: String, album: Option<String>, since: f64, list: (Vec<String>, Arc<Vec<String>>), made_for: (u64, String, String, bool), of: u64, fresh_page: bool,
-    pub page: Page, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool)>, Arc<Vec<Section>>), full: full::Full,
+    pub page: Page, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
     menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code: String, code_error: bool,
@@ -232,7 +237,7 @@ impl View {
         let k = Kit::new(&app.set.palette);
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
-        View { k, note_open: false, home_at: (0.0, 0.0), card: None, dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code: String::new(), code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        View { k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code: String::new(), code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -277,6 +282,7 @@ impl View {
 
         // the full-screen player over it: 0 closed, 1 open. While it covers everything, the page and its bars are not drawn at all.
         let over = self.full.come(&ctx, app);
+        if self.page != Page::Home || over > 0.5 { app.hush(); }
         if over < 1.0 {
             part(ui, all, "page", |ui| {
                 if over > 0.0 { ui.disable(); ui.set_opacity(1.0); }
@@ -455,7 +461,7 @@ impl View {
 
     /// Home: the sections the core has for it, each in the part of the page that the layout gives it.
     fn home_page(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
-        let made = (app.version, app.pasts, app.which(), app.line.state.current_id.clone(), app.playing());
+        let made = (app.version, app.pasts, app.which(), app.line.state.current_id.clone(), app.playing(), app.asked());
         if self.home.0.as_ref() != Some(&made) { self.home = (Some(made), if app.ready { Arc::new(app.home()) } else { Arc::default() }); }
         let list = self.home.1.clone();
         if !app.ready { let say = if app.status.is_empty() { "Opening your library…".into() } else { app.status.clone() }; return self.nothing(ui, all, &say); }
@@ -463,7 +469,11 @@ impl View {
         let ctx = ui.ctx().clone();
         // the card folds away when something plays, also when the page no longer has it
         let card = list.iter().find(|s| s.part == Piece::Resume);
-        let folds = kit::ease(&ctx, Id::unique("resume is there"), card.is_some_and(|s| !(s.quiet && app.playing())), 0.18, 0.18);
+        let folds = {
+            // a song that is only tried pauses the music, and the page stays as it is meanwhile
+            if app.trying().is_none() { self.quiet = !app.playing(); }
+            kit::ease(&ctx, Id::unique("resume is there"), card.is_some_and(|s| !s.quiet || self.quiet), 0.18, 0.18)
+        };
         if let Some(s) = card { self.card = Some(s.clone()); }
         let list = if card.is_none() && folds > 0.005 && let Some(s) = &self.card { Arc::new(std::iter::once(s.clone()).chain(list.iter().cloned()).collect::<Vec<_>>()) } else { list.clone() };
         const SIDE: f32 = 28.0;
@@ -477,7 +487,19 @@ impl View {
         // left and right beside each other, everything else over the whole width
         let two = wide >= 860.0 && ["left", "right"].iter().all(|x| list.iter().any(|s| s.slot == *x));
         let wide_of = |s: &Section| match s.slot { "right" if two => RIGHT, "left" if two => wide - RIGHT - AISLE, _ => wide };
+        // the question stands beside the card, and beside what was played lately once the card is gone: the two take turns in that place
+        let shelf = list.iter().find(|s| s.slot == "middle" && s.part == Piece::Shelf);
+        let ask = wide >= 860.0 && list.iter().any(|s| s.part == Piece::Duel);
+        let (under, beside) = if ask && shelf.is_some() { (((folds - 0.5) * 2.0).clamp(0.0, 1.0), ((0.5 - folds) * 2.0).clamp(0.0, 1.0)) } else { (1.0, 0.0) };
+        let hero = if ask { DUEL_REST + DUEL_PIC } else if big { HERO } else { HERO_LOW };
+        let left = wide - RIGHT - AISLE;
+        let few = ((left + gap) / (162.0 + gap)).floor().max(2.0);
+        let slim = (left - gap * (few - 1.0)) / few;
+        let wide_of = |s: &Section| match s.part { Piece::Resume if ask => left, Piece::Duel => if ask { RIGHT } else { wide.min(RIGHT) }, _ => wide_of(s) };
         let high: Vec<f32> = list.iter().map(|s| match s.part {
+            Piece::Resume if ask => hero + 36.0,
+            Piece::Duel => DUEL_REST + (wide_of(s) - 14.0) / 2.0 + 36.0,
+            Piece::Shelf if ask && s.slot == "middle" => (HEADING + tile + 47.0 + 34.0) * folds,
             Piece::Resume => (if big { HERO } else { HERO_LOW } + 36.0) * folds,
             Piece::Shelf => HEADING + tile + 47.0 + 34.0,
             Piece::Rows => HEADING + s.rows.len() as f32 * LINE + 30.0,
@@ -490,6 +512,8 @@ impl View {
         let mut at = Vec::new();
         for (s, h) in list.iter().zip(&high) {
             match s.slot {
+                "top" if ask => at.push(vec2(0.0, 0.0)),
+                "beside" if ask => { at.push(vec2(if shelf.is_some() || folds > 0.0 { wide - RIGHT } else { 0.0 }, 0.0)); y = *h; }
                 "left" if two => { at.push(vec2(0.0, y + l)); l += h; }
                 "right" if two => { at.push(vec2(wide - RIGHT, y + r)); r += h; }
                 _ => { y += l.max(r); (l, r) = (0.0, 0.0); at.push(vec2(0.0, y)); y += h; }
@@ -498,7 +522,7 @@ impl View {
         y += l.max(r);
         let mut s = ScrollArea::vertical().id_salt("home").auto_shrink(false);
         // what is under the pointer stays there while the card above folds away
-        let card: f32 = list.iter().zip(&high).filter(|(s, _)| s.part == Piece::Resume).map(|(_, h)| *h).sum();
+        let card: f32 = list.iter().zip(&high).filter(|(s, _)| if ask { s.slot == "middle" } else { s.part == Piece::Resume }).map(|(_, h)| *h).sum();
         let (seen, was) = self.home_at;
         self.home_at.1 = card;
         if std::mem::take(&mut self.fresh_home) { s = s.vertical_scroll_offset(0.0); } else if seen > 0.0 && was != card { s = s.vertical_scroll_offset((seen + card - was).max(0.0)); }
@@ -510,14 +534,23 @@ impl View {
                 let at = r.min + vec2(SIDE, HEAD) + *at;
                 let own = Rect::from_min_size(at, vec2(wide_of(s), *h));
                 if !ui.clip_rect().expand(400.0).intersects(own) && s.part != Piece::Rows { continue; }
+                if s.part == Piece::Shelf && ask && s.slot == "middle" {
+                    if under > 0.0 { part(ui, ui.max_rect(), "under", |ui| { ui.multiply_opacity(under); self.shelf(ui, app, s, at, vec2(tile, tile + 47.0), gap, cols as usize, now, n); }); }
+                    if beside > 0.0 {
+                        let place = Rect::from_min_max(pos2(ui.max_rect().left(), r.top()), pos2(r.left() + SIDE + left + SPILL, r.bottom()));
+                        part(ui, place, "beside", |ui| { ui.set_clip_rect(ui.clip_rect().intersect(place)); ui.multiply_opacity(beside); self.shelf(ui, app, s, r.min + vec2(SIDE, HEAD), vec2(slim, slim + 47.0), gap, few as usize, now, n); });
+                    }
+                    continue;
+                }
                 if s.part == Piece::Shelf { self.shelf(ui, app, s, at, vec2(tile, tile + 47.0), gap, cols as usize, now, n); continue; }
-                let seen = if s.part == Piece::Resume { h / (if big { HERO } else { HERO_LOW } + 36.0) } else { 1.0 };
+                let seen = if s.part == Piece::Resume && ask { if shelf.is_some() { under } else { folds } } else if s.part == Piece::Resume { h / (if big { HERO } else { HERO_LOW } + 36.0) } else { 1.0 };
                 if seen < 0.01 { continue; }
                 part(ui, own, ("home", s.id.name()), |ui| {
                     ui.multiply_opacity((g * 1.4).min(1.0) * seen * seen);
                     let own = own.translate(vec2(0.0, (1.0 - g) * 34.0));
                     match s.part {
-                        Piece::Resume => self.resume(ui, app, s, Rect::from_min_size(own.min, vec2(own.width(), if big { HERO } else { HERO_LOW })), big),
+                        Piece::Resume => self.resume(ui, app, s, Rect::from_min_size(own.min, vec2(own.width(), hero)), big),
+                        Piece::Duel => self.duel(ui, app, s, own, now),
                         Piece::Rows => self.rows(ui, app, s, own),
                         Piece::Mix => self.mix(ui, app, s, own),
                         Piece::Note => self.note(ui, app, s, own),
@@ -527,6 +560,69 @@ impl View {
             }
         });
         self.home_at.0 = shown.state.clamped_offset().y;
+    }
+    /// Two covers beside each other: pressed, a few seconds of the song are heard. Under them what can be answered.
+    fn duel(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect, now: f64) {
+        let k = self.k.clone();
+        let mut pressed = None;
+        if let Some(p) = s.picks.iter().find(|p| p.icon.is_some()) && let Some(i) = p.icon {
+            self.heading(ui, s, home.min, home.width() - 40.0, 21.0);
+            if kit::key(ui, &k, pos2(home.right() - 9.0, home.top() + 13.0), 36.0, ic::of(i), &p.said, false, true).clicked() { pressed = Some(p); }
+        }
+        // the next two come in where these were, and nothing around them moves
+        let ids = |v: &[serde_json::Value]| v.iter().map(|r| r["id"].as_str().unwrap_or("").to_owned()).collect::<Vec<_>>();
+        if ids(&self.duel.0) != ids(&s.rows) { let old = std::mem::replace(&mut self.duel.0, s.rows.clone()); self.duel.1 = old; self.duel.2 = now; } else { self.duel.0.clone_from(&s.rows); }
+        let t = if kit::calm() || self.duel.1.is_empty() { 1.0 } else { ((now - self.duel.2) / 0.22).clamp(0.0, 1.0) as f32 };
+        if t < 1.0 { ui.ctx().request_repaint(); }
+        let side = (home.width() - 14.0) / 2.0;
+        for (rows, seen, live) in [(self.duel.1.clone(), 1.0 - t, false), (s.rows.clone(), t, true)] {
+            if seen <= 0.0 { continue; }
+            for (i, row) in rows.iter().enumerate() {
+                let r = Rect::from_min_size(home.min + vec2(i as f32 * (side + 14.0), HEADING), vec2(side, side + 46.0));
+                part(ui, r, ("side", live, i), |ui| { ui.multiply_opacity(seen); self.duelist(ui, app, s, row, r, live); });
+            }
+        }
+        let y = home.top() + HEADING + side + 46.0 + 14.0;
+        let words: Vec<_> = s.picks.iter().filter(|p| p.icon.is_none()).collect();
+        let wide: Vec<f32> = words.iter().map(|p| kit::button_wide(ui, &k, &p.label)).collect();
+        let between = (home.width() - wide.iter().sum::<f32>()) / (words.len().max(2) - 1) as f32;
+        let mut x = home.left();
+        for (p, w) in words.into_iter().zip(wide) { if part(ui, home, ("answer", x as i32), |ui| kit::said(ui, &k, pos2(x, y), &p.label, &p.said, None, false).0).clicked() { pressed = Some(p); } x += w + between; }
+        if let Some(p) = pressed {
+            let of = |f: &str| p.act.of[f].as_str();
+            match p.act.act { Deed::Vote => if let (Some(a), Some(b)) = (of("a"), of("b")) { app.vote(a, b, of("winner")); }, Deed::Another => app.another(), _ => {} }
+        }
+    }
+    /// `live`: it is one of the two that are asked about now, not one that is just leaving.
+    fn duelist(&mut self, ui: &mut Ui, app: &mut App, s: &Section, row: &serde_json::Value, home: Rect, live: bool) {
+        let k = self.k.clone();
+        let word = |f: &str| row[f].as_str().unwrap_or("");
+        let id = word("id");
+        let trying = app.trying().filter(|t| t.0 == id).map(|t| t.1);
+        let q = live.then(|| kit::named(ui, home, Id::unique(("duel", id)), &format!("{} {}, {}", s.label, word("title"), word("artist")), Some(trying.is_some()), Sense::click()));
+        let r = Rect::from_center_size(home.center(), home.size() * q.as_ref().map_or(1.0, |q| kit::squeeze(ui, q, 0.96)));
+        let pic = Rect::from_min_size(r.min, Vec2::splat(r.width()));
+        let round = k.l.card.min(14.0);
+        self.cover(ui, app, row["cover"].as_str(), pic, round, false);
+        kit::text(ui.painter(), pos2(r.left(), pic.bottom() + 9.0), Align2::LEFT_TOP, word("title"), 15.0, 650.0, k.p.fg, r.width());
+        kit::text(ui.painter(), pos2(r.left(), pic.bottom() + 29.0), Align2::LEFT_TOP, word("artist"), 13.0, 400.0, k.p.muted, r.width());
+        let Some(q) = q else { return };
+        kit::glow(ui, &k, &q, pic, round);
+        kit::ring(ui, &k, &q, pic, round);
+        // how much of it has been heard, round a sign that it can be stopped
+        let on = kit::ease(ui.ctx(), q.id.with("heard"), trying.is_some(), 0.15, 0.18);
+        if on > 0.0 { part(ui, pic, "heard", |ui| {
+            ui.multiply_opacity(on);
+            let (p, c) = (ui.painter(), pic.center());
+            p.circle_filled(c, 32.0, Color32::from_black_alpha(140));
+            let line = |from: f32, to: f32, ink: Color32| { let n = ((to - from) * 60.0).ceil().max(1.0) as usize; p.add(egui::Shape::line((0..=n).map(|i| { let a = (from + (to - from) * i as f32 / n as f32 - 0.25) * std::f32::consts::TAU; c + 26.0 * vec2(a.cos(), a.sin()) }).collect(), egui::Stroke::new(3.0, ink))); };
+            line(0.0, 1.0, kit::white(0.25));
+            match trying { Some(Some(share)) => if share > 0.0 { line(0.0, share, Color32::WHITE); }, _ => { let t = ui.input(|i| i.time) as f32 * 0.9; line(t, t + 0.22, Color32::WHITE); } }
+            ic::draw(p, ic::PAUSE, Rect::from_center_size(c, Vec2::splat(20.0)), Color32::WHITE);
+            ui.ctx().request_repaint();
+        }); }
+        if q.clicked() { app.listen(id); }
+        self.context(ui, &q, word("title"), || menu_of(app, Asked { kind: "song", id, ..Default::default() }, None, None));
     }
     fn heading(&self, ui: &Ui, s: &Section, at: Pos2, wide: f32, size: f32) {
         let r = kit::text(ui.painter(), at, Align2::LEFT_TOP, &s.title, size, 650.0, self.k.p.fg, wide);

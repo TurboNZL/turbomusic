@@ -2,6 +2,7 @@
 
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2};
 
+pub const REFRESH_CW: &str = "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8|M21 3v5h-5|M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16|M8 16H3v5";
 pub const PLAY: &str = "*M6 3 20 12 6 21z";
 pub const PAUSE: &str = "*M15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z|*M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z";
 pub const NEXT: &str = "*M5 4 15 12 5 20z|M19 5V19";
@@ -54,7 +55,7 @@ pub fn of(i: turbomusic_client::menus::Icon) -> &'static str {
     match i {
         I::House => HOUSE, I::Library => LIBRARY, I::Disc3 => DISC_3, I::Disc => DISC, I::User => USER, I::Music => SONGS, I::Clock => CLOCK, I::ListMusic => LIST_MUSIC, I::ListOrdered => QUEUE, I::Settings => SETTINGS,
         I::Play => PLAY, I::Shuffle => SHUFFLE, I::ListEnd => PLAY_LAST, I::ListStart => PLAY_NEXT, I::ArrowDownToLine => ARROW_DOWN_TO_LINE, I::Trash2 => REMOVE, I::ThumbsUp => THUMB_UP, I::ThumbsDown => THUMB_DOWN,
-        I::Plus => PLUS, I::Minus => MINUS, I::Info => INFO, I::ExternalLink => OUT, I::X => CLOSE, I::Timer => TIMER, I::Brain => BRAIN,
+        I::Plus => PLUS, I::Minus => MINUS, I::Info => INFO, I::ExternalLink => OUT, I::X => CLOSE, I::Timer => TIMER, I::Brain => BRAIN, I::RefreshCw => REFRESH_CW,
     }
 }
 

@@ -5,6 +5,7 @@ use crate::layout::Slot;
 use crate::menus::{Act, Deed, Feature, Icon, Part};
 use crate::pages::{Shown, clock, day, made};
 use crate::past::{Day, Past};
+use crate::question::Pair;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -16,14 +17,18 @@ use turbomusic_core::library::{Album, Row, Track, entities};
 pub struct Section {
     pub id: Feature, pub part: Part, /** the part of the app's layout it stands in */ pub slot: &'static str, pub title: String, pub icon: Option<Icon>, /** things as `Shown` tells them */ pub rows: Vec<Value>,
     /** pressing it does this; for `Rows` that is pressing one of them, whose id is added as `first` */ pub act: Option<Act>, /** what that press is called */ pub label: String, /** a line of small words under the title, or the text of a note */ pub text: String,
+    /** what else can be pressed in it: one with an icon stands beside the title, the others under the rows */ pub picks: Vec<Pick>,
     /** how far along the first row is, 0 to 1 */ pub share: f64, pub quiet: bool,
 }
-impl Section { fn new(id: Feature, part: Part, title: &str) -> Section { Section { id, part, slot: "", title: title.into(), icon: None, rows: Vec::new(), act: None, label: String::new(), text: String::new(), share: 0.0, quiet: false } } }
+/// A button of a part.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Pick { pub label: String, pub icon: Option<Icon>, pub act: Act, /** what it is called when it is only heard */ pub said: String }
+impl Section { fn new(id: Feature, part: Part, title: &str) -> Section { Section { id, part, slot: "", title: title.into(), icon: None, rows: Vec::new(), act: None, label: String::new(), text: String::new(), picks: Vec::new(), share: 0.0, quiet: false } } }
 
 /// What goes on around the page.
 pub struct Around<'a> {
     /** the newest plays, newest first */ pub plays: &'a [Row], /** the song the player of this device has */ pub here: Option<&'a str>, /** the library is here as a whole, so that an empty one may be called empty */ pub settled: bool,
-    pub past: &'a Past, /** milliseconds since 1970 */ pub now: f64, /** the day that is here */ pub today: Day,
+    pub past: &'a Past, /** milliseconds since 1970 */ pub now: f64, /** the day that is here */ pub today: Day, /** the two songs that are asked about */ pub pair: Option<&'a Pair>,
 }
 
 const MOST: usize = 12;
@@ -64,6 +69,15 @@ pub fn home(s: &Shown, a: &Around, layout: &[Slot]) -> Vec<Section> {
             Some(Section { rows: vec![row], act: list("On this day", vec![id.as_str()]), ..Section::new(*f, Part::Rows, &ago(a.today.0 - d.0)) })
         }
         Feature::HomeNotes => note(s).map(|(row, text)| Section { rows: vec![row], text, ..Section::new(*f, Part::Note, "From your notes") }),
+        Feature::HomeQuestion => {
+            let (a, b) = a.pair?;
+            let (x, y) = (s.lib.track(a)?, s.lib.track(b)?);
+            let vote = |label: &str, said: String, winner: Option<&str>| Pick { label: label.into(), icon: None, act: Act { act: Deed::Vote, of: json!({ "a": a, "b": b, "winner": winner }) }, said };
+            Some(Section { rows: vec![s.song(x), s.song(y)], act: Some(Act { act: Deed::Listen, of: json!({}) }), label: "Listen to".into(), picks: vec![
+                vote("This one", format!("{} is better", x.title), Some(a)), vote("Same", "Both are as good".into(), None), vote("This one", format!("{} is better", y.title), Some(b)),
+                Pick { label: "Another question".into(), icon: Some(Icon::RefreshCw), act: Act { act: Deed::Another, of: json!({}) }, said: "Another question".into() },
+            ], ..Section::new(*f, Part::Duel, "Which one is better?") })
+        }
         _ => None,
     }.map(|x| Section { slot, ..x })).collect();
     if v.is_empty() && a.settled { v.push(Section { icon: Some(Icon::Disc3), ..Section::new(Feature::HomeEmpty, Part::Blank, "There is no music in your library yet. What you add in TurboMusic on your computer shows up here.") }); }
@@ -74,7 +88,7 @@ fn ago(years: i32) -> String {
     format!("{} {} ago today", N.get(years as usize - 1).map_or(years.to_string(), |n| n.to_string()), if years == 1 { "year" } else { "years" })
 }
 /// it has a sound, and lists show it
-fn can(s: &Shown, t: &Track) -> bool { t.file.as_deref().is_some_and(|f| !f.is_empty()) && !s.out.tracks.contains(&t.id) }
+pub fn can(s: &Shown, t: &Track) -> bool { t.file.as_deref().is_some_and(|f| !f.is_empty()) && !s.out.tracks.contains(&t.id) }
 /// Loved songs that have not been heard for a month, the best first.
 fn rediscover<'a>(s: &Shown<'a>, a: &Around) -> Vec<&'a Track> {
     if !a.past.known { return Vec::new(); }
@@ -187,7 +201,7 @@ mod tests {
     fn play(id: &str, d: Value) -> Row { let mut o = d.as_object().unwrap().clone(); o.insert("trackId".into(), json!(id)); Row { id: id.into(), data: o } }
     fn short(v: &[Section]) -> String { v.iter().map(|s| format!("{}: {}{}", s.id.name(), s.rows.iter().map(|r| r["title"].as_str().unwrap()).collect::<Vec<_>>().join(" "), s.act.as_ref().map_or(String::new(), |a| format!(" {}", a.of.get("at").map_or(String::new(), |n| n.to_string()))))).collect::<Vec<_>>().join(", ") }
 
-    fn around<'a>(plays: &'a [Row], here: Option<&'a str>, settled: bool, past: &'a Past) -> Around<'a> { Around { plays, here, settled, past, now: 1e12, today: (2026, 12, 28) } }
+    fn around<'a>(plays: &'a [Row], here: Option<&'a str>, settled: bool, past: &'a Past) -> Around<'a> { Around { plays, here, settled, past, now: 1e12, today: (2026, 12, 28), pair: None } }
 
     #[test] fn what_the_history_adds() {
         let mut t = Tables::default();
@@ -220,6 +234,17 @@ mod tests {
         assert_eq!((h[3].rows[0]["cover"].as_str(), h[3].text.as_str()), (Some("pic"), "Played by hand: TRACK · Old love · Unknown artist"));
         assert_eq!([1, 2, 11].map(ago), ["One year ago today", "Two years ago today", "11 years ago today"]);
         assert_eq!(["Intro", "Skit (Pt. 2)", "Introduction", "Interlude for the whole city"].map(filler), [true, true, false, false]);
+    }
+    #[test] fn the_question() {
+        let l = lib();
+        let out = Out::of(&l, true);
+        let s = Shown { lib: &l, out: &out, kept: &|_| false };
+        let (past, pair) = (Past::default(), ("one".to_owned(), "lone".to_owned()));
+        const ASK: &[Slot] = &[("page", &[Feature::HomeQuestion])];
+        assert_eq!(short(&home(&s, &around(&[], None, false, &past), ASK)), "");
+        let h = home(&s, &Around { pair: Some(&pair), ..around(&[], None, true, &past) }, ASK);
+        assert_eq!((short(&h).as_str(), h[0].act.as_ref().unwrap().act), ("HomeQuestion: One Lone ", Deed::Listen));
+        assert_eq!(h[0].picks.iter().map(|p| (p.label.as_str(), p.said.as_str(), p.act.of["winner"].as_str())).collect::<Vec<_>>(), vec![("This one", "One is better", Some("one")), ("Same", "Both are as good", None), ("This one", "Lone is better", Some("lone")), ("Another question", "Another question", None)]);
     }
     #[test] fn what_is_on_it() {
         let l = lib();

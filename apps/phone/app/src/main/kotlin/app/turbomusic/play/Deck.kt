@@ -185,6 +185,7 @@ object Deck {
         val p = player
         (p?.currentMediaItem?.localConfiguration?.tag as? Song)?.let { now = it }
         playing = p != null && p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE
+        if (playing) Taste.stop()
         loading = playing && p?.playbackState == Player.STATE_BUFFERING
     }
 }

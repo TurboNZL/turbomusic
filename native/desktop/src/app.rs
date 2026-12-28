@@ -8,7 +8,8 @@ use crate::update::{self, Updates};
 use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
-use turbomusic_client::marks::{self, Mark, Marks};
+use turbomusic_client::marks::{self, Mark, Marks, Undone};
+use turbomusic_client::question::Question;
 use turbomusic_client::home::{self, Section};
 use turbomusic_client::pages::{self, Out, Shown};
 use turbomusic_client::past::{self, Past};
@@ -98,7 +99,11 @@ pub struct App {
     /// goes up whenever the library changes
     pub version: u64,
     past: Past, /** goes up whenever the listening history was read */ pub pasts: u64,
+    /** the two songs Home asks about */ question: Question, /** a few seconds of one of them, with a player of its own: the queue and the history know nothing of it */ taste: Option<Taste>,
 }
+/// how much of a song is heard to compare it with another
+const TASTE: f64 = 15.0;
+struct Taste { player: Player, id: String, key: u64, /** where it began, once it is heard */ from: Option<f64>, to: f64 }
 
 impl App {
     pub fn new(ctx: &egui::Context, keep: bool) -> App {
@@ -115,7 +120,7 @@ impl App {
         player.bands(set.bands);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, past: Past::default(), pasts: 0, play: None, noted: (0.0, false), unwritten: Vec::new() };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, past: Past::default(), pasts: 0, question: Question::default(), taste: None, play: None, noted: (0.0, false), unwritten: Vec::new() };
         me.connect(me.set.server.clone());
         // what was taken over is ours from now on
         if keep && !Settings::file().exists() { me.set.write(); }
@@ -134,6 +139,8 @@ impl App {
         self.player.stop();
         (self.line, self.seen, self.next, self.playing, self.over) = (Lineup::default(), None, None, 0, true);
         self.marks = Marks::default();
+        self.question = Question::default();
+        self.hush();
         self.client = server.clone().map(Client::new);
         self.covers.client(self.client.clone());
         self.book.clear();
@@ -289,6 +296,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
                 self.prepare();
             }
         }
+        self.tasted();
         let h = self.player.heard();
         if h.key != 0 && h.key == self.playing { self.began = true; }
         if h.key != 0 && h.key == self.playing && h.pos > 0.0 { self.at = h.pos; self.hear(&h, now); }
@@ -343,11 +351,48 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     /// The core's words for things: what stands under an album or a song.
     pub fn tells(&self) -> Shown<'_> { Shown { lib: &self.lib, out: &self.out, kept: &|_| false } }
     /// What Home shows, as the core has it.
-    pub fn home(&self) -> Vec<Section> {
+    pub fn home(&mut self) -> Vec<Section> {
         let plays = self.store.as_ref().map(|s| s.plays(300)).or_else(|| Store::open(&self.file).ok().map(|s| s.plays(300))).unwrap_or_default();
         let now = marks::ms() as f64;
-        home::home(&self.tells(), &home::Around { plays: &plays, here: self.line.state.current_id.as_deref(), settled: self.ready && !self.reading, past: &self.past, now, today: past::here(now) }, DESKTOP.layout.home)
+        // what was heard is known a moment after the library
+        let (mut q, mut dice) = (std::mem::take(&mut self.question), self.dice);
+        let pair = if self.past.known { q.pair(&self.tells(), |i| self.past.last(i, &plays).is_some(), &mut || roll(&mut dice)) } else { None };
+        (self.question, self.dice) = (q, dice);
+        home::home(&self.tells(), &home::Around { plays: &plays, here: self.line.state.current_id.as_deref(), settled: self.ready && !self.reading, past: &self.past, now, today: past::here(now), pair: pair.as_ref() }, DESKTOP.layout.home)
     }
+    // ---- which one is better
+    /// Goes up when Home asks about two other songs.
+    pub fn asked(&self) -> u64 { self.question.turn }
+    pub fn another(&mut self) { self.hush(); self.question.next(); }
+    pub fn vote(&mut self, a: &str, b: &str, winner: Option<&str>) { self.hush(); if self.change(|m, s, made, me| m.vote(s, made, me, a, b, winner)).is_some() { self.question.next(); } }
+    /// A few seconds from the middle of a song: once to hear them, once more to stop. The music is paused for it and stays so.
+    pub fn listen(&mut self, id: &str) {
+        let again = self.taste.as_ref().is_some_and(|t| t.id == id);
+        self.hush();
+        if again { return; }
+        let Some(song) = self.song(id) else { return };
+        if self.playing() { self.player.pause(true); }
+        let w = self.wake.clone();
+        let player = Player::new(move || w());
+        player.volume(loud(self.set.volume));
+        player.bands(self.set.bands);
+        let key = song.key;
+        player.play(song, -TASTE);
+        self.taste = Some(Taste { player, id: id.into(), key, from: None, to: 0.0 });
+    }
+    pub fn hush(&mut self) { if let Some(t) = self.taste.take() { t.player.stop(); } }
+    /// The song that is being tried, and how much of it was heard, 0 to 1. None: it is on its way.
+    pub fn trying(&self) -> Option<(&str, Option<f32>)> { self.taste.as_ref().map(|t| (t.id.as_str(), t.from.map(|f| (((t.to - f) / TASTE) as f32).clamp(0.0, 1.0)))) }
+    fn tasted(&mut self) {
+        // the music goes on: then this stops
+        if self.playing() { return self.hush(); }
+        let Some(t) = &mut self.taste else { return };
+        let (h, wrong) = (t.player.heard(), !t.player.failures().is_empty());
+        if h.key == t.key { t.from.get_or_insert(h.pos); t.to = h.pos; }
+        if wrong { self.say("This song cannot be heard right now"); }
+        if wrong || self.taste.as_ref().is_some_and(|t| t.from.is_some_and(|f| h.key != t.key || t.to - f >= TASTE)) { self.hush(); }
+    }
+
     /// Goes on with a song that was left in the middle. Its album goes on from there.
     pub fn resume(&mut self, id: &str, at: f64) {
         let (lib, rules) = (self.lib.clone(), self.rules.clone());
@@ -392,7 +437,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         match queue::back(&self.line.state, &self.line.history, &self.rules, Some(&kind)) { Some((s, h)) => { (self.line.state, self.line.history) = (s, h); if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } } None => if self.over { self.toggle(); } else { self.player.seek(0.0); } }
     }
     pub fn seek(&mut self, at: f64) { if !self.over { self.player.seek(at.max(0.0)); } }
-    pub fn volume(&mut self, v: f32) { self.set.volume = v; self.player.volume(loud(v)); }
+    pub fn volume(&mut self, v: f32) { self.set.volume = v; self.player.volume(loud(v)); if let Some(t) = &self.taste { t.player.volume(loud(v)); } }
     pub fn bands(&mut self, b: Bands) { self.set.bands = b; self.player.bands(b); }
     pub fn crossfade(&mut self, s: f64) { self.set.crossfade = s; self.prepare(); }
 
@@ -412,7 +457,12 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     pub fn remember(&mut self, id: &str, by: i32) { self.change(|m, s, made, me| m.remember(s, made, me, id, by > 0)); }
     /// The last thumb or memory given here is taken back.
     pub fn undo(&mut self) {
-        if let Some(Some(id)) = self.change(|m, s, made, me| m.undo(s, made, me)) { let t = self.lib.track(&id).map_or(String::new(), |t| t.title.clone()); self.say(format!("Taken back: {t}")); }
+        match self.change(|m, s, made, me| m.undo(s, made, me)).flatten() {
+            Some(Undone::Mark(id)) => { let t = self.lib.track(&id).map_or(String::new(), |t| t.title.clone()); self.say(format!("Taken back: {t}")); }
+            // it is asked again
+            Some(Undone::Vote(a, b)) => { self.hush(); self.question.again(&a, &b); self.say("Taken back: your answer"); }
+            None => {}
+        }
     }
     /// Saved at once on this computer, sent to the server a moment later; the ratings follow when it stays quiet.
     fn change<T>(&mut self, f: impl FnOnce(&mut Marks, &mut Store, &std::sync::atomic::AtomicU64, &str) -> Result<T, String>) -> Option<T> {

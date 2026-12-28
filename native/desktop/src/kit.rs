@@ -308,13 +308,17 @@ fn star(p: &Painter, c: Pos2, r: f32, ink: Color32) {
     for i in 0..5 { p.add(egui::Shape::convex_polygon(vec![at((i * 2 + 9) % 10), at(i * 2), at(i * 2 + 1)], ink, egui::Stroke::NONE)); }
 }
 /// A button with words. `at`: its left end. Returns its right end too.
-pub fn button(ui: &Ui, k: &Kit, at: Pos2, label: &str, icon: Option<&str>, strong: bool) -> (Response, f32) {
+pub fn button(ui: &Ui, k: &Kit, at: Pos2, label: &str, icon: Option<&str>, strong: bool) -> (Response, f32) { said(ui, k, at, label, label, icon, strong) }
+/// How wide a button with these words is.
+pub fn button_wide(ui: &Ui, k: &Kit, label: &str) -> f32 { 40.0 + ui.painter().layout_job(job(label, 14.0, 600.0, k.p.fg, 400.0)).size().x }
+/// A button that is called something else where it is only heard.
+pub fn said(ui: &Ui, k: &Kit, at: Pos2, label: &str, name: &str, icon: Option<&str>, strong: bool) -> (Response, f32) {
     let ink = if strong { k.p.accent_ink } else { k.p.fg };
     let g = ui.painter().layout_job(job(label, 14.0, 600.0, ink, 400.0));
     let left = 20.0 + if icon.is_some() { 24.0 } else { 0.0 };
     let wide = left + g.size().x + 20.0;
     let r = Rect::from_min_size(at, vec2(wide, 44.0));
-    let q = press(ui, r, ui.scope_id().with(("button", label)), label);
+    let q = press(ui, r, ui.scope_id().with(("button", name)), name);
     let r = glassy(ui, k, &q, r, 100.0, strong);
     let s = r.width() / wide;
     if let Some(i) = icon { icons::draw(ui.painter(), i, Rect::from_center_size(pos2(r.left() + 28.0 * s, r.center().y), Vec2::splat(17.0 * s)), ink); }

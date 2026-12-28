@@ -370,7 +370,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-76 features. Phone: 0 used, 29 built, 9 partly, 35 missing. Desktop: 5 used, 9 built, 16 partly, 43 missing. Described by the core: 3, partly: 4, drawn by hand in each app: 35.
+76 features. Phone: 0 used, 29 built, 10 partly, 34 missing. Desktop: 5 used, 9 built, 17 partly, 42 missing. Described by the core: 4, partly: 4, drawn by hand in each app: 35.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
@@ -404,6 +404,9 @@ From the pages, settings and server routes in the code. **The build writes the c
 | What can be done: Unqueue | yes | yes |
 | What can be done: Timing | yes | missing |
 | What can be done: Resume | yes | yes |
+| What can be done: Vote | yes | yes |
+| What can be done: Another | yes | yes |
+| What can be done: Listen | yes | yes |
 | In a menu: switch | missing | yes |
 | In a menu: counter | missing | yes |
 | In a menu: group | missing | yes |
@@ -412,6 +415,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Part of a page: Rows | yes | yes |
 | Part of a page: Mix | yes | yes |
 | Part of a page: Note | yes | yes |
+| Part of a page: Duel | yes | yes |
 | Part of a page: Blank | yes | yes |
 
 | What a page offers | Phone | Desktop |
@@ -425,7 +429,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Home: on this day | page | right |
 | Home: last days | missing | missing |
 | Home: recap | missing | missing |
-| Home: question | missing | missing |
+| Home: question | page | beside |
 | Home: discover | missing | missing |
 | Home: notes | page | right |
 | Player: close | top | top |
@@ -502,7 +506,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Head to head with previews, swipes and keys | 3.2 | — | missing | missing | ☐ |
 | Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check | 3.2 | — | missing | missing | ☐ |
 | Choosing which part of the ranking to compare | 3.2 | — | missing | missing | ☐ |
-| Home page questions, stretched rating | 3.2 | — | missing | missing | ☐ |
+| Home page questions, stretched rating | 3.2 | core | partly | partly | ☐ |
 | Thumbs and memories: on the player bar, in its song menu, in the full-screen player | 3.2 | partly | built | **used** | ☐ |
 | Taking back the last thumb or memory (desktop: Ctrl+Z) | 3.2 | by hand | built | **used** | ☐ |
 | How votes become ratings: preference fit or Elo | 3.2 | — | missing | missing | ☐ |

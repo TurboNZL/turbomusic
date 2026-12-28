@@ -146,6 +146,7 @@ impl Player {
         std::thread::Builder::new().name("sound".into()).spawn(move || Engine::new(s, t).run(rx, wake)).expect("thread");
         Player { tx, shared }
     }
+    /// From `at` seconds on; less than nothing is so that this many seconds around the middle are heard.
     pub fn play(&self, song: Song, at: f64) { self.shared.paused.store(false, Relaxed); let _ = self.tx.send(Cmd::Play(song, at)); }
     /// The song after this one. The same key again only changes the crossfade.
     pub fn next(&self, next: Option<(Song, Fade)>) { let _ = self.tx.send(Cmd::Next(next)); }
@@ -167,6 +168,9 @@ impl Player {
         r.marks.front().map_or(Heard { loading, ..Default::default() }, |m| Heard { key: m.key, pos: if m.key == 0 { 0.0 } else { m.pos + r.played.saturating_sub(m.at) as f64 / rate }, length: m.length, loading })
     }
 }
+
+/// Where to begin so that `long` seconds around the middle of a song are heard.
+fn middle(length: f64, long: f64) -> f64 { (length / 2.0 - long / 2.0).min(length - long).max(0.0) }
 
 enum Waiting { Closed(Opener), Opening, Ready }
 struct Engine { shared: Arc<Shared>, tx: Sender<Cmd>, mixer: Mixer, playing: Option<(u64, f64)>, next: Option<(u64, Fade, Waiting)>, stream: Option<cpal::Stream>, silent: Option<Instant>, idle: Instant }
@@ -235,6 +239,7 @@ impl Engine {
                         self.output();
                         let mut deck = Deck::new(key, dec, self.mixer.rate);
                         if let (true, Some((_, at))) = (current, self.playing) {
+                            let at = if at < 0.0 { middle(deck.dec.length, -at) } else { at };
                             if at > 0.0 { deck.seek(at); }
                             self.clear();
                             self.mixer.play(Some(deck));

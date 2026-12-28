@@ -5,12 +5,13 @@ use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lineup::{Lineup, Part};
 use turbomusic_client::lyrics::{self, Book, Words};
-use turbomusic_client::marks::{self, Marks, ms, new_id};
+use turbomusic_client::marks::{self, Marks, Undone, ms, new_id};
 use turbomusic_client::home;
 use turbomusic_client::menus;
 use turbomusic_client::parity::PHONE;
 use turbomusic_client::places;
 use turbomusic_client::plays;
+use turbomusic_client::question::Question;
 use turbomusic_client::net::{Client, Server};
 use turbomusic_client::offline::Offline;
 use turbomusic_client::pages::{self, Out, Shown};
@@ -32,7 +33,7 @@ type Say = dyn Fn(Value) + Send + Sync;
 struct Inside {
     dir: PathBuf, /** pictures: the system may clear this folder */ covers: PathBuf, version: String, device: String, say: Box<Say>,
     now: RwLock<Arc<Loaded>>, past: RwLock<History>, hide_vault: RwLock<bool>,
-    lineup: Mutex<Lineup>, /** likes and memories given here that the library does not have yet */ marks: Mutex<Marks>, link: Mutex<Option<Link>>, status: Mutex<Status>,
+    lineup: Mutex<Lineup>, /** likes and memories given here that the library does not have yet */ marks: Mutex<Marks>, /** the two songs Home asks about */ question: Mutex<Question>, link: Mutex<Option<Link>>, status: Mutex<Status>,
     offline: Offline, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>,
 }
 #[derive(Clone)]
@@ -51,7 +52,7 @@ fn seconds(t: &turbomusic_core::library::Track) -> f64 { t.data.get("audioCheck"
 fn tab(t: &places::Tab) -> Value { json!({ "id": t.id, "label": t.label, "icon": t.icon, "list": t.list }) }
 
 impl Engine {
-    /// `dir`: the app's own folder; `cache`: one the system may empty. `say`: news for the app, `{ "t": library | status | offline | lyrics | queue }`; it can come from any thread.
+    /// `dir`: the app's own folder; `cache`: one the system may empty. `say`: news for the app, `{ "t": library | status | offline | lyrics | queue | marks | question }`; it can come from any thread.
     pub fn open(dir: &Path, cache: &Path, version: &str, say: impl Fn(Value) + Send + Sync + 'static) -> Engine {
         times::start();
         let _ = std::fs::create_dir_all(dir);
@@ -63,7 +64,7 @@ impl Engine {
             let shelf = offline.clone();
             Inside {
                 dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), past: RwLock::default(), hide_vault: RwLock::new(true),
-                lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), marks: Mutex::default(), link: Mutex::new(None), status: Mutex::default(),
+                lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), marks: Mutex::default(), question: Mutex::default(), link: Mutex::new(None), status: Mutex::default(),
                 offline, kept: Box::new(move |h| shelf.has(h)),
                 book: Mutex::new(Book::new(Arc::new(move || if let Some(me) = b.upgrade() { (me.say)(json!({ "t": "lyrics" })) }))),
             }
@@ -93,6 +94,7 @@ impl Engine {
         self.0.offline.client(None);
         lock(&self.0.book).clear();
         *lock(&self.0.marks) = Marks::default();
+        *lock(&self.0.question) = Question::default();
         *self.0.past.write().unwrap_or_else(|e| e.into_inner()) = Arc::default();
         self.wear(Library::build(Tables::default()), Vec::new(), false);
     }
@@ -260,7 +262,9 @@ impl Engine {
                 let settled = l.here && !lock(&self.0.status).reading;
                 let x = lock(&self.0.lineup);
                 let (past, now) = (self.0.past.read().unwrap_or_else(|e| e.into_inner()).clone(), ms() as f64);
-                json!({ "sections": home::home(&s, &home::Around { plays: &plays, here: x.current(), settled, past: &past, now, today: past::here(now) }, PHONE.layout.home) })
+                // what was heard is known a moment after the library
+                let pair = if past.known { lock(&self.0.question).pair(&s, |i| past.last(i, &plays).is_some(), &mut chance) } else { None };
+                json!({ "sections": home::home(&s, &home::Around { plays: &plays, here: x.current(), settled, past: &past, now, today: past::here(now), pair: pair.as_ref() }, PHONE.layout.home) })
             }
             "lyrics" => {
                 let t = l.lib.track(id)?;
@@ -315,6 +319,7 @@ impl Engine {
             "ended" => { let source = lock(&self.0.lineup).source.clone(); self.left(q, false, &source); json!({ "ok": true }) }
             "at" => { let mut x = lock(&self.0.lineup); if x.current() == Some(id) { (x.at, x.length, x.when) = (q["at"].as_f64().unwrap_or(0.0), q["length"].as_f64().unwrap_or(0.0), ms() as f64); self.save(&x); } json!({ "ok": true }) }
             "song" => s.song(l.lib.track(id)?),
+            "sound" => self.sound(l, id)?,
 
             // ---- thumbs and memories
             "mark" => self.mark(l, id)?,
@@ -323,8 +328,21 @@ impl Engine {
                 let more = q["more"] != false;
                 match self.marked(|m, s, made| if op == "thumb" { m.thumb(s, made, &self.0.device, id, more) } else { m.remember(s, made, &self.0.device, id, more) }) { Ok(()) => self.mark(l, id)?, Err(e) => json!({ "error": e }) }
             }
-            // the last of them, taken back
-            "unmark" => match self.marked(|m, s, made| m.undo(s, made, &self.0.device)) { Ok(id) => json!({ "id": id }), Err(e) => json!({ "error": e }) },
+            // the last of them, taken back; a question is asked again
+            "unmark" => match self.marked(|m, s, made| m.undo(s, made, &self.0.device)) {
+                Ok(u) => {
+                    if let Some(Undone::Vote(a, b)) = &u { lock(&self.0.question).again(a, b); (self.0.say)(json!({ "t": "question" })); }
+                    json!({ "id": u.map(|u| match u { Undone::Mark(id) | Undone::Vote(id, _) => id }) })
+                }
+                Err(e) => json!({ "error": e }),
+            },
+            // which one is better: of `a` and `b` it is `winner`, or neither
+            "vote" => {
+                let (a, b) = (q["a"].as_str()?, q["b"].as_str()?);
+                (l.lib.track(a)?, l.lib.track(b)?);
+                match self.marked(|m, s, made| m.vote(s, made, &self.0.device, a, b, q["winner"].as_str())) { Ok(()) => { lock(&self.0.question).next(); (self.0.say)(json!({ "t": "question" })); json!({ "ok": true }) } Err(e) => json!({ "error": e }) }
+            }
+            "another" => { lock(&self.0.question).next(); (self.0.say)(json!({ "t": "question" })); json!({ "ok": true }) }
 
             "cover" => json!({ "path": self.cover(id)? }),
             // where the sound of a file is right now: on this device, or at the server

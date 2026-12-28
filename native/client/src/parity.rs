@@ -11,22 +11,22 @@ pub struct Painter { pub name: &'static str, pub places: &'static [&'static str]
 pub const PHONE: Painter = Painter {
     name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "queue", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
     does: |d| match d {
-        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume => true,
+        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen => true,
         Deed::Web => false,
     },
     // the kit's menu has them as soon as the shared kit does
     shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => false },
-    draws: |p| match p { Part::Resume | Part::Shelf | Part::Rows | Part::Mix | Part::Note | Part::Blank => true },
+    draws: |p| match p { Part::Resume | Part::Shelf | Part::Rows | Part::Mix | Part::Note | Part::Duel | Part::Blank => true },
     layout: layout::PHONE,
 };
 pub const DESKTOP: Painter = Painter {
     name: "Desktop", places: &["home", "library", "albums", "songs", "queue", "settings"], pages: &["album"], most: 9,
     does: |d| match d {
-        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Web | Deed::Unqueue | Deed::Resume => true,
+        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Web | Deed::Unqueue | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen => true,
         Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => false,
     },
     shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => true },
-    draws: |p| match p { Part::Resume | Part::Shelf | Part::Rows | Part::Mix | Part::Note | Part::Blank => true },
+    draws: |p| match p { Part::Resume | Part::Shelf | Part::Rows | Part::Mix | Part::Note | Part::Duel | Part::Blank => true },
     layout: layout::DESKTOP,
 };
 
@@ -89,7 +89,7 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("Head to head with previews, swipes and keys", By::Nobody, Missing, Missing),
     ("Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check", By::Nobody, Missing, Missing),
     ("Choosing which part of the ranking to compare", By::Nobody, Missing, Missing),
-    ("Home page questions, stretched rating", By::Nobody, Missing, Missing),
+    ("Home page questions, stretched rating", By::Core, Partly, Partly),
     ("Thumbs and memories: on the player bar, in its song menu, in the full-screen player", By::Partly, Built, Used),
     ("Taking back the last thumb or memory (desktop: Ctrl+Z)", By::Hand, Built, Used),
     ("How votes become ratings: preference fit or Elo", By::Nobody, Missing, Missing),

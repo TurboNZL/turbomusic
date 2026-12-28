@@ -99,6 +99,8 @@ class Store : ViewModel() {
     var lyricsTurn by mutableIntStateOf(0); private set
     /** goes up when a thumb or a memory was given or taken back */
     var markTurn by mutableIntStateOf(0); private set
+    /** goes up when Home asks about two other songs */
+    var askTurn by mutableIntStateOf(0); private set
     /** pages are asked for again when the library or what is on this phone changes */
     val turn get() = status.turn to offlineTurn
 
@@ -129,6 +131,7 @@ class Store : ViewModel() {
             "offline" -> offlineTurn++
             "lyrics" -> lyricsTurn++
             "marks" -> markTurn++
+            "question" -> askTurn++
             else -> status = withContext(Dispatchers.IO) { read() }
         } } }
         viewModelScope.launch { status = withContext(Dispatchers.IO) { read() } }
@@ -167,7 +170,10 @@ class Store : ViewModel() {
     /** `quiet`: what was pressed shows it by itself */
     fun thumb(i: Item, up: Boolean, quiet: Boolean = false) = marked("thumb", i, up, if (quiet) null else if (up) "Thumbs up for ${i.title}" else "Thumbs down for ${i.title}")
     fun remember(i: Item, more: Boolean, quiet: Boolean = false) = marked("memory", i, more, if (quiet) null else if (more) "A memory added to ${i.title}" else "A memory removed from ${i.title}")
-    private fun marked(op: String, i: Item, more: Boolean, words: String?) = tell(op, json("id" to i.id, "more" to more)) { a ->
+    private fun marked(op: String, i: Item, more: Boolean, words: String?) = saved(op, json("id" to i.id, "more" to more), words)
+    /** An answer to which of two songs is better. */
+    fun vote(of: JSONObject, said: String) = saved("vote", of, said)
+    private fun saved(op: String, q: JSONObject, words: String?) = tell(op, q) { a ->
         val wrong = a?.text("error")
         if (wrong != null) notice = wrong else if (a != null && words != null) said = Said(words) { said = null; tell("unmark") { b -> b?.text("error")?.let { notice = it } } }
     }

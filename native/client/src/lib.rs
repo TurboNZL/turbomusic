@@ -14,5 +14,6 @@ pub mod parity;
 pub mod places;
 pub mod past;
 pub mod plays;
+pub mod question;
 pub mod store;
 pub mod times;

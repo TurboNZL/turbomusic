@@ -1,6 +1,7 @@
-//! Likes, dislikes and memories: the only things about a song that an app on this crate changes. They are written the way the web app writes them
+//! Likes, dislikes, answers about two songs, and memories: the only things about a song that an app on this crate changes. They are written the way the web app writes them
 //! (`RateBlock.tsx`, `lib/memories.ts`), so it makes no difference to any other device where one was given:
 //! - a thumb is a new vote on this song alone (`votes`, with `boost`), never a change to an older one; every press is one;
+//! - an answer to "which one is better" is a vote on both songs (`EloQuestions.tsx`);
 //! - a memory counts one up on the song and notes the moment (`memoryLogs`); taking one off counts one down and deletes the newest moment noted.
 //!
 //! The library is worked out anew a moment later, on the thread that follows it. Until then `Marks` knows what was pressed, so that a press shows at once.
@@ -30,7 +31,11 @@ fn again(r: Record, device: &str) -> Record { Record { updated_at: ms().max(r.up
 pub struct Mark { pub thumbs: i32, pub last: i8, pub memories: i32 }
 
 struct Press { n: u64, track: String, thumbs: i32, memories: i32 }
-enum Done { /** its vote */ Thumb(String), /** the moment noted */ More(String), /** the moment that was deleted, if there was one */ Less(Option<String>) }
+enum Done { /** its vote */ Thumb(String), /** the vote, and the other song */ Vote(String, String), /** the moment noted */ More(String), /** the moment that was deleted, if there was one */ Less(Option<String>) }
+
+/// What was taken back: a thumb or a memory of a song, or the answer about two.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Undone { Mark(String), Vote(String, String) }
 
 #[derive(Default)]
 pub struct Marks { waiting: Vec<Press>, last: Option<(String, i8)>, done: Vec<(String, Done)> }
@@ -56,6 +61,14 @@ impl Marks {
         self.did(track, Done::Thumb(vote.id));
         Ok(())
     }
+    /// Which of two songs is better; without a `winner` they are as good as each other.
+    pub fn vote(&mut self, store: &mut Store, made: &AtomicU64, device: &str, a: &str, b: &str, winner: Option<&str>) -> Result<(), String> {
+        let vote = record("votes", new_id(), json!({ "trackAId": a, "trackBId": b, "winnerId": winner, "isEqual": winner.is_none(), "timestamp": ms() }), device);
+        store.write(&vote).map_err(why)?;
+        self.press(made, a, 0, 0);
+        self.did(a, Done::Vote(vote.id, b.into()));
+        Ok(())
+    }
     /// One memory more, or one less (nothing happens when there is none).
     pub fn remember(&mut self, store: &mut Store, made: &AtomicU64, device: &str, track: &str, more: bool) -> Result<(), String> {
         // the whole song is written again with the new number, so it has to be the song as it is now
@@ -70,11 +83,11 @@ impl Marks {
         if let Some(d) = d { self.press(made, track, 0, if more { 1 } else { -1 }); self.did(track, d); }
         Ok(())
     }
-    /// Takes back the last thumb or memory given here, one at a time. Answers the song. The vote of a thumb is deleted, as the web app's Rank page does it.
-    pub fn undo(&mut self, store: &mut Store, made: &AtomicU64, device: &str) -> Result<Option<String>, String> {
+    /// Takes back the last of them given here, one at a time. A vote is deleted, as the web app's Rank page does it.
+    pub fn undo(&mut self, store: &mut Store, made: &AtomicU64, device: &str) -> Result<Option<Undone>, String> {
         let Some((track, d)) = self.done.pop() else { return Ok(None) };
         let r = match &d {
-            Done::Thumb(vote) => store.change(|s| Ok((gone(s, "votes", vote, true, device)?.into_iter().collect(), true))),
+            Done::Thumb(vote) | Done::Vote(vote, _) => store.change(|s| Ok((gone(s, "votes", vote, true, device)?.into_iter().collect(), true))),
             Done::More(_) | Done::Less(_) if !store.whole() => { self.done.push((track, d)); return Err(READING.into()); }
             Done::More(log) => store.change(|s| count(s, &track, device, false, |s| Ok(((), gone(s, "memoryLogs", log, true, device)?)))).map(|x| x.is_some()),
             Done::Less(log) => store.change(|s| count(s, &track, device, true, |s| Ok(((), log.as_ref().map(|id| gone(s, "memoryLogs", id, false, device)).transpose()?.flatten())))).map(|x| x.is_some()),
@@ -83,10 +96,10 @@ impl Marks {
             Err(e) => { self.done.push((track, d)); Err(why(e)) }
             Ok(false) => Ok(None), // the song is gone, or its memories were taken off elsewhere
             Ok(true) => {
-                let (thumbs, memories) = match d { Done::Thumb(_) => (-1, 0), Done::More(_) => (0, -1), Done::Less(_) => (0, 1) };
+                let (thumbs, memories) = match &d { Done::Thumb(_) => (-1, 0), Done::Vote(..) => (0, 0), Done::More(_) => (0, -1), Done::Less(_) => (0, 1) };
                 self.press(made, &track, thumbs, memories);
                 if thumbs != 0 { self.last = None; }
-                Ok(Some(track))
+                Ok(Some(match d { Done::Vote(_, b) => Undone::Vote(track, b), _ => Undone::Mark(track) }))
             }
         }
     }
@@ -140,11 +153,23 @@ mod tests {
         m.arrived(2);
         assert_eq!(m.of("a"), Mark { thumbs: 0, last: -1, memories: 0 });
         // taken back: the votes stay as deleted records, so that every device hears of it
-        assert_eq!(m.undo(&mut s, &n, "me").unwrap().as_deref(), Some("a"));
+        assert_eq!(m.undo(&mut s, &n, "me").unwrap(), Some(Undone::Mark("a".into())));
         assert_eq!((s.rows("votes").len(), m.of("a").thumbs, m.of("a").last), (1, -1, 0));
-        assert_eq!(m.undo(&mut s, &n, "me").unwrap().as_deref(), Some("a"));
+        assert_eq!(m.undo(&mut s, &n, "me").unwrap(), Some(Undone::Mark("a".into())));
         assert_eq!((s.rows("votes").len(), m.undo(&mut s, &n, "me").unwrap()), (0, None));
         assert_eq!((out(&s)[2]["deleted"].clone(), out(&s)[2]["id"].clone()), (json!(true), sent[1]["id"].clone()));
+    }
+    #[test] fn an_answer_is_a_vote_on_both() {
+        let (mut s, mut m, n) = (songs(), Marks::default(), AtomicU64::new(0));
+        m.vote(&mut s, &n, "me", "a", "b", Some("b")).unwrap();
+        m.vote(&mut s, &n, "me", "a", "b", None).unwrap();
+        let data = |i: usize| { let mut d = out(&s)[i]["data"].clone(); assert!(d["timestamp"].take().as_u64().unwrap() > 1_700_000_000_000); d };
+        assert_eq!(data(0), json!({ "trackAId": "a", "trackBId": "b", "winnerId": "b", "isEqual": false, "timestamp": null }));
+        assert_eq!(data(1), json!({ "trackAId": "a", "trackBId": "b", "winnerId": null, "isEqual": true, "timestamp": null }));
+        // no thumb lights up, and the library is worked out again
+        assert_eq!((m.of("a"), n.load(SeqCst)), (Mark::default(), 2));
+        assert_eq!(m.undo(&mut s, &n, "me").unwrap(), Some(Undone::Vote("a".into(), "b".into())));
+        assert_eq!((s.rows("votes").len(), m.of("a")), (1, Mark::default()));
     }
     #[test] fn a_memory_changes_the_number_and_nothing_else() {
         let (mut s, mut m, n) = (songs(), Marks::default(), AtomicU64::new(0));

@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import app.turbomusic.play.Deck
+import app.turbomusic.play.Taste
 import app.turbomusic.ui.App
 import app.turbomusic.ui.Store
 
@@ -29,4 +30,5 @@ class MainActivity : ComponentActivity() {
     private fun follow(intent: Intent) { if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { "CUR1-" in it }?.let { store.offered = it } }
 
     override fun onStart() { super.onStart(); Deck.open(this); store.sync() }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) Taste.stop() }
 }

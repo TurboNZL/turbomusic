@@ -45,14 +45,14 @@ class SoundSource(private val context: Context, private val stream: DataSource, 
     override fun getResponseHeaders(): Map<String, List<String>> = on.responseHeaders
     override fun close() = on.close()
 
-    class Factory(private val context: Context, cache: SimpleCache) : DataSource.Factory {
+    class Factory(private val context: Context, cache: SimpleCache?) : DataSource.Factory {
         private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(20_000)
         private val server = ResolvingDataSource.Factory(http) { spec ->
             val at = Core.get("file", json("id" to spec.uri.lastPathSegment, "stream" to true)) ?: throw IOException("not connected to a server")
             val headers = at.optJSONObject("headers")
             spec.buildUpon().setUri(at.optString("url")).setHttpRequestHeaders(headers?.keys()?.asSequence()?.associateWith { headers.getString(it) }.orEmpty()).build()
         }
-        private val cached = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(server).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        private val cached = if (cache == null) server else CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(server).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         override fun createDataSource(): DataSource = SoundSource(context, cached.createDataSource(), FileDataSource())
     }
     companion object { fun uri(file: String): Uri = Uri.Builder().scheme("turbomusic").authority("sound").appendPath(file).build() }
