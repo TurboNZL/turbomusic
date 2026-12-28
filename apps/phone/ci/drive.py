@@ -135,6 +135,8 @@ after = rows()
 check(f"the song goes as far as the finger and the others close up: {before[:7]} became {after[:7]}", after[:5] == before[1:6] and after[5] == before[0] and evenly())
 check("the handle moves a song and opens nothing", not on_screen("Remove from the queue"))
 back()
+# the album's own head, clear of the search bar
+for _ in range(2): swipe((540, 700), (540, 1700), 400)
 tap("Maren Holt", wait=3); shot("16-artist"); swipe((540, 1700), (540, 500)); shot("17-artist-below")
 for _ in range(4):
     if on_screen("Neon Season"): break

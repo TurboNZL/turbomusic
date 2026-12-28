@@ -9,6 +9,9 @@
 # - Versions are year.month.counter (2026.12.3; the counter restarts each month). The version is inside the binaries and in latest*.yml.
 # - Changes to only documentation, tests, Blood or the native phone app's source build and release nothing. The native desktop app for Linux
 #   (native/desktop) is part of every release: Electron .deb installs that may move are offered it (docs/development/NATIVE_PLAN.md, step 4).
+# - A push whose newest commit says [no release] is only checked (check.yml, native.yml) and releases nothing; the next one without it brings it along.
+#   [skip ci] also skips the checks: only for changes to text.
+# - Every release runs the core's, the layouts' and the parity table's checks itself (job native-linux) and is not published when one fails.
 name: Build
 on:
   push:
@@ -17,7 +20,7 @@ on:
   workflow_dispatch:
 # Releases one at a time, never cancelled half way (two runs would pick the same next version). A newer waiting run replaces an older waiting one.
 concurrency:
-  group: build-release
+  group: build-release${{ contains(github.event.head_commit.message, '[no release]') && '-none' || '' }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -28,6 +31,7 @@ env:
 jobs:
   version:
     name: Pick version
+    if: ${{ !contains(github.event.head_commit.message, '[no release]') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -114,7 +118,7 @@ jobs:
       - name: Test, build and pack
         working-directory: native
         run: |
-          cargo test --locked --profile desktop -p turbomusic-core -p turbomusic-client -p turbomusic-desktop
+          cargo test --locked --profile desktop -p turbomusic-core -p turbomusic-client -p turbomusic-phone -p turbomusic-desktop
           cargo build --locked --profile desktop -p turbomusic-desktop
           [ "$(target/desktop/turbomusic --version | grep -cF "$TM_VERSION")" = 1 ]
           desktop/scripts/pack.sh "$TM_VERSION" deb
