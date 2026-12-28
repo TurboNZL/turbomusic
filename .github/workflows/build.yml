@@ -72,6 +72,11 @@ jobs:
       - name: Build the headless server edition (Linux .deb as a systemd service, and .AppImage)
         if: runner.os == 'Linux'
         run: pnpm --filter @turbomusic/electron run dist:server:linux --publish never
+      - name: Install the server package here, and see the server answer
+        if: runner.os == 'Linux'
+        run: |
+          VERSION='${{ needs.version.outputs.version }}'
+          node --experimental-strip-types --disable-warning=ExperimentalWarning apps/electron/ci/server-deb.mjs "apps/electron/release/server-linux/turbomusic-server-$VERSION.deb" "$VERSION"
       - name: Collect the files that belong on the release
         shell: bash
         run: |

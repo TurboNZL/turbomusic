@@ -174,7 +174,11 @@ export class ServerApp {
     });
     if (!result.ok) { this.set({ phase: 'error', version, message: result.message, ...(result.cancelled ? {} : { command: manualInstallCommand(file) }), file }); return; }
     const now = this.installedVersion();
-    this.set(now === version || now.startsWith(version) ? { phase: 'done', version, message: 'Installed. The server runs as a service; this app connects to it by itself.' } : { phase: 'error', version, message: `dpkg finished, but the installed version is ${now || 'not shown'} rather than ${version}.` });
+    if (now !== version && !now.startsWith(version)) { this.set({ phase: 'error', version, message: `dpkg finished, but the installed version is ${now || 'not shown'} rather than ${version}.` }); return; }
+    this.set({ phase: 'installing', version, message: 'Installed. Waiting for the server to answer…' });
+    const up = await this.settle('start');
+    this.set(up.ok ? { phase: 'done', version, message: 'Installed. The server runs as a service; this app connects to it by itself.' }
+      : { phase: 'error', version, message: `Installed, but the server does not run: the service is ${this.serviceState() || 'in an unknown state'}. See why with:`, command: `journalctl -u ${SERVICE} -n 30` });
   }
 
   /** systemctl returns before a service has finished stopping: wait until systemd and the port agree with what was asked (up to 20 s). */
