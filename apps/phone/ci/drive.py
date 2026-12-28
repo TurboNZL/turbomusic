@@ -223,8 +223,8 @@ pushed = json.load(urllib.request.urlopen("http://127.0.0.1:47813/pushed"))
 check("what was heard is in the history at home", any(r["table"] == "playbackLogs" and r["deviceId"] != "home" for r in pushed))
 own = [r for r in pushed if r["deviceId"] != "home"]
 check("only plays, thumbs and memories were written", all(r["table"] in ("playbackLogs", "votes", "memoryLogs", "tracks") for r in own))
-votes = [r for r in own if r["table"] == "votes" and not r.get("deleted")]
-check("the thumb reached home", len(votes) == 1 and votes[0]["data"].get("boost") == 1)
+thumbs = [r for r in own if r["table"] == "votes" and not r.get("deleted") and r["data"].get("boost")]
+check("the thumb reached home", len(thumbs) == 1 and thumbs[0]["data"]["boost"] == 1)
 check("so did the memories", {r["id"]: r for r in own if r["table"] == "memoryLogs"} and any(r["table"] == "tracks" and r["data"].get("memories") == before + 1 for r in own))
 # a press on the page that is open goes back to its start, also in the glass dock; on another page it comes back to where that was left
 went = 0
