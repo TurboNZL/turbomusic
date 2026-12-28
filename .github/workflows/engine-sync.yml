@@ -21,7 +21,8 @@ permissions:
   actions: write
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[engine-sync]')
+    # a sync starts a release build, so a push that must not release ([no release]) waits for the next one that may
+    if: github.event_name == 'workflow_dispatch' || (!contains(github.event.head_commit.message, '[engine-sync]') && !contains(github.event.head_commit.message, '[no release]'))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
