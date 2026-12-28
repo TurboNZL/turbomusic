@@ -39,7 +39,7 @@ await runs('once more over itself');
 check('the library stayed', sh('sudo cat /var/lib/turbomusic/token') === token);
 
 // a server that cannot start is not called running
-sh("echo 'TURBOMUSIC_DATA_DIR=/proc/nowhere' | sudo tee -a /etc/turbomusic/server.env");
+sh("echo 'TURBOMUSIC_DATA_DIR=/etc/passwd/nowhere' | sudo tee -a /etc/turbomusic/server.env");
 said = install(file);
 check('one that cannot start is not called running', !said.includes('is running') && said.includes('did not start'), said);
 sh("sudo sed -i '/nowhere/d' /etc/turbomusic/server.env");
