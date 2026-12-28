@@ -68,7 +68,7 @@ fn thumbs(t: &Track, m: &Mark) -> Thumbs {
 
 pub fn player(lib: &Library, t: &Track, m: &Mark, app: &Painter) -> Player {
     let go = |kind: &str, id: &str| app.pages.contains(&kind).then(|| act(Deed::Go, json!({ "kind": kind, "id": id })));
-    let faces = [(Feature::PlayerLyrics, Face { id: "lyrics", label: "Lyrics", icon: Icon::MicVocal }), (Feature::PlayerQueue, Face { id: "queue", label: "Queue", icon: Icon::ListMusic })];
+    let faces = [(Feature::PlayerLyrics, Face { id: "lyrics", label: "Lyrics", icon: Icon::MicVocal }), (Feature::PlayerQueue, Face { id: "queue", label: "Queue", icon: Icon::ListOrdered })];
     Player {
         song: Song {
             id: t.id.clone(), title: t.title.clone(), act: t.album_id.as_deref().filter(|a| lib.album(a).is_some()).and_then(|a| go("album", a)),

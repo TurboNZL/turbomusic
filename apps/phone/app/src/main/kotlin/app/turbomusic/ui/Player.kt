@@ -140,7 +140,7 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
             }
         }
         val keys = described(store, s.id)?.optJSONObject("transport") ?: answer("transport", JSONObject(), Unit)?.it
-        if (keys != null) BarKeysOf(keys, desk(store), LIVE, R.drawable.ic_list_music, "Queue", store.queue) { store.queue = !store.queue }
+        if (keys != null) BarKeysOf(keys, desk(store), LIVE, R.drawable.ic_list_ordered, "Queue", store.queue) { store.queue = !store.queue }
     }
 }
 

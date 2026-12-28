@@ -228,6 +228,8 @@ fn layer<R>(ctx: &Context, id: &str, order: Order, r: Rect, f: impl FnOnce(&mut 
 /// a part of the page on its own, for what fades or is cut off
 fn part<R>(ui: &mut Ui, r: Rect, id: impl std::hash::Hash + std::fmt::Debug, f: impl FnOnce(&mut Ui) -> R) -> R { ui.scope_builder(UiBuilder::new().max_rect(r).id_salt(id), f).inner }
 /// how far a spring (damping .7, stiffness 420) that started `t` seconds ago has come
+/// A key as the core describes it, without a ground of its own.
+fn told_key(ui: &Ui, k: &Kit, at: Pos2, size: f32, key: &turbomusic_client::player::Key) -> Response { kit::key(ui, k, at, size, ic::of(key.icon), &key.label, key.on, true) }
 fn came(t: f32) -> f32 { if t <= 0.0 { return 0.0; } let (z, w) = (0.7f32, 420f32.sqrt()); let d = w * (1.0 - z * z).sqrt(); 1.0 - (-z * w * t).exp() * ((d * t).cos() + z * w / d * (d * t).sin()) }
 /// a low window has a shorter equaliser, so that nothing has to be scrolled to
 fn sound_less(r: Rect) -> f32 { (396.0 - r.height()).clamp(0.0, 66.0) }
@@ -1125,29 +1127,29 @@ impl View {
     /// Thumb down, the rating, thumb up; and the memories, over them in the same width or beside them.
     fn rate(&mut self, ui: &mut Ui, app: &mut App, k: &Kit, id: &str, at: Pos2, big: f32, beside: bool) {
         let lib = app.lib.clone();
-        let Some(t) = lib.track(id) else { return };
+        let (Some(t), Some(d)) = (lib.track(id), app.described(id).map(|d| d.thumbs)) else { return };
         let m = app.mark(id);
         let half = BLOCK / 2.0 * big;
         let (thumbs, counter) = if beside { (at - vec2(half + 14.0 * big, 0.0), at + vec2(half + 14.0 * big, 0.0)) } else { (at + vec2(0.0, 15.0), at - vec2(0.0, 15.0)) };
         let end = half - 15.0 * big;
-        for (x, icon, label, up, ink) in [(-end, ic::THUMB_DOWN, "Thumbs down", false, self.k.p.bad), (end, ic::THUMB_UP, "Thumbs up", true, self.k.p.good)] {
-            let on = m.last == if up { 1 } else { -1 };
+        for (x, key, up, ink) in [(-end, &d.down, false, self.k.p.bad), (end, &d.up, true, self.k.p.good)] {
+            let on = key.on;
             // what is on is filled
-            let icon = if !on { icon } else if up { ic::THUMB_UP_ON } else { ic::THUMB_DOWN_ON };
+            let icon = if !on { ic::of(key.icon) } else if up { ic::THUMB_UP_ON } else { ic::THUMB_DOWN_ON };
             let mut k = k.clone();
             if on { k.p.accent = ink; }
             // each press gives a little jump
             let jump = kit::spring(ui.ctx(), Id::unique(("thumb", up, beside)), if on { m.thumbs as f32 } else { 0.0 }, (0.35, 500.0));
-            let q = kit::key(ui, &k, thumbs + vec2(x, -(jump.v * 0.12).clamp(-3.0, 3.0)), 30.0 * big, icon, label, on, true);
-            if q.clicked() { app.thumb(id, up); }
+            let q = kit::key(ui, &k, thumbs + vec2(x, -(jump.v * 0.12).clamp(-3.0, 3.0)), 30.0 * big, icon, &key.label, on, true);
+            if q.clicked() { app.press(key); }
         }
         // the badge has one size everywhere; its colours are the app's own on any background
         kit::badge(ui.painter(), &self.k, thumbs.x + kit::BADGE / 2.0, thumbs.y, &pages::badge(t), false, m.thumbs);
-        let n = app.memories(id);
-        ui.add_enabled_ui(n > 0, |ui| if kit::key(ui, k, counter - vec2(end, 0.0), 28.0 * big, ic::MINUS, "Remove a memory", false, true).clicked() { app.remember(id, -1); });
-        let r = kit::text(ui.painter(), counter, Align2::CENTER_CENTER, &n.to_string(), 13.0 * big, 650.0, k.p.fg, 60.0);
-        ui.interact(r.expand(6.0), Id::unique(("memories", beside)), Sense::hover()).on_hover_text("Memories").widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, if n == 1 { "1 memory".into() } else { format!("{n} memories") }));
-        if kit::key(ui, k, counter + vec2(end, 0.0), 28.0 * big, ic::PLUS, "Add a memory", false, true).clicked() { app.remember(id, 1); }
+        let n = &d.memories;
+        ui.add_enabled_ui(n.less.enabled, |ui| if told_key(ui, k, counter - vec2(end, 0.0), 28.0 * big, &n.less).clicked() { app.press(&n.less); });
+        let r = kit::text(ui.painter(), counter, Align2::CENTER_CENTER, &n.count.to_string(), 13.0 * big, 650.0, k.p.fg, 60.0);
+        ui.interact(r.expand(6.0), Id::unique(("memories", beside)), Sense::hover()).on_hover_text("Memories").widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &n.said));
+        if told_key(ui, k, counter + vec2(end, 0.0), 28.0 * big, &n.more).clicked() { app.press(&n.more); }
     }
     fn mute(ctx: &Context, app: &mut App) {
         let was = Id::unique("loud before");
@@ -1157,6 +1159,7 @@ impl View {
 
     fn bar(&mut self, ctx: &Context, app: &mut App, glass: &mut Glass, all: Rect, h: &Heard, now: f64) {
         let Some(t) = app.current().cloned() else { return };
+        let Some(d) = app.described(&t.id) else { return };
         let k = self.k.clone();
         let r = Rect::from_min_size(pos2(all.left() + EDGE, all.bottom() - EDGE - dock::HIGH - 8.0 - BAR + (1.0 - self.up) * 40.0), vec2(all.width() - EDGE * 2.0, BAR));
         let seen = std::mem::replace(&mut glass.dim, 0.0);
@@ -1202,10 +1205,11 @@ impl View {
             let mid = if r.center().x > lo + 130.0 && r.center().x < hi - 130.0 { r.center().x } else { (lo + hi) / 2.0 };
             let half = (mid - lo).min(hi - mid).min(290.0);
             let up = y - 12.0;
-            if kit::key(ui, &k, pos2(mid - 52.0, up), 40.0, ic::BACK, "Previous", false, true).clicked() { app.back(); }
-            let on = app.playing();
-            if kit::key(ui, &k, pos2(mid, up), 44.0, if on { ic::PAUSE } else { ic::PLAY }, if on { "Pause" } else { "Play" }, true, false).clicked() { app.toggle(); }
-            if kit::key(ui, &k, pos2(mid + 52.0, up), 40.0, ic::NEXT, "Next", false, true).clicked() { app.skip(); }
+            let keys = &d.transport;
+            if told_key(ui, &k, pos2(mid - 52.0, up), 40.0, &keys.back).clicked() { app.press(&keys.back); }
+            let toggle = if app.playing() { &keys.toggle.pause } else { &keys.toggle.play };
+            if kit::key(ui, &k, pos2(mid, up), 44.0, ic::of(toggle.icon), &toggle.label, true, false).clicked() { app.press(toggle); }
+            if told_key(ui, &k, pos2(mid + 52.0, up), 40.0, &keys.next).clicked() { app.press(&keys.next); }
             let y = r.bottom() - 18.0;
             let long = if app.over { 0.0 } else { h.length };
             // a moment after letting go the player still says the old place
@@ -1215,7 +1219,7 @@ impl View {
             kit::text(ui.painter(), pos2(t.left() - 18.0, y), Align2::RIGHT_CENTER, &clock(at as f64 * long), 12.0, 500.0, k.p.muted, 50.0);
             kit::text(ui.painter(), pos2(t.right() + 18.0, y), Align2::LEFT_CENTER, &if h.loading && !app.over { "…".into() } else { clock(long) }, 12.0, 500.0, k.p.muted, 50.0);
             ui.add_enabled_ui(long > 0.0, |ui| {
-                if let Some(s) = kit::slider(ui, &k, glass, t, Id::unique("seek"), at, "Place in the song", &|v| format!("{} of {}", clock(v as f64 * long), clock(long)), if long > 0.0 { (5.0 / long) as f32 } else { 0.05 }, false) {
+                if let Some(s) = kit::slider(ui, &k, glass, t, Id::unique("seek"), at, d.seek.label, &|v| format!("{} of {}", clock(v as f64 * long), clock(long)), if long > 0.0 { (5.0 / long) as f32 } else { 0.05 }, false) {
                     if s.done { app.seek(s.value as f64 * long); self.scrub = Some((s.value, now)); } else { self.scrub = Some((s.value, 0.0)); }
                 }
             });

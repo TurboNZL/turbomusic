@@ -106,6 +106,7 @@ impl View {
         if let Some(c) = &t.cover { app.covers.get(c, crate::covers::SMALL, now); }
         let patches = self.full.patches(ctx, app, t.cover.as_deref(), now, contrast);
         let k = self.tinted(&patches);
+        let Some(d) = app.described(&t.id) else { return };
         let words = if self.full.side == Some(Half::Words) { app.words(now, h) } else { None };
         // a song without words has the cover in the middle, and says so under it
         let note = match words.as_deref() { Some(Words::Missing) => "No lyrics were found for this song", Some(Words::Instrumental) => "Instrumental", _ => "" };
@@ -182,7 +183,7 @@ impl View {
             let at = self.scrub.map_or(if song > 0.0 { (h.pos / song) as f32 } else { 0.0 }, |s| s.0).clamp(0.0, 1.0);
             let bar = Rect::from_center_size(line, vec2(long, 22.0));
             ui.add_enabled_ui(song > 0.0, |ui| {
-                if let Some(s) = kit::thin(ui, &k, bar, Id::unique("seek here"), at, "Place in the song", &|v| format!("{} of {}", clock(v as f64 * song), clock(song)), if song > 0.0 { (5.0 / song) as f32 } else { 0.05 }) {
+                if let Some(s) = kit::thin(ui, &k, bar, Id::unique("seek here"), at, d.seek.label, &|v| format!("{} of {}", clock(v as f64 * song), clock(song)), if song > 0.0 { (5.0 / song) as f32 } else { 0.05 }) {
                     if s.done { app.seek(s.value as f64 * song); self.scrub = Some((s.value, now)); self.full.hand = None; } else { self.scrub = Some((s.value, 0.0)); }
                 }
             });
@@ -191,13 +192,13 @@ impl View {
             kit::text(p, pos2(bar.right(), line.y + 17.0 * big), Align2::RIGHT_CENTER, &if h.loading && !app.over { "…".into() } else { format!("−{}", clock((1.0 - at as f64) * song)) }, 12.0 * big, 500.0, k.p.muted, 90.0);
 
             let y = line.y + 56.0 * big;
-            let bare = |ui: &Ui, x: f32, size: f32, icon: &str, label: &str, strong: bool| { let mut k = k.clone(); if strong { k.p.muted = k.p.fg; } kit::key(ui, &k, pos2(line.x + x, y), size * big, icon, label, false, true) };
+            let bare = |ui: &Ui, x: f32, size: f32, icon: &'static str, label: &str, strong: bool| { let mut k = k.clone(); if strong { k.p.muted = k.p.fg; } kit::key(ui, &k, pos2(line.x + x, y), size * big, icon, label, false, true) };
             let end = (long / 2.0 - 18.0).min(150.0 * big);
             if app.line.state.active.len() > 1 && bare(ui, -end, 42.0, ic::SHUFFLE, "Shuffle the rest of this lineup", false).clicked() { let n = app.line.state.active.len(); app.mix(Part::List, 0, n); self.drags += 1; }
-            if bare(ui, -66.0 * big, 52.0, ic::BACK, "Previous", true).clicked() { app.back(); }
-            let on = app.playing();
-            if bare(ui, 0.0, 64.0, if on { ic::PAUSE } else { ic::PLAY }, if on { "Pause" } else { "Play" }, true).clicked() { app.toggle(); }
-            if bare(ui, 66.0 * big, 52.0, ic::NEXT, "Next", true).clicked() { app.skip(); }
+            let keys = &d.transport;
+            for (x, size, key) in [(-66.0 * big, 52.0, &keys.back), (0.0, 64.0, if app.playing() { &keys.toggle.pause } else { &keys.toggle.play }), (66.0 * big, 52.0, &keys.next)] {
+                if bare(ui, x, size, ic::of(key.icon), &key.label, true).clicked() { app.press(key); }
+            }
             if let Some(a) = &t.album_id && bare(ui, end, 42.0, ic::DISC, "Go to album", false).clicked() { self.act(ctx, app, Act::Open(a.clone())); }
 
             self.rate(ui, app, &k, &t.id, pos2(line.x, y + 50.0 * big), big.min(1.2), true);
@@ -214,7 +215,8 @@ impl View {
             // it stretches a little on its way
             let long = (at.v.abs() * 0.012).min(12.0);
             if any > 0.0 { kit::fill(ui.painter(), Rect::from_center_size(pos2(at.x, low.center().y), vec2(36.0 + long, 36.0 - long * 0.3)), 18.0, see(k.p.fg, 0.92 * any)); }
-            for (x, icon, label, what) in [(low.left() + 22.0, ic::LYRICS, "Lyrics", Half::Words), (low.right() - 22.0, ic::LIST, "Queue", Half::Queue)] {
+            for (n, face) in d.faces.options.iter().enumerate() {
+                let (x, icon, label, what) = (if n == 0 { low.left() + 22.0 } else { low.right() - 22.0 }, ic::of(face.icon), face.label, if face.id == "lyrics" { Half::Words } else { Half::Queue });
                 let on = self.full.side == Some(what);
                 let r = Rect::from_center_size(pos2(x, low.center().y), Vec2::splat(36.0));
                 let q = kit::named(ui, r, Id::unique(("half", label)), label, Some(on), Sense::click());

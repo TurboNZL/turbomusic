@@ -8,6 +8,8 @@ use crate::update::{self, Updates};
 use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
+use turbomusic_client::menus::Deed;
+use turbomusic_client::player as described;
 use turbomusic_client::marks::{self, Mark, Marks, Undone};
 use turbomusic_client::question::Question;
 use turbomusic_client::home::{self, Section};
@@ -449,6 +451,19 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     pub fn clear(&mut self, p: Part, from: usize, count: usize) { self.line.clear(p, from, count); self.prepare(); }
     pub fn jump(&mut self, p: Part, i: usize) { let rules = self.rules.clone(); if self.line.jump(&rules, p, i) && let Some(id) = self.line.state.current_id.clone() { self.left(true); self.begin(&id); } }
     pub fn mix(&mut self, p: Part, from: usize, count: usize) { let (rules, mut dice) = (self.rules.clone(), self.dice); self.line.mix(&rules, p, from, count, &mut || roll(&mut dice)); self.dice = dice; self.prepare(); }
+
+    /// What the core says of the player of this song: its keys, their words and what they do.
+    pub fn described(&self, id: &str) -> Option<described::Player> { Some(described::player(&self.lib, self.lib.track(id)?, &self.mark(id), &DESKTOP)) }
+    /// Does what a key of the player asks for.
+    pub fn press(&mut self, key: &described::Key) {
+        let id = key.act.of["id"].as_str().unwrap_or("").to_owned();
+        match key.act.act {
+            Deed::Previous => self.back(), Deed::Toggle => self.toggle(), Deed::Next => self.skip(),
+            Deed::ThumbUp => self.thumb(&id, true), Deed::ThumbDown => self.thumb(&id, false),
+            Deed::Remember => self.remember(&id, 1), Deed::Forget => self.remember(&id, -1),
+            _ => {}
+        }
+    }
 
     // ---- thumbs and memories
     pub fn mark(&self, id: &str) -> Mark { self.marks.of(id) }

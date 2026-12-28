@@ -12,7 +12,7 @@ pub const QUIET: &str = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4
 pub const SETTINGS: &str = "M20 7h-9|M14 17H5|M20 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0z|M10 7a3 3 0 1 1-6 0a3 3 0 1 1 6 0z";
 pub const VOLUME: &str = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z|M16 9a5 5 0 0 1 0 6|M19.364 18.364a9 9 0 0 0 0-12.728";
 pub const MUTED: &str = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z|M22 9 16 15|M16 9 22 15";
-pub const QUEUE: &str = "M21 15V6|M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z|M12 12H3|M16 6H3|M12 18H3";
+pub const QUEUE: &str = "M10 12h11|M10 18h11|M10 6h11|M4 10h2|M4 6h1v4|M6 18H4c0-1 2-2 2-3s-1-1.5-2-1";
 pub const SOUND: &str = "M4 21V14|M4 10V3|M12 21V12|M12 8V3|M20 21V16|M20 12V3|M2 14H6|M10 8H14|M18 16H22";
 pub const SEARCH: &str = "M19 11a8 8 0 1 1-16 0a8 8 0 1 1 16 0z|m21 21-4.3-4.3";
 pub const CLOSE: &str = "M18 6 6 18|m6 6 12 12";
@@ -28,8 +28,7 @@ pub const PLAY_NEXT: &str = "M16 12H3|M16 18H3|M10 6H3|M21 18V8a2 2 0 0 0-2-2h-5
 pub const PLAY_LAST: &str = "M16 12H3|M16 6H3|M10 18H3|M21 6v10a2 2 0 0 1-2 2h-5|m16 16-2 2 2 2";
 pub const REMOVE: &str = "M3 6h18|M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6|M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2|M10 11V17|M14 11V17";
 pub const SONGS: &str = "M9 18V5l12-2v13|M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z|M21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z";
-pub const LYRICS: &str = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z|M8 12a2 2 0 0 0 2-2V8H8|M14 12a2 2 0 0 0 2-2V8h-2";
-pub const LIST: &str = "M3 12h.01|M3 18h.01|M3 6h.01|M8 12h13|M8 18h13|M8 6h13";
+pub const LYRICS: &str = "m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12|M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5|M11 7a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z";
 pub const THUMB_UP: &str = "M7 10v12|M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z";
 pub const THUMB_UP_ON: &str = "#M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z";
 pub const THUMB_DOWN: &str = "M17 14V2|M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z";
@@ -183,7 +182,7 @@ mod tests {
             assert!((whole - parts).abs() < 0.05 && whole > 100.0, "{whole} {parts}");
         }
     }
-    const ALL: [&str; 30] = [THUMB_UP, THUMB_DOWN, PLUS, MINUS, LIBRARY, QUIET, SETTINGS, SONGS, LYRICS, LIST, PLAY, PAUSE, NEXT, BACK, VOLUME, MUTED, QUEUE, SOUND, SEARCH, CLOSE, LEFT, SHUFFLE, MORE, SORT, CHECK, GRIP, PLAY_NEXT, PLAY_LAST, REMOVE, DISC];
+    const ALL: [&str; 30] = [THUMB_UP, THUMB_DOWN, PLUS, MINUS, LIBRARY, QUIET, SETTINGS, SONGS, LYRICS, LIST_MUSIC, PLAY, PAUSE, NEXT, BACK, VOLUME, MUTED, QUEUE, SOUND, SEARCH, CLOSE, LEFT, SHUFFLE, MORE, SORT, CHECK, GRIP, PLAY_NEXT, PLAY_LAST, REMOVE, DISC];
     /// How far what is drawn strays from the icon's own lines, beyond their thickness and soft edge, in points, at the worst of many places.
     fn strays(icon: &str, side: f32) -> (f32, String) {
         let ctx = egui::Context::default();

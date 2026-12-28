@@ -121,11 +121,11 @@ adb("shell", "dumpsys", "gfxinfo", APP, "reset"); was = find("Recently played")[
 swipe((270, 900), (270, 600), 900); went = was - find("Recently played")[1]
 print(f"note a finger that moved 300 moved Home {went}", flush=True)
 print("\n".join("note " + l.strip() for l in adb("shell", "dumpsys", "gfxinfo", APP).decode(errors="replace").splitlines() if re.search(r"Total frames|Janky frames|percentile|Number", l)), flush=True)
-def down_to(label, tries=14):
+def down_to(label, low=800, tries=14):
     """Scrolls until the words are well in view, clear of the dock."""
     for _ in range(tries):
         at = next((middle(n) for n in nodes() if label in says(n)), None)
-        if at and at[1] < 800: return
+        if at and at[1] < low: return
         swipe((270, 850), (270, 500), 500)
     shot("missing"); print([says(n) for n in nodes() if any(says(n))]); sys.exit(f"Home never came to {label!r}")
 down_to("Another question"); shot("03-home-question")
@@ -137,7 +137,7 @@ tap("Another question"); other = two(); check("another question brings two other
 at = next(middle(n) for n in nodes() if n.get("text") == "This one"); press(at); time.sleep(1); shot("03-home-answered"); time.sleep(5)
 check("the answer reaches the server as a vote", any(not r["deleted"] and r["data"].get("winnerId") for r in votes()))
 check("and the next two come", len(two()) == 2 and two() != other)
-down_to("How it was made"); tap("How it was made"); shot("03-home-note")
+down_to("How it was made", 1040); tap("How it was made"); shot("03-home-note")
 for _ in range(8): swipe((270, 350), (270, 1000))
 screen(False)
 tap("Library", wait=3); shot("04-albums")
