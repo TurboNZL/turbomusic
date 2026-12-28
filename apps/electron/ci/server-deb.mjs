@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { ServerApp } from '../src/serverApp.ts';
 
 const [file, version, before] = [resolve(process.argv[2]), process.argv[3], process.argv[4]];
-const sh = (c) => { try { return execFileSync('bash', ['-c', `${c} 2>&1`], { encoding: 'utf8' }).trim(); } catch (e) { return `${e.stdout ?? ''}`.trim(); } };
+const sh = (c) => { try { return execFileSync('bash', ['-c', `{ ${c}\n} 2>&1`], { encoding: 'utf8' }).trim(); } catch (e) { return `${e.stdout ?? ''}`.trim(); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const check = (what, ok, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ` | ${more}`}`); if (!ok) bad++; };
