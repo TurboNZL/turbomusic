@@ -1,7 +1,7 @@
 {
   "engine": {
     "repo": "TurboNZL/turboengine",
-    "ref": "2dde7db"
+    "ref": "6a78327"
   },
   "modules": [
     "release-pipeline",
