@@ -11,6 +11,7 @@ use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::marks::{self, Mark, Marks};
 use turbomusic_client::home::{self, Section};
 use turbomusic_client::pages::{self, Out, Shown};
+use turbomusic_client::past::{self, Past};
 use turbomusic_client::parity::DESKTOP;
 use turbomusic_client::plays::{self, Play};
 use turbomusic_client::net::{self, Client, Server};
@@ -21,6 +22,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::Arc;
+use turbomusic_core::library::listens::Matcher;
 use turbomusic_core::library::{Library, Tables, filters, sort};
 use turbomusic_client::lineup::Lineup;
 pub use turbomusic_client::lineup::Part;
@@ -95,6 +97,7 @@ pub struct App {
     book: Book, dice: u64,
     /// goes up whenever the library changes
     pub version: u64,
+    past: Past, /** goes up whenever the listening history was read */ pub pasts: u64,
 }
 
 impl App {
@@ -112,7 +115,7 @@ impl App {
         player.bands(set.bands);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, play: None, noted: (0.0, false), unwritten: Vec::new() };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, past: Past::default(), pasts: 0, play: None, noted: (0.0, false), unwritten: Vec::new() };
         me.connect(me.set.server.clone());
         // what was taken over is ours from now on
         if keep && !Settings::file().exists() { me.set.write(); }
@@ -137,6 +140,7 @@ impl App {
         (self.status, self.reading) = (String::new(), false);
         if me > 1 { times::again(); }
         self.ready = false;
+        self.past = Past::default();
         self.set.server = server.clone();
         let Some(s) = server else {
             // the demo is kept like any other library, only not on the disk
@@ -153,7 +157,7 @@ impl App {
         let _ = std::thread::Builder::new().name("library".into()).stack_size(8 << 20).spawn(move || follow::follow(s, file, &reins, &|n| { let _ = tx.send((me, n)); wake(); }));
     }
     fn read_demo(&mut self) {
-        if let Some((lib, rules)) = self.store.as_ref().and_then(follow::library) { self.take(lib, rules); self.marks.arrived(self.link.made.load(Relaxed)); }
+        if let Some((lib, rules)) = self.store.as_ref().and_then(follow::library) { let m = Matcher::of(&lib); self.take(lib, rules); if let Some(s) = &self.store { self.past = Past::read(s, &m, marks::ms() as f64); self.pasts += 1; } self.marks.arrived(self.link.made.load(Relaxed)); }
     }
     /// Reads everything from the server once more.
     pub fn read_again(&self) { self.link.again.store(true, Relaxed); }
@@ -262,6 +266,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
             match n.1 {
                 News::Library(lib, rules, made) => { self.take(*lib, rules); self.marks.arrived(made); self.prepare(); }
                 News::Status(s, reading) => (self.status, self.reading) = (upper(&s), reading),
+                News::Past(p) => { self.past = p; self.pasts += 1; }
                 News::Waiting(n) => self.waiting = n,
             }
         }
@@ -340,7 +345,8 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     /// What Home shows, as the core has it.
     pub fn home(&self) -> Vec<Section> {
         let plays = self.store.as_ref().map(|s| s.plays(300)).or_else(|| Store::open(&self.file).ok().map(|s| s.plays(300))).unwrap_or_default();
-        home::home(&self.tells(), &plays, self.line.state.current_id.as_deref(), self.ready && !self.reading, DESKTOP.layout.home)
+        let now = marks::ms() as f64;
+        home::home(&self.tells(), &home::Around { plays: &plays, here: self.line.state.current_id.as_deref(), settled: self.ready && !self.reading, past: &self.past, now, today: past::here(now) }, DESKTOP.layout.home)
     }
     /// Goes on with a song that was left in the middle. Its album goes on from there.
     pub fn resume(&mut self, id: &str, at: f64) {

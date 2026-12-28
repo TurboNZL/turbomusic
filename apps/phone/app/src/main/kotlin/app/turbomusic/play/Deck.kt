@@ -59,8 +59,10 @@ object Deck {
     fun open(context: Context) {
         this.context = context.applicationContext
         if (controller == null) connect { }
-        if (now == null) work.execute { val w = Core.get("window"); main.post { if (now == null) w?.let(::first) } }
+        remember()
     }
+    /** The song that was on last, in the player bar. Before the library is here the core knows no song, so it is asked again then. */
+    fun remember() { if (now == null) work.execute { val w = Core.get("window"); main.post { if (now == null) w?.let(::first) } } }
     private fun first(w: JSONObject) { now = w.list("items").optJSONObject(w.optInt("at"))?.let(::song) }
 
     private fun connect(then: () -> Unit) {

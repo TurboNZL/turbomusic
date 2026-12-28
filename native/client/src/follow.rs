@@ -2,19 +2,21 @@
 //! The reasons are in docs/development/NATIVE_PLAN.md ("What worked here and belongs in the phone and desktop apps").
 
 use crate::net::{Client, Server};
+use crate::past::Past;
 use crate::store::Store;
 use crate::times;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::{Relaxed, SeqCst}};
 use std::time::{Duration, Instant};
+use turbomusic_core::library::listens::Matcher;
 use turbomusic_core::library::{Library, Tables};
 use turbomusic_core::queue::Rule;
 use turbomusic_core::sync::{self, Record};
 
 /// `Status`: what to say ("" when all is well), and whether the library is still being read for the first time.
 /// `Library` also says how many of the changes made here (`Reins::made`) are in it.
-pub enum News { Library(Box<Library>, Vec<Rule>, u64), Status(String, bool), /** how many changes wait to be sent */ Waiting(usize) }
+pub enum News { Library(Box<Library>, Vec<Rule>, u64), Status(String, bool), /** the listening history, which comes after the library it was read for */ Past(Past), /** how many changes wait to be sent */ Waiting(usize) }
 
 /// How a running `follow` is spoken to.
 #[derive(Default)]
@@ -96,7 +98,11 @@ fn keep_up(server: Server, file: PathBuf, reins: &Reins, send: &dyn Fn(News), se
             let hidden = l.albums.iter().filter(|a| a.hidden()).count();
             times::note(format!("  {} albums ({} hidden by you), {} songs ({} on no album, {} without a sound file), {} pre-releases kept out of the lists", n(l.albums.len()), n(hidden), n(l.tracks().count()), n(l.singles().count()), n(l.tracks().filter(|t| t.file.is_none()).count()), n(l.pre_releases().count())));
         }
-        if on() { send(News::Library(Box::new(made.0), made.1, made_here)); }
+        if on() {
+            let m = Matcher::of(&made.0);
+            send(News::Library(Box::new(made.0), made.1, made_here));
+            send(News::Past(Past::read(store, &m, crate::marks::ms() as f64)));
+        }
         read + built
     };
     let had = store.count();

@@ -17,18 +17,18 @@ impl Layout {
     pub fn misses(&self, f: Feature) -> bool { self.left.iter().any(|l| l.0 == f && l.1.is_none()) }
 }
 
-const HOME: &[Slot] = &[("page", &[HomeResume, HomeRecent, HomeAdded, HomeEmpty])];
 
 pub const PHONE: Layout = Layout {
-    home: HOME,
+    home: &[("page", &[HomeResume, HomeRecent, HomeSomethingNew, HomeRediscover, HomeOnThisDay, HomeAdded, HomeNotes, HomeEmpty])],
     player: &[("top", &[PlayerClose, PlayerMenu]), ("middle", &[PlayerCover]), ("name", &[PlayerName, PlayerAlbum, PlayerArtist, PlayerThumbs, PlayerMemories]), ("controls", &[PlayerSeek, PlayerPrevious, PlayerPlay, PlayerNext]), ("foot", &[PlayerLyrics, PlayerQueue]), ("menu", &[PlayerLyricsTiming]), ("queue", &[PlayerShuffleRest])],
-    left: &[(HomeSomethingNew, None), (HomeRediscover, None), (HomeOnThisDay, None), (HomeLastDays, None), (HomeRecap, None), (HomeQuestion, None), (HomeDiscover, None), (HomeNotes, None),
+    left: &[(HomeLastDays, None), (HomeRecap, None), (HomeQuestion, None), (HomeDiscover, None),
         (PlayerVolume, Some("the phone has keys for it")), (PlayerDevice, None), (PlayerCrossfade, None), (PlayerEqualiser, None)],
 };
 pub const DESKTOP: Layout = Layout {
-    home: HOME,
+    // left and right stand beside each other when the window is wide enough
+    home: &[("top", &[HomeResume]), ("middle", &[HomeRecent]), ("left", &[HomeRediscover]), ("right", &[HomeSomethingNew, HomeOnThisDay, HomeNotes]), ("end", &[HomeAdded, HomeEmpty])],
     player: &[("top", &[PlayerClose, PlayerVolume]), ("middle", &[PlayerCover]), ("name", &[PlayerName]), ("controls", &[PlayerSeek, PlayerShuffleRest, PlayerPrevious, PlayerPlay, PlayerNext, PlayerAlbum]), ("marks", &[PlayerThumbs, PlayerMemories]), ("foot", &[PlayerLyrics, PlayerQueue]), ("sound sheet of the player bar", &[PlayerCrossfade, PlayerEqualiser])],
-    left: &[(HomeSomethingNew, None), (HomeRediscover, None), (HomeOnThisDay, None), (HomeLastDays, None), (HomeRecap, None), (HomeQuestion, None), (HomeDiscover, None), (HomeNotes, None),
+    left: &[(HomeLastDays, None), (HomeRecap, None), (HomeQuestion, None), (HomeDiscover, None),
         (PlayerMenu, None), (PlayerArtist, None), (PlayerLyricsTiming, None), (PlayerDevice, None)],
 };
 

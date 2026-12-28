@@ -3,5 +3,5 @@ package app.turbomusic.core
 
 enum class Icon { House, Library, Disc3, Disc, User, Music, Clock, ListMusic, ListOrdered, Settings, Play, Shuffle, ListEnd, ListStart, ArrowDownToLine, Trash2, ThumbsUp, ThumbsDown, Plus, Minus, Info, ExternalLink, X, Timer, Brain }
 enum class Deed { Play, Shuffle, PlayLast, PlayNext, Keep, Drop, ThumbUp, ThumbDown, Remember, Forget, Go, Info, Web, Unqueue, Timing, Resume }
-enum class Part { Resume, Shelf, Blank }
+enum class Part { Resume, Shelf, Rows, Mix, Note, Blank }
 enum class Shape { Switch, Counter, Group }

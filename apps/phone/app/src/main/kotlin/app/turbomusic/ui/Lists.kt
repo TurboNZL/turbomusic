@@ -1,7 +1,12 @@
 // Home, the Library and what a search finds.
 package app.turbomusic.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -17,6 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,8 +47,8 @@ import turbonzl.kit.*
 fun ToTop(store: Store, top: suspend () -> Unit) { val first = remember { store.tops }; LaunchedEffect(store.tops) { if (store.tops != first) top() } }
 
 /** One part of a page, as the core describes it (`home.rs`). */
-private class Section(val id: String, val part: Part, val title: String, val icon: Icon?, val rows: List<Item>, val label: String, val share: Float, val quiet: Boolean, val act: JSONObject?)
-private fun section(o: JSONObject) = Section(o.optString("id"), Part.valueOf(o.optString("part")), o.optString("title"), o.text("icon")?.let(Icon::valueOf), o.items("rows"), o.optString("label"), o.optDouble("share", 0.0).toFloat(), o.optBoolean("quiet"), o.optJSONObject("act")?.optJSONObject("of"))
+private class Section(val id: String, val part: Part, val title: String, val icon: Icon?, val rows: List<Item>, val label: String, val text: String, val quiet: Boolean, val act: JSONObject?)
+private fun section(o: JSONObject) = Section(o.optString("id"), Part.valueOf(o.optString("part")), o.optString("title"), o.text("icon")?.let(Icon::valueOf), o.items("rows"), o.optString("label"), o.optString("text"), o.optBoolean("quiet"), o.optJSONObject("act")?.optJSONObject("of"))
 
 /** What is on it, in which order and with which words is the core's; this only draws it. */
 @Composable
@@ -45,28 +58,76 @@ fun Home(store: Store, room: PaddingValues) {
     ToTop(store) { state.animateScrollToItem(0) }
     val all = remember(a) { a?.list("sections")?.each(::section).orEmpty() }.filter { !it.quiet || !Deck.playing }
     StaysAtStart(state, listOf(store.status.text.isNotEmpty()) + all.map { it.id })
-    LazyColumn(Modifier.fillMaxSize(), state, room) {
+    LazyColumn(Modifier.fillMaxSize(), state, room, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // nothing is said while all is well
         if (store.status.text.isNotEmpty()) item("status") { Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { if (store.status.reading) Loading(Modifier.size(24.dp)) else Glyph(R.drawable.ic_cloud_off, null, Modifier.size(20.dp), LocalPalette.current.muted); Small(store.status.text) } }
         for (s in all) item(s.id) { when (s.part) {
-            Part.Resume -> s.rows.firstOrNull()?.let { Resume(it, s) }
-            Part.Shelf -> Shelf(store, s.title, s.rows)
+            Part.Resume -> s.rows.firstOrNull()?.let { Resume(it, s, Modifier.animateItem()) }
+            Part.Shelf -> Box(Modifier.animateItem()) { Shelf(store, s.title, s.rows) }
+            Part.Rows -> Column(Modifier.animateItem().padding(bottom = 10.dp)) { Title(s.title); for (i in s.rows) ListRow(store, i, from = s.act) }
+            Part.Mix -> Mix(s, Modifier.animateItem().padding(bottom = 10.dp))
+            Part.Note -> s.rows.firstOrNull()?.let { FromNote(it, s, Modifier.animateItem()) }
             Part.Blank -> Blank((s.icon ?: Icon.Disc3).drawable, s.title)
         } }
     }
 }
 
-/** Where you were: one press goes on from there, with its album. */
+/** Where you were, in the colours of its cover: one press anywhere on it goes on from there, with its album. */
 @Composable
-private fun Resume(i: Item, s: Section) = Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 18.dp))).clickable(onClickLabel = s.label) { s.act?.let { Deck.run("resume", JSONObject(it.toString())) } }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-    Cover(i, 84.dp)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(s.title, style = MaterialTheme.typography.labelMedium, color = LocalPalette.current.accent)
-        Text(i.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(i.artist, style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Along(s.share, Modifier.padding(top = 4.dp))
+private fun Resume(i: Item, s: Section, modifier: Modifier) {
+    val own = mood(i.cover).inks.distinct()
+    val ink = List(3) { animateColorAsState(own.getOrElse(it) { own.last() }, tween(400), label = "ink").value }
+    val source = remember { MutableInteractionSource() }
+    val round = maxOf(LocalLook.current.card, 4.dp) * 1.2f
+    val dark = Color(0xFF1B0F1C)
+    Column(modifier.fillMaxWidth().squeeze(source, 0.985f).clip(RoundedCornerShape(round)).drawBehind {
+        // the first colour lies over the middle, the others come in from two corners
+        drawRect(ink[0])
+        val far = 0.95f * maxOf(size.width, size.height)
+        for ((at, c) in listOf(Offset.Zero to ink[1], Offset(size.width, size.height) to ink[2])) drawRect(Brush.radialGradient(*List(7) { val t = 1 - it / 6f; it / 6f to c.copy(alpha = t * t * (3 - 2 * t)) }.toTypedArray(), center = at, radius = far))
+    }.clickable(source, LocalIndication.current, onClickLabel = s.label) { s.act?.let { Deck.run("resume", JSONObject(it.toString())) } }.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val soft = Color.White.copy(alpha = 0.82f)
+        Text(s.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = soft)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Cover(i, 132.dp, round = maxOf(round - 10.dp, 0.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(i.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(i.artist, style = MaterialTheme.typography.bodyMedium, color = soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        // drawn as a button; the whole card is one
+        Row(Modifier.clip(RoundedCornerShape(minOf(LocalLook.current.control, 24.dp))).background(Color.White).height(48.dp).padding(start = 18.dp, end = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Glyph(R.drawable.ic_play, null, Modifier.size(18.dp), dark)
+            Text(s.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = dark, maxLines = 1)
+        }
     }
-    Glyph(R.drawable.ic_play, null, Modifier.padding(end = 10.dp).size(24.dp), LocalPalette.current.fg)
+}
+
+/** A few covers over each other, what they are, and one button. */
+@Composable
+private fun Mix(s: Section, modifier: Modifier) = Row(modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    val p = LocalPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy((-24).dp)) { for ((n, i) in s.rows.withIndex()) Box(if (n == 0) Modifier else Modifier.drawBehind { val e = 3.dp.toPx(); drawRoundRect(p.bg, Offset(-e, -e), Size(size.width + 2 * e, size.height + 2 * e), CornerRadius(12.dp.toPx())) }) { Cover(i, 56.dp, round = 10.dp) } }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(s.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Small(s.text)
+    }
+    IconKey(R.drawable.ic_play, s.label, size = 48.dp, on = true) { s.act?.let { Deck.play(JSONObject(it.toString())) } }
+}
+
+/** A note: three lines of it, and the rest where it stands when it is pressed. */
+@Composable
+private fun FromNote(i: Item, s: Section, modifier: Modifier) = Column(modifier) {
+    Title(s.title)
+    var whole by rememberSaveable(i.id) { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(minOf(LocalLook.current.card, 14.dp))).then(if (more || whole) Modifier.clickable { whole = !whole } else Modifier).padding(6.dp).animateContentSize(spring(dampingRatio = 0.9f, stiffness = 400f)), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Cover(i, 64.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(i.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(s.text, style = MaterialTheme.typography.bodyMedium, color = LocalPalette.current.fg.mix(LocalPalette.current.muted, 0.35f), maxLines = if (whole) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, onTextLayout = { if (!whole) more = it.hasVisualOverflow })
+        }
+    }
 }
 
 @Composable

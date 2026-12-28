@@ -103,6 +103,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
     var bottom by remember { mutableIntStateOf(0) }
     val typing = WindowInsets.isImeVisible
     if (look.glass) LaunchedEffect(Unit) { GlassStage.open() }
+    LaunchedEffect(store.status.here, store.status.reading) { if (store.status.here) Deck.remember() }
     val keyboard = LocalSoftwareKeyboardController.current
     // not every keyboard takes Back for itself: it goes first, and the words stay
     BackHandler(store.canBack || typing) { if (typing) { keyboard?.hide(); nowhere.requestFocus() } else store.back() }

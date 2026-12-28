@@ -370,7 +370,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-76 features. Phone: 0 used, 29 built, 8 partly, 36 missing. Desktop: 5 used, 9 built, 15 partly, 44 missing. Described by the core: 2, partly: 4, drawn by hand in each app: 35.
+76 features. Phone: 0 used, 29 built, 9 partly, 35 missing. Desktop: 5 used, 9 built, 16 partly, 43 missing. Described by the core: 3, partly: 4, drawn by hand in each app: 35.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
@@ -409,22 +409,25 @@ From the pages, settings and server routes in the code. **The build writes the c
 | In a menu: group | missing | yes |
 | Part of a page: Resume | yes | yes |
 | Part of a page: Shelf | yes | yes |
+| Part of a page: Rows | yes | yes |
+| Part of a page: Mix | yes | yes |
+| Part of a page: Note | yes | yes |
 | Part of a page: Blank | yes | yes |
 
 | What a page offers | Phone | Desktop |
 |---|---|---|
-| Home: resume | page | page |
-| Home: recent | page | page |
-| Home: added | page | page |
-| Home: empty | page | page |
-| Home: something new | missing | missing |
-| Home: rediscover | missing | missing |
-| Home: on this day | missing | missing |
+| Home: resume | page | top |
+| Home: recent | page | middle |
+| Home: added | page | end |
+| Home: empty | page | end |
+| Home: something new | page | right |
+| Home: rediscover | page | left |
+| Home: on this day | page | right |
 | Home: last days | missing | missing |
 | Home: recap | missing | missing |
 | Home: question | missing | missing |
 | Home: discover | missing | missing |
-| Home: notes | missing | missing |
+| Home: notes | page | right |
 | Player: close | top | top |
 | Player: menu | top | missing |
 | Player: cover | middle | middle |
@@ -493,7 +496,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | **Home** | | | | | |
 | Plays go into the listening history, also after being offline or a crash | 3.1 | by hand | built | **used** | ☐ |
 | Pick up where you left off, recently played, latest additions | 3.1 | core | built | built | ☐ |
-| Something new, rediscover, on this day, the last 30 days | 3.3 | — | missing | missing | ☐ |
+| Something new, rediscover, on this day, the last 30 days | 3.3 | core | partly | partly | ☐ |
 | Recap announcements, dismissed on every device | 3.3 | — | missing | missing | ☐ |
 | **Ranking** | | | | | |
 | Head to head with previews, swipes and keys | 3.2 | — | missing | missing | ☐ |

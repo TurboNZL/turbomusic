@@ -12,6 +12,7 @@ pub mod offline;
 pub mod pages;
 pub mod parity;
 pub mod places;
+pub mod past;
 pub mod plays;
 pub mod store;
 pub mod times;

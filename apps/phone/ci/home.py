@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A made-up home for the app to talk to: a library nobody owns, with sound and covers made by ffmpeg. Speaks the few words of the server's language the app
 uses (packages/server is the real one). Everything pushed to it is kept in memory and can be read at /pushed. Port 47813, token `testtoken`."""
-import colorsys, hashlib, json, os, random, subprocess, sys, tempfile, threading, uuid
+import colorsys, hashlib, json, os, random, subprocess, sys, tempfile, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -73,6 +73,11 @@ row("groups", "g0", name="How it was made", description="Recorded in a boathouse
 row("groupMembers", "gm0", groupId="g0", entityType="album", entityId="al0")
 for p in range(12):
     row("playbackLogs", f"019b0000-000{p:x}-7000-8000-000000000000", trackId=f"t{p * 3}-0", timestamp=1790000000000 + p * 1000000, duration=140, length=150, sourceType="album", sourceId=f"al{p * 3}", isSkip=False)
+
+# a song that was left in the middle, and one that was heard on this day three years ago
+then = time.localtime(); then = int(time.mktime((then.tm_year - 3, then.tm_mon, min(then.tm_mday, 28) if then.tm_mon == 2 else then.tm_mday, 12, 0, 0, 0, 0, -1)) * 1000)
+row("playbackLogs", "01800000-0000-7000-8000-000000000000", trackId="t20-1", timestamp=then, duration=140, length=150, isSkip=False)
+row("playbackLogs", "019b0000-00ff-7000-8000-000000000000", trackId="t33-2", timestamp=1790000900000 + 12 * 1000000, duration=74, length=150, sourceType="album", sourceId="al33", isSkip=True)
 
 LINES = ["I left the harbour with the lights still on", "You said the tide would know my name", "", "And every window in the town was gold", "And every window in the town was gold",
          "So hold the line until the morning comes", "Hold it for me", "The radio plays what we never said", "Static and summer, salt and thread", "Oh, let it run", "Let it run until the river sleeps", "And I will find the road you keep"]

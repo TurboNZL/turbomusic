@@ -14,6 +14,7 @@ use turbomusic_client::plays;
 use turbomusic_client::net::{Client, Server};
 use turbomusic_client::offline::Offline;
 use turbomusic_client::pages::{self, Out, Shown};
+use turbomusic_client::past::{self, Past};
 use turbomusic_client::store::Store;
 use turbomusic_client::times;
 use turbomusic_core::library::{Library, Tables, voice};
@@ -21,6 +22,8 @@ use turbomusic_core::queue::{Rule, Source};
 
 /// The library as it is right now. A new one takes its place whole; whoever still reads the old one keeps it until they are done.
 struct Loaded { lib: Arc<Library>, rules: Vec<Rule>, out: Out, /** goes up with every library */ turn: u64, /** false until the first one has come */ here: bool }
+/// The listening history comes after the library, and can only be of the one it was read for.
+type History = Arc<Past>;
 struct Link { server: Server, client: Client, reins: Arc<Reins>, file: PathBuf, /** a connection of our own to what is saved: `follow` holds the other */ store: Option<Store> }
 #[derive(Default)]
 struct Status { text: String, reading: bool, waiting: usize }
@@ -28,7 +31,7 @@ struct Status { text: String, reading: bool, waiting: usize }
 type Say = dyn Fn(Value) + Send + Sync;
 struct Inside {
     dir: PathBuf, /** pictures: the system may clear this folder */ covers: PathBuf, version: String, device: String, say: Box<Say>,
-    now: RwLock<Arc<Loaded>>, hide_vault: RwLock<bool>,
+    now: RwLock<Arc<Loaded>>, past: RwLock<History>, hide_vault: RwLock<bool>,
     lineup: Mutex<Lineup>, /** likes and memories given here that the library does not have yet */ marks: Mutex<Marks>, link: Mutex<Option<Link>>, status: Mutex<Status>,
     offline: Offline, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>,
 }
@@ -59,7 +62,7 @@ impl Engine {
             let offline = Offline::open(&dir.join("songs"), move || if let Some(me) = a.upgrade() { (me.say)(json!({ "t": "offline" })) });
             let shelf = offline.clone();
             Inside {
-                dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), hide_vault: RwLock::new(true),
+                dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), past: RwLock::default(), hide_vault: RwLock::new(true),
                 lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), marks: Mutex::default(), link: Mutex::new(None), status: Mutex::default(),
                 offline, kept: Box::new(move |h| shelf.has(h)),
                 book: Mutex::new(Book::new(Arc::new(move || if let Some(me) = b.upgrade() { (me.say)(json!({ "t": "lyrics" })) }))),
@@ -90,11 +93,13 @@ impl Engine {
         self.0.offline.client(None);
         lock(&self.0.book).clear();
         *lock(&self.0.marks) = Marks::default();
+        *self.0.past.write().unwrap_or_else(|e| e.into_inner()) = Arc::default();
         self.wear(Library::build(Tables::default()), Vec::new(), false);
     }
     fn heard(&self, n: News) {
         match n {
             News::Library(lib, rules, made) => { self.wear(*lib, rules, true); lock(&self.0.marks).arrived(made); (self.0.say)(json!({ "t": "library" })); }
+            News::Past(p) => { *self.0.past.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(p); (self.0.say)(json!({ "t": "library" })); }
             News::Status(text, reading) => { { let mut s = lock(&self.0.status); if s.text == text && s.reading == reading { return; } (s.text, s.reading) = (text, reading); } (self.0.say)(json!({ "t": "status" })); }
             News::Waiting(n) => { { let mut s = lock(&self.0.status); if s.waiting == n { return; } s.waiting = n; } (self.0.say)(json!({ "t": "status" })); }
         }
@@ -254,7 +259,8 @@ impl Engine {
                 let plays = self.store(|k| k.plays(300)).unwrap_or_default();
                 let settled = l.here && !lock(&self.0.status).reading;
                 let x = lock(&self.0.lineup);
-                json!({ "sections": home::home(&s, &plays, x.current(), settled, PHONE.layout.home) })
+                let (past, now) = (self.0.past.read().unwrap_or_else(|e| e.into_inner()).clone(), ms() as f64);
+                json!({ "sections": home::home(&s, &home::Around { plays: &plays, here: x.current(), settled, past: &past, now, today: past::here(now) }, PHONE.layout.home) })
             }
             "lyrics" => {
                 let t = l.lib.track(id)?;

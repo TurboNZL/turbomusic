@@ -107,6 +107,10 @@ shot("02-offered")
 tap("Pair", last=True, wait=7)
 check("a shared code pairs it", on_screen("Recently played"))
 shot("03-home")
+check("a song that was left in the middle can go on", on_screen("Resume at 1:14"))
+swipe((540, 1900), (540, 700), 900); shot("03-home-below"); swipe((540, 1900), (540, 500), 900); shot("03-home-further")
+swipe((540, 1900), (540, 500), 900); tap("How it was made"); shot("03-home-note")
+for _ in range(4): swipe((540, 700), (540, 2000))
 tap("Library", wait=3); shot("04-albums")
 tap("Tracks"); shot("05-songs")
 check("songs have an order", on_screen("Rating"))
@@ -222,6 +226,11 @@ for style in ["Expressive", "Groove", "Jam", "Play", "Wired"]:
 # closed and opened again: the song is still there
 adb("shell", "am", "force-stop", APP); time.sleep(1)
 adb("shell", "am", "start", "-W", "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(6); shot("50-again")
-check("it remembers where you were", on_screen("Pick up where you left off"))
+check("it remembers where you were", on_screen("Queue"))
+for _ in range(6):
+    if on_screen("Play songs you have never played"): break
+    swipe((270, 900), (270, 600))
+tap("Play songs you have never played", wait=5); check("songs never played play from Home", playing()); shot("51-new")
+tap("Queue", wait=3); shot("52-new-queue"); check("and are a lineup of their own", on_screen("Try something new", exact=False))
 no_crash("the end")
 print("all done")

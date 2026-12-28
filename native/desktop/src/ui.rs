@@ -105,11 +105,20 @@ const BLOCK: f32 = 131.0;
 /// how far the volume's slider comes out
 const OUT: f32 = 136.0;
 const TOP: f32 = 50.0;
+/// Home: the card of the song that was left, wide and narrow; a heading with what is under it; a song; how far a row's light goes past its column; the picture of a note
+const HERO: f32 = 296.0;
+const HERO_LOW: f32 = 210.0;
+const HEADING: f32 = 42.0;
+const LINE: f32 = 56.0;
+const SPILL: f32 = 8.0;
+const PIC_NOTE: f32 = 64.0;
+/// The songs a section plays, and what they are called in the queue.
+fn list_of(app: &App, s: &Section) -> Option<(Vec<String>, Source)> { let of = &s.act.as_ref()?.of; Some((of["ids"].as_array()?.iter().filter_map(|i| i.as_str().map(str::to_owned)).collect(), pages::source_of(&app.lib, "list", "", of["name"].as_str()))) }
 
 pub struct View {
     k: Kit, dressed: String, pub palettes: Vec<(String, Palette)>,
     words: String, album: Option<String>, since: f64, list: (Vec<String>, Arc<Vec<String>>), made_for: (u64, String, String, bool), of: u64, fresh_page: bool,
-    pub page: Page, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, Option<String>, bool)>, Arc<Vec<Section>>), full: full::Full,
+    pub page: Page, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
     menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code: String, code_error: bool,
@@ -223,7 +232,7 @@ impl View {
         let k = Kit::new(&app.set.palette);
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
-        View { k, dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code: String::new(), code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        View { k, note_open: false, home_at: (0.0, 0.0), card: None, dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code: String::new(), code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -409,7 +418,7 @@ impl View {
     }
 
     /// A cover with its name, on a card: the same wherever a thing is shown as a picture. `place`: where, since a thing can be on one page twice. `g`: how far it has come in.
-    fn tile(&mut self, ui: &mut Ui, app: &mut App, place: &str, t: &Thing, home: Rect, g: f32) -> Response {
+    fn tile(&mut self, ui: &mut Ui, app: &mut App, place: &str, t: &Thing, home: Rect, g: f32, bare: bool) -> Response {
         let k = self.k.clone();
         let r = Rect::from_center_size(home.center() + vec2(0.0, (1.0 - g) * 34.0), home.size() * (0.92 + 0.08 * g));
         part(ui, r, ("tile", place, t.id), |ui| {
@@ -418,15 +427,18 @@ impl View {
             let q = kit::press(ui, home, Id::unique((t.kind, place, t.id)), &format!("{}{}, {}", if song { "Play " } else { "" }, t.title, t.sub));
             let s = kit::squeeze(ui, &q, 0.96);
             let r = Rect::from_center_size(r.center(), r.size() * s);
-            kit::card(ui.painter(), &k, r, k.l.card);
-            let pic = Rect::from_min_size(r.min + Vec2::splat(8.0), Vec2::splat(r.width() - 16.0));
-            self.cover(ui, app, t.cover, pic, k.l.card - 8.0, false);
+            // in a shelf the cover is all there is; in a grid each stands on its card
+            let (edge, inset, round) = if bare { (0.0, 0.0, k.l.card.min(14.0)) } else { (8.0, 14.0, k.l.card - 8.0) };
+            if !bare { kit::card(ui.painter(), &k, r, k.l.card); }
+            let pic = Rect::from_min_size(r.min + Vec2::splat(edge), Vec2::splat(r.width() - 2.0 * edge));
+            self.cover(ui, app, t.cover, pic, round, false);
             let p = ui.painter();
-            let rw = t.badge.as_ref().map_or(0.0, |v| kit::badge(p, &k, r.right() - 10.0, pic.bottom() + 36.0, v, t.average, 0) + 4.0);
-            kit::text(p, pos2(r.left() + 14.0, pic.bottom() + 9.0), Align2::LEFT_TOP, t.title, 15.0, 600.0, k.p.fg, r.width() - 28.0);
-            kit::text(p, pos2(r.left() + 14.0, pic.bottom() + 29.0), Align2::LEFT_TOP, t.sub, 13.0, 400.0, k.p.muted, r.width() - 28.0 - rw);
-            kit::glow(ui, &k, &q, r, k.l.card);
-            kit::ring(ui, &k, &q, r, k.l.card);
+            let rw = t.badge.as_ref().filter(|_| !bare).map_or(0.0, |v| kit::badge(p, &k, r.right() - 10.0, pic.bottom() + 36.0, v, t.average, 0) + 4.0);
+            kit::text(p, pos2(r.left() + inset, pic.bottom() + 9.0), Align2::LEFT_TOP, t.title, 15.0, 600.0, k.p.fg, r.width() - 2.0 * inset);
+            kit::text(p, pos2(r.left() + inset, pic.bottom() + 29.0), Align2::LEFT_TOP, t.sub, 13.0, 400.0, k.p.muted, r.width() - 2.0 * inset - rw);
+            let (lit, round) = if bare { (pic, round) } else { (r, k.l.card) };
+            kit::glow(ui, &k, &q, lit, round);
+            kit::ring(ui, &k, &q, lit, round);
             let play = |app: &mut App| if song { app.play_list(&[t.id.to_owned()], Some(t.id), pages::source_of(&app.lib.clone(), "song", t.id, None), false) } else { app.play_album(t.id, None, false) };
             let over = ui.rect_contains_pointer(home) && self.menu.is_none();
             let show = kit::ease(ui.ctx(), q.id.with("play"), over, 0.12, 0.16);
@@ -441,61 +453,186 @@ impl View {
         })
     }
 
-    /// Home: the sections the core has for it, one under the other.
+    /// Home: the sections the core has for it, each in the part of the page that the layout gives it.
     fn home_page(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
-        let made = (app.version, app.which(), app.line.state.current_id.clone(), app.playing());
+        let made = (app.version, app.pasts, app.which(), app.line.state.current_id.clone(), app.playing());
         if self.home.0.as_ref() != Some(&made) { self.home = (Some(made), if app.ready { Arc::new(app.home()) } else { Arc::default() }); }
         let list = self.home.1.clone();
         if !app.ready { let say = if app.status.is_empty() { "Opening your library…".into() } else { app.status.clone() }; return self.nothing(ui, all, &say); }
         if let [s] = &list[..] && s.part == Piece::Blank { return self.nothing(ui, all, &s.title); }
-        const SIDE: f32 = 24.0;
+        let ctx = ui.ctx().clone();
+        // the card folds away when something plays, also when the page no longer has it
+        let card = list.iter().find(|s| s.part == Piece::Resume);
+        let folds = kit::ease(&ctx, Id::unique("resume is there"), card.is_some_and(|s| !(s.quiet && app.playing())), 0.18, 0.18);
+        if let Some(s) = card { self.card = Some(s.clone()); }
+        let list = if card.is_none() && folds > 0.005 && let Some(s) = &self.card { Arc::new(std::iter::once(s.clone()).chain(list.iter().cloned()).collect::<Vec<_>>()) } else { list.clone() };
+        const SIDE: f32 = 28.0;
+        /// between two columns, and the width of the right one
+        const AISLE: f32 = 40.0;
+        const RIGHT: f32 = 372.0;
         let wide = all.width() - SIDE * 2.0;
-        let (gap, cols) = (14.0, ((wide + 14.0) / (176.0 + 14.0)).floor().max(2.0));
+        let (gap, cols) = (14.0, ((wide + 14.0) / (162.0 + 14.0)).floor().max(2.0));
         let tile = (wide - gap * (cols - 1.0)) / cols;
-        const CARD: f32 = 116.0;
+        let big = wide >= 620.0;
+        // left and right beside each other, everything else over the whole width
+        let two = wide >= 860.0 && ["left", "right"].iter().all(|x| list.iter().any(|s| s.slot == *x));
+        let wide_of = |s: &Section| match s.slot { "right" if two => RIGHT, "left" if two => wide - RIGHT - AISLE, _ => wide };
         let high: Vec<f32> = list.iter().map(|s| match s.part {
-            Piece::Resume => (CARD + 26.0) * kit::ease(ui.ctx(), Id::unique("resume is there"), !(s.quiet && app.playing()), 0.18, 0.18),
-            Piece::Shelf => 42.0 + tile + 51.0 + 28.0,
+            Piece::Resume => (if big { HERO } else { HERO_LOW } + 36.0) * folds,
+            Piece::Shelf => HEADING + tile + 47.0 + 34.0,
+            Piece::Rows => HEADING + s.rows.len() as f32 * LINE + 30.0,
+            Piece::Mix => 56.0 + 36.0,
+            Piece::Note => HEADING + self.note_high(&ctx, s, wide_of(s)) + 34.0,
             Piece::Blank => 0.0,
         }).collect();
+        // where each stands
+        let (mut y, mut l, mut r) = (0f32, 0f32, 0f32);
+        let mut at = Vec::new();
+        for (s, h) in list.iter().zip(&high) {
+            match s.slot {
+                "left" if two => { at.push(vec2(0.0, y + l)); l += h; }
+                "right" if two => { at.push(vec2(wide - RIGHT, y + r)); r += h; }
+                _ => { y += l.max(r); (l, r) = (0.0, 0.0); at.push(vec2(0.0, y)); y += h; }
+            }
+        }
+        y += l.max(r);
         let mut s = ScrollArea::vertical().id_salt("home").auto_shrink(false);
-        if std::mem::take(&mut self.fresh_home) { s = s.vertical_scroll_offset(0.0); }
-        s.show(ui, |ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(all.width(), HEAD + high.iter().sum::<f32>() + self.foot()), Sense::hover());
-            let mut y = r.top() + HEAD;
-            for (n, (s, h)) in list.iter().zip(&high).enumerate() {
+        // what is under the pointer stays there while the card above folds away
+        let card: f32 = list.iter().zip(&high).filter(|(s, _)| s.part == Piece::Resume).map(|(_, h)| *h).sum();
+        let (seen, was) = self.home_at;
+        self.home_at.1 = card;
+        if std::mem::take(&mut self.fresh_home) { s = s.vertical_scroll_offset(0.0); } else if seen > 0.0 && was != card { s = s.vertical_scroll_offset((seen + card - was).max(0.0)); }
+        let shown = s.show(ui, |ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(all.width(), HEAD + y + self.foot()), Sense::hover());
+            for (n, (s, (h, at))) in list.iter().zip(high.iter().zip(&at)).enumerate() {
                 let g = came((now - self.since) as f32 - 0.05 * n as f32);
                 if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
-                let at = pos2(r.left() + SIDE, y);
-                y += h;
-                match s.part {
-                    Piece::Resume if *h > 1.0 => { let seen = h / (CARD + 26.0); part(ui, r, "resume", |ui| { ui.multiply_opacity((g * 1.4).min(1.0) * seen * seen); self.resume(ui, app, s, Rect::from_min_size(at + vec2(0.0, (1.0 - g) * 34.0), vec2(wide.min(560.0), CARD))); }); }
-                    Piece::Shelf => self.shelf(ui, app, s, at, vec2(tile, tile + 51.0), gap, cols as usize, now, n),
-                    _ => {}
-                }
+                let at = r.min + vec2(SIDE, HEAD) + *at;
+                let own = Rect::from_min_size(at, vec2(wide_of(s), *h));
+                if !ui.clip_rect().expand(400.0).intersects(own) && s.part != Piece::Rows { continue; }
+                if s.part == Piece::Shelf { self.shelf(ui, app, s, at, vec2(tile, tile + 47.0), gap, cols as usize, now, n); continue; }
+                let seen = if s.part == Piece::Resume { h / (if big { HERO } else { HERO_LOW } + 36.0) } else { 1.0 };
+                if seen < 0.01 { continue; }
+                part(ui, own, ("home", s.id.name()), |ui| {
+                    ui.multiply_opacity((g * 1.4).min(1.0) * seen * seen);
+                    let own = own.translate(vec2(0.0, (1.0 - g) * 34.0));
+                    match s.part {
+                        Piece::Resume => self.resume(ui, app, s, Rect::from_min_size(own.min, vec2(own.width(), if big { HERO } else { HERO_LOW })), big),
+                        Piece::Rows => self.rows(ui, app, s, own),
+                        Piece::Mix => self.mix(ui, app, s, own),
+                        Piece::Note => self.note(ui, app, s, own),
+                        Piece::Shelf | Piece::Blank => {}
+                    }
+                });
             }
         });
+        self.home_at.0 = shown.state.clamped_offset().y;
     }
-    /// Where you were: one press goes on from there.
-    fn resume(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect) {
+    fn heading(&self, ui: &Ui, s: &Section, at: Pos2, wide: f32, size: f32) {
+        let r = kit::text(ui.painter(), at, Align2::LEFT_TOP, &s.title, size, 650.0, self.k.p.fg, wide);
+        ui.interact(r, Id::unique(("heading", s.id.name())), Sense::hover()).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, s.title.clone()));
+    }
+    /// Songs that play as one list, from the one that is pressed.
+    fn rows(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect) {
+        self.heading(ui, s, home.min, home.width(), 21.0);
+        let Some((ids, source)) = list_of(app, s) else { return };
+        self.song_rows(ui, app, Rect::from_min_size(home.min + vec2(-SPILL, HEADING), vec2(home.width() + 2.0 * SPILL, s.rows.len() as f32 * LINE)), &Arc::new(ids), source, true, Some(&s.rows));
+    }
+    /// A few covers over each other, what they are, and one button.
+    fn mix(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect) {
+        const PIC: f32 = 56.0;
+        const STEP: f32 = PIC * 0.58;
+        let k = self.k.clone();
+        for (i, row) in s.rows.iter().enumerate() {
+            let r = Rect::from_min_size(home.min + vec2(i as f32 * STEP, 0.0), Vec2::splat(PIC));
+            if i > 0 { kit::fill(ui.painter(), r.expand(3.0), 13.0, k.p.bg); }
+            self.cover(ui, app, row["cover"].as_str(), r, 10.0, false);
+        }
+        let x = home.left() + PIC + STEP * (s.rows.len().max(1) - 1) as f32 + 16.0;
+        let room = home.right() - 48.0 - 16.0 - x;
+        self.heading(ui, s, pos2(x, home.top() + 6.0), room, 18.0);
+        kit::text(ui.painter(), pos2(x, home.top() + 33.0), Align2::LEFT_TOP, &s.text, 13.0, 400.0, k.p.muted, room);
+        // beside its words when there is a lot of room, at the end of its column when there is not
+        let at = pos2(home.right().min(x + 300.0) - 24.0, home.top() + PIC / 2.0);
+        if kit::key(ui, &k, at, 48.0, ic::PLAY, &s.label, true, false).clicked() && let Some((ids, source)) = list_of(app, s) { app.play_list(&ids, None, source, false); }
+    }
+    fn note_text(&self, ctx: &Context, s: &Section, wide: f32, most: Option<usize>) -> Arc<egui::Galley> {
+        let mut j = kit::wrapped(&s.text, 14.0, 400.0, blend(self.k.p.fg, self.k.p.muted, 0.35), wide - PIC_NOTE - 14.0);
+        if let Some(n) = most { j.wrap.max_rows = n; }
+        for x in &mut j.sections { x.format.line_height = Some(20.0); }
+        ctx.fonts_mut(|f| f.layout_job(j))
+    }
+    fn note_high(&self, ctx: &Context, s: &Section, wide: f32) -> f32 {
+        let (few, whole) = (self.note_text(ctx, s, wide, Some(3)).size().y, self.note_text(ctx, s, wide, None).size().y);
+        let open = kit::spring(ctx, Id::unique("note is open"), if self.note_open { 1.0 } else { 0.0 }, (0.9, 260.0)).x;
+        PIC_NOTE.max(24.0 + few + (whole - few) * open)
+    }
+    /// A note: three lines of it, and the rest where it stands when it is pressed.
+    fn note(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect) {
+        let k = self.k.clone();
+        let Some(row) = s.rows.first() else { return };
+        self.heading(ui, s, home.min, home.width(), 21.0);
+        let title = row["title"].as_str().unwrap_or("").to_owned();
+        let r = Rect::from_min_size(home.min + vec2(0.0, HEADING), vec2(home.width(), self.note_high(ui.ctx(), s, home.width())));
+        let (few, whole) = (self.note_text(ui.ctx(), s, home.width(), Some(3)), self.note_text(ui.ctx(), s, home.width(), None));
+        let more = whole.rows.len() > few.rows.len();
+        let around = r.expand2(vec2(SPILL, 8.0));
+        let q = kit::named(ui, around, Id::unique("the note"), &format!("{title}. {}", s.text), more.then_some(self.note_open), if more { Sense::click() } else { Sense::hover() });
+        if more { kit::glow(ui, &k, &q, around, k.l.card); kit::ring(ui, &k, &q, around, k.l.card); }
+        self.cover(ui, app, row["cover"].as_str(), Rect::from_min_size(r.min, Vec2::splat(PIC_NOTE)), 10.0, false);
+        let x = r.left() + PIC_NOTE + 14.0;
+        kit::text(ui.painter(), pos2(x, r.top()), Align2::LEFT_TOP, &title, 15.0, 650.0, k.p.fg, r.right() - x);
+        let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r.with_min_y(r.top() + 22.0)));
+        let open = kit::spring(ui.ctx(), Id::unique("note is open"), if self.note_open { 1.0 } else { 0.0 }, (0.9, 260.0)).x;
+        p.galley(pos2(x, r.top() + 24.0), if open > 0.01 { whole } else { few }, k.p.fg);
+        if more && q.clicked() { self.note_open = !self.note_open; }
+    }
+    /// Where you were, in the colours of its cover: one press goes on from there.
+    fn resume(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect, big: bool) {
         let k = self.k.clone();
         let Some(row) = s.rows.first() else { return };
         let word = |f: &str| row[f].as_str().unwrap_or("").to_owned();
         let q = kit::press(ui, home, Id::unique("resume"), &format!("{}: {}, {}", s.label, word("title"), word("artist")));
-        let by = kit::squeeze(ui, &q, 0.98);
+        let by = kit::squeeze(ui, &q, 0.985);
         let r = Rect::from_center_size(home.center(), home.size() * by);
-        kit::card(ui.painter(), &k, r, k.l.card);
-        let pic = Rect::from_min_size(r.min + Vec2::splat(10.0), Vec2::splat(r.height() - 20.0));
-        self.cover(ui, app, row["cover"].as_str(), pic, k.l.card - 10.0, false);
-        let (x, room) = (pic.right() + 16.0, r.right() - pic.right() - 16.0 - 74.0);
-        let p = ui.painter();
-        for (y, t, size, weight, ink) in [(13.0, s.title.as_str(), 12.5, 550.0, k.p.muted), (32.0, &word("title"), 18.0, 650.0, k.p.fg), (57.0, &word("artist"), 14.0, 450.0, k.p.muted)] { kit::text(p, pos2(x, r.top() + y), Align2::LEFT_TOP, t, size, weight, ink, room); }
-        let line = Rect::from_min_size(pos2(x, r.bottom() - 19.0), vec2(room, 4.0));
-        kit::fill(p, line, 2.0, see(k.p.fg, 0.16));
-        kit::fill(p, line.with_max_x(line.left() + (room * s.share as f32).max(4.0)), 2.0, k.p.accent);
-        ic::draw(p, ic::PLAY, Rect::from_center_size(pos2(r.right() - 37.0, r.center().y), Vec2::splat(24.0)), k.p.fg);
-        kit::glow(ui, &k, &q, r, k.l.card);
-        kit::ring(ui, &k, &q, r, k.l.card);
+        let round = k.l.card.max(4.0) * 1.2;
+        // the cover's colours come in when it is there
+        let ink = |m: crate::mood::Mood, i: usize| { let c = crate::mood::behind_text(m[i].0, 0.09).map(|x| (x * 255.0) as u8); Color32::from_rgb(c[0], c[1], c[2]) };
+        let mood = row["cover"].as_str().and_then(|c| app.covers.mood(c));
+        let there = kit::ease(ui.ctx(), Id::unique("resume has its colours"), mood.is_some(), 0.4, 0.4);
+        let plain = blend(k.p.surface, Color32::BLACK, 0.35);
+        // three that differ, as far as it has them
+        let mut own: Vec<Color32> = Vec::new();
+        if let Some(m) = mood { for i in 0..m.len() { let c = ink(m, i); if !own.contains(&c) { own.push(c); } } }
+        let [a, b, c] = [0, 1, 2].map(|i| blend(plain, own.get(i).or(own.last()).copied().unwrap_or(plain), there));
+        // the first lies over the middle, the others come in from two corners
+        kit::shade(ui.painter(), r, round, |p| {
+            let (x, y) = ((p.x - r.left()) / r.width(), (p.y - r.top()) / r.height());
+            let near = |u: f32, v: f32| { let t = (1.0 - ((x - u).powi(2) + (y - v).powi(2)).sqrt() / 0.95).clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) };
+            blend(blend(a, b, near(0.0, 0.0)), c, near(1.0, 1.0))
+        });
+        let (pad, side) = if big { (30.0, r.height() - 60.0) } else { (18.0, 112.0) };
+        let pic = Rect::from_min_size(r.min + Vec2::splat(pad), Vec2::splat(side));
+        let ink = Color32::WHITE;
+        let soft = kit::white(0.82);
+        let p = ui.painter().clone();
+        let words = |x: f32, y: f32, room: f32, sizes: [f32; 3]| {
+            kit::text(&p, pos2(x, y), Align2::LEFT_TOP, &s.title, sizes[0], 600.0, soft, room);
+            let t = kit::text(&p, pos2(x, y + sizes[0] + 10.0), Align2::LEFT_TOP, &word("title"), sizes[1], 730.0, ink, room);
+            kit::text(&p, pos2(x, t.bottom() + 4.0), Align2::LEFT_TOP, &word("artist"), sizes[2], 450.0, soft, room).bottom()
+        };
+        let x = pic.right() + if big { 32.0 } else { 16.0 };
+        let room = r.right() - pad - x;
+        let button = if big { let y = words(x, r.center().y - 78.0, room, [14.0, 38.0, 17.0]); pos2(x, y + 20.0) } else { words(x, pic.top() + 14.0, room, [13.0, 23.0, 14.0]); pos2(pic.left(), pic.bottom() + 16.0) };
+        self.cover(ui, app, row["cover"].as_str(), pic, (round - 6.0).max(0.0), big);
+        // drawn as a button; the whole card is one
+        let g = p.layout_job(kit::job(&s.label, 15.0, 700.0, Color32::from_rgb(27, 15, 28), 240.0));
+        let pill = Rect::from_min_size(button, vec2(g.size().x + 64.0, 46.0));
+        kit::fill(&p, pill, k.l.card.min(23.0) * 23.0 / k.l.card.clamp(1.0, 23.0), Color32::WHITE);
+        ic::draw(&p, ic::PLAY, Rect::from_center_size(pos2(pill.left() + 27.0, pill.center().y), Vec2::splat(18.0)), Color32::from_rgb(27, 15, 28));
+        p.galley(pos2(pill.left() + 43.0, pill.center().y - g.size().y / 2.0), g, ink);
+        kit::glow(ui, &k, &q, r, round);
+        kit::ring(ui, &k, &q, r, round);
         if q.clicked() && let Some(a) = &s.act { self.act(ui.ctx(), app, Act::Resume(a.of["id"].as_str().unwrap_or("").into(), a.of["at"].as_f64().unwrap_or(0.0))); }
         self.context(ui, &q, &word("title"), || menu_of(app, Asked { kind: "song", id: row["id"].as_str().unwrap_or(""), ..Default::default() }, None, None));
     }
@@ -508,17 +645,17 @@ impl View {
         let far = (step * s.rows.len() as f32 - gap - wide).max(0.0);
         let id = Id::unique(("shelf", name));
         let mut to = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0).min(far);
-        let area = Rect::from_min_size(pos2(ui.max_rect().left(), at.y + 42.0), vec2(ui.max_rect().width(), tile.y));
+        let area = Rect::from_min_size(pos2(ui.max_rect().left(), at.y + HEADING), vec2(ui.max_rect().width(), tile.y));
         // two fingers on a touchpad, or Shift and the wheel: it follows at once
         if far > 0.0 && ui.rect_contains_pointer(area) && self.menu.is_none() {
             let by = ui.input(|i| i.smooth_scroll_delta.x);
             if by != 0.0 { to = (to - by).clamp(0.0, far); ui.data_mut(|d| d.insert_temp(id.with("is"), Spring::at(to))); }
         }
-        kit::text(ui.painter(), pos2(at.x + 4.0, at.y + 6.0), Align2::LEFT_TOP, &s.title, 18.0, 650.0, k.p.fg, wide - 100.0);
+        kit::text(ui.painter(), pos2(at.x, at.y), Align2::LEFT_TOP, &s.title, 21.0, 650.0, k.p.fg, wide - 100.0);
         if far > 0.0 {
             for (x, icon, label, by) in [(wide - 54.0, ic::LEFT, "Back", -1.0), (wide - 18.0, ic::RIGHT, "Further", 1.0)] {
                 let can = if by < 0.0 { to > 0.5 } else { to < far - 0.5 };
-                ui.add_enabled_ui(can, |ui| part(ui, area, (name, label), |ui| if kit::key(ui, &k, pos2(at.x + x, at.y + 18.0), 34.0, icon, &format!("{label}: {}", s.title), false, true).clicked() { to = (to + by * step * (cols as f32 - 1.0).max(1.0)).clamp(0.0, far); }));
+                ui.add_enabled_ui(can, |ui| part(ui, area, (name, label), |ui| if kit::key(ui, &k, pos2(at.x + x, at.y + 14.0), 34.0, icon, &format!("{label}: {}", s.title), false, true).clicked() { to = (to + by * step * (cols as f32 - 1.0).max(1.0)).clamp(0.0, far); }));
             }
         }
         let x = kit::spring(ui.ctx(), id.with("is"), to, (0.9, 170.0)).x;
@@ -528,7 +665,7 @@ impl View {
             if home.right() < area.left() - step || home.left() > area.right() + step { continue; }
             let g = came((now - self.since) as f32 - 0.05 * nth as f32 - 0.024 * i.min(11) as f32);
             if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
-            let q = self.tile(ui, app, name, &Thing::of(row), home, g);
+            let q = self.tile(ui, app, name, &Thing::of(row), home, g, true);
             if q.gained_focus() { ui.scroll_to_rect(home.expand2(vec2(0.0, 90.0)).with_min_x(area.left()).with_max_x(area.right()), None); let i = i as f32; to = to.clamp(((i + 1.0) * step - gap - wide).max(0.0).min(far), (i * step).min(far).max(((i + 1.0) * step - gap - wide).max(0.0).min(far))); }
         }
         ui.data_mut(|d| d.insert_temp(id, to));
@@ -570,7 +707,7 @@ impl View {
                 let g = came((now - self.since) as f32 - 0.024 * i.saturating_sub(seen).min(11) as f32);
                 if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
                 let row = app.tells().album(a);
-                let q = self.tile(ui, app, "", &Thing::of(&row), at(i), g);
+                let q = self.tile(ui, app, "", &Thing::of(&row), at(i), g, false);
                 if q.gained_focus() { ui.scroll_to_rect(at(i).expand2(vec2(0.0, 90.0)), None); }
             }
             // what comes next: a screen and a quarter ahead, nearest first, and half a screen behind
@@ -624,33 +761,39 @@ impl View {
 
     /// A card with a row for each song.
     fn songs(&mut self, ui: &mut Ui, app: &mut App, r: Rect, ids: &Arc<Vec<String>>, source: Source, covers: bool) {
+        kit::card(ui.painter(), &self.k, r, self.k.l.card);
+        self.song_rows(ui, app, r.shrink(6.0), ids, source, covers, None);
+    }
+    /// `rows`: as the core tells them for the page they stand on; these are a little larger.
+    #[allow(clippy::too_many_arguments)]
+    fn song_rows(&mut self, ui: &mut Ui, app: &mut App, r: Rect, ids: &Arc<Vec<String>>, source: Source, covers: bool, rows: Option<&[serde_json::Value]>) {
         let k = self.k.clone();
         let lib = app.lib.clone();
-        kit::card(ui.painter(), &k, r, k.l.card);
-        let (high, seen) = ((r.height() - 12.0) / ids.len().max(1) as f32, ui.clip_rect().expand(60.0));
+        let side = if rows.is_some() { 46.0 } else { 38.0 };
+        let (high, seen) = (r.height() / ids.len().max(1) as f32, ui.clip_rect().expand(60.0));
         // only those that are seen: there can be many thousands
-        let first = ((seen.top() - r.top() - 6.0) / high).floor().max(0.0) as usize;
+        let first = ((seen.top() - r.top()) / high).floor().max(0.0) as usize;
         let many = (seen.height() / high).ceil() as usize + 2;
         for (i, id) in ids.iter().enumerate().skip(first).take(many) {
-            let row = Rect::from_min_size(pos2(r.left() + 6.0, r.top() + 6.0 + i as f32 * high), vec2(r.width() - 12.0, high));
+            let row = Rect::from_min_size(pos2(r.left(), r.top() + i as f32 * high), vec2(r.width(), high));
             let Some(t) = lib.track(id) else { continue };
             if !seen.intersects(row) { continue; }
             let has = app.can_play(id);
             let now = app.line.state.current_id.as_deref() == Some(id);
-            let q = kit::named(ui, row, Id::unique(("song", covers, i, id)), &format!("{}{}, {}{}", if covers { String::new() } else { format!("{}. ", i + 1) }, t.title, t.artist_name, if has { "" } else { ", no sound file" }), Some(now), Sense::click());
+            let q = kit::named(ui, row, Id::unique(("song", covers, rows.map(|_| &source.id), i, id)), &format!("{}{}, {}{}", if covers { String::new() } else { format!("{}. ", i + 1) }, t.title, t.artist_name, if has { "" } else { ", no sound file" }), Some(now), Sense::click());
             if q.gained_focus() { ui.scroll_to_rect(row.expand(90.0), None); }
             kit::glow(ui, &k, &q, row, k.l.card - 6.0);
             let ink = if now { k.p.accent } else if has { k.p.fg } else { see(k.p.muted, 0.7) };
             let y = row.center().y;
             let mut x = row.left() + 12.0;
-            if covers { self.cover(ui, app, t.cover.as_deref(), Rect::from_min_size(pos2(x - 4.0, y - 19.0), Vec2::splat(38.0)), 9.0, false); x += 46.0; }
+            if covers { self.cover(ui, app, t.cover.as_deref(), Rect::from_min_size(pos2(x - 4.0, y - side / 2.0), Vec2::splat(side)), 9.0, false); x += side + 8.0; }
             else if now { ic::draw(ui.painter(), if app.playing() { ic::VOLUME } else { ic::PAUSE }, Rect::from_center_size(pos2(x + 9.0, y), Vec2::splat(16.0)), ink); x += 34.0; }
             else { kit::text(ui.painter(), pos2(x + 9.0, y), Align2::CENTER_CENTER, &format!("{}", i + 1), 13.0, 500.0, k.p.muted, 34.0); x += 34.0; }
             let end = row.right() - 48.0;
             let rw = kit::badge(ui.painter(), &k, end, y, &pages::badge(t), false, app.mark(id).thumbs) + 12.0;
             kit::text(ui.painter(), pos2(x, y - 9.0), Align2::LEFT_CENTER, &t.title, 15.0, 550.0, ink, end - x - rw);
             // in an album the year is the album's; everywhere else the core says what stands here
-            let told = if covers { app.tells().song(t)["sub"].as_str().unwrap_or("").to_owned() } else { t.artist_name.clone() };
+            let told = if let Some(r) = rows { r[i]["sub"].as_str().unwrap_or("").to_owned() } else if covers { app.tells().song(t)["sub"].as_str().unwrap_or("").to_owned() } else { t.artist_name.clone() };
             let under = if has { told } else { format!("{told} · no sound file") };
             kit::text(ui.painter(), pos2(x, y + 10.0), Align2::LEFT_CENTER, &under, 12.5, 400.0, k.p.muted, end - x - rw);
             kit::ring(ui, &k, &q, row.shrink(3.0), k.l.card - 9.0);

@@ -16,7 +16,7 @@ pub const PHONE: Painter = Painter {
     },
     // the kit's menu has them as soon as the shared kit does
     shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => false },
-    draws: |p| match p { Part::Resume | Part::Shelf | Part::Blank => true },
+    draws: |p| match p { Part::Resume | Part::Shelf | Part::Rows | Part::Mix | Part::Note | Part::Blank => true },
     layout: layout::PHONE,
 };
 pub const DESKTOP: Painter = Painter {
@@ -26,7 +26,7 @@ pub const DESKTOP: Painter = Painter {
         Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => false,
     },
     shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => true },
-    draws: |p| match p { Part::Resume | Part::Shelf | Part::Blank => true },
+    draws: |p| match p { Part::Resume | Part::Shelf | Part::Rows | Part::Mix | Part::Note | Part::Blank => true },
     layout: layout::DESKTOP,
 };
 
@@ -84,7 +84,7 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("Spotify devices and Soloist", By::Nobody, Missing, Missing),
     ("Plays go into the listening history, also after being offline or a crash", By::Hand, Built, Used),
     ("Pick up where you left off, recently played, latest additions", By::Core, Built, Built),
-    ("Something new, rediscover, on this day, the last 30 days", By::Nobody, Missing, Missing),
+    ("Something new, rediscover, on this day, the last 30 days", By::Core, Partly, Partly),
     ("Recap announcements, dismissed on every device", By::Nobody, Missing, Missing),
     ("Head to head with previews, swipes and keys", By::Nobody, Missing, Missing),
     ("Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check", By::Nobody, Missing, Missing),
