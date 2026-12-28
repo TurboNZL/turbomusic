@@ -1,0 +1,26 @@
+# The server's .deb, installed on a clean machine with systemd: does the server answer? Whenever something that goes into the package changes. It publishes nothing.
+# (build.yml asks the same of the package of a release, before it is published.)
+name: Server package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/electron/**', 'packages/server/**', 'packages/core/**', '.github/workflows/server-deb.yml']
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --ignore-scripts --filter @turbomusic/web --filter @turbomusic/core --filter @turbomusic/server --filter @turbomusic/electron
+      - run: cd apps/electron && npm pkg set version=2026.99.0
+      - run: pnpm --filter @turbomusic/electron run dist:server:linux --publish never
+      - name: The package of the last release, to update from
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'turbomusic-server-*.deb' --output before.deb
+      - run: node --experimental-strip-types --disable-warning=ExperimentalWarning apps/electron/ci/server-deb.mjs apps/electron/release/server-linux/turbomusic-server-2026.99.0.deb 2026.99.0 before.deb
