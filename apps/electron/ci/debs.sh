@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 node scripts/appstream.mjs check "$@"
+# what an earlier test left
+for deb in "$@"; do sudo dpkg -P "$(dpkg-deb -f "$deb" Package)" > /dev/null 2>&1 || true; done
 kept=("$HOME/.config/TurboMusic/desktop.json" "$HOME/.config/TurboMusic/library/turbomusic.db" "$HOME/.config/turbomusic/settings.json" "$HOME/.local/share/turbomusic/library.db" /var/lib/turbomusic/kept.db)
 for how in -r -P; do for deb in "$@"; do
   name=$(dpkg-deb -f "$deb" Package)
