@@ -187,7 +187,7 @@ fun TransportOf(p: JSONObject, desk: Desk, live: Live) {
 /** corners at its start and at its end */
 private fun sided(a: Dp, b: Dp) = RoundedCornerShape(a.coerceAtLeast(0.dp), b.coerceAtLeast(0.dp), b.coerceAtLeast(0.dp), a.coerceAtLeast(0.dp))
 
-/** The same in the player bar: play and next, and a key of the app's own at the end. `on`: what it opens is open. */
+/** The same in the player bar: play and next (Liquid Glass: previous too), and a key of the app's own at the end. `on`: what it opens is open. */
 @Composable
 fun RowScope.BarKeysOf(p: JSONObject, desk: Desk, live: Live, @DrawableRes icon: Int, name: String, on: Boolean, open: () -> Unit) {
     val l = LocalLook.current; val c = LocalPalette.current
@@ -209,9 +209,15 @@ fun RowScope.BarKeysOf(p: JSONObject, desk: Desk, live: Live, @DrawableRes icon:
         return
     }
     // on the bar Jam's play button has the page's own ink, not the accent: just what Play has
-    if (l.glass) ToggleOf(toggle, desk, live, wide = 46.dp) else ToggleOf(toggle, desk, live, Modifier.padding(horizontal = 4.dp), wide = 44.dp, face = if (l.id == "jam") lookOf("play") else l)
-    IconKey(picture(next), next.text("label"), size = 46.dp, bare = true, ink = c.fg, onClick = skip)
-    IconKey(icon, name, size = 46.dp, bare = true, ink = if (on) c.accent else c.fg, onClick = open)
+    // Liquid Glass has the same three keys here as in the full player, only smaller
+    if (l.glass) {
+        val back = p.getJSONObject("back")
+        IconKey(picture(back), back.text("label"), size = 42.dp, bare = true, ink = c.fg, enabled = back.optBoolean("enabled", true)) { back.act()?.let { desk.use(it) } }
+        ToggleOf(toggle, desk, live, wide = 42.dp)
+    } else ToggleOf(toggle, desk, live, Modifier.padding(horizontal = 4.dp), wide = 44.dp, face = if (l.id == "jam") lookOf("play") else l)
+    val size = if (l.glass) 42.dp else 46.dp
+    IconKey(picture(next), next.text("label"), size = size, bare = true, ink = c.fg, onClick = skip)
+    IconKey(icon, name, size = size, bare = true, ink = if (on) c.accent else c.fg, onClick = open)
 }
 
 // ---- thumbs and memories

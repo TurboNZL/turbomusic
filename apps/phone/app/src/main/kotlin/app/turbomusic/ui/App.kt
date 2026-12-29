@@ -118,7 +118,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
             val kept = rememberSaveableStateHolder()
             val e = store.here
             // a place slides in from the side it has in the dock, a page from the right; going back runs the other way
-            AnimatedContent(e to e.results, label = "page", transitionSpec = {
+            AnimatedContent(e to e.results, Modifier.underClock(), label = "page", transitionSpec = {
                 val (a, b) = initialState.first to targetState.first
                 val right = if (a.tab != b.tab) dock().let { it.indexOf(b.tab) > it.indexOf(a.tab) } else b.depth > a.depth
                 if (a === b) fadeIn(spring(stiffness = 1500f)) togetherWith fadeOut(spring(stiffness = 1500f))
@@ -139,7 +139,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
                 }
             }
         }
-        // the page runs on behind the clock, with nothing drawn over it
+        // the page's ground runs on behind the clock; what scrolls fades out before it gets there
         val bg = LocalPalette.current.bg
         if (look.grouped) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(density) { bottom.toDp() } + 18.dp).background(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.22f to bg, 1f to bg)))
         Search(store, behind, nowhere, Modifier.align(Alignment.TopCenter).then(under).onSizeChanged { top = it.height })
