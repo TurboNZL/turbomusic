@@ -239,3 +239,7 @@ html[data-selecting] .bt-content { padding-bottom: 9rem !important; }
 
 /* Wired's play key is square like its other keys, in the player and the bar: the markup rounds it for every other look. */
 :is(html, div)[data-ui="wired"] :is(.bt-play, .bt-now-play) { border-radius: var(--ctl-r) !important; }
+
+/* Liquid Glass: previous and next are bare in the full player, as in the bar (the glass theme's own ghost rules, for these two keys). */
+:is(html, div)[data-ui="liquid"] .btn.bt-now-skip:not(:hover):not(:focus-visible):not(:active) { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+html[data-glass="real"][data-ui="liquid"] .btn.bt-now-skip:not(:hover):not(:focus-visible):not(:active) { --lg-btn-fill: transparent; background: none; box-shadow: none; }

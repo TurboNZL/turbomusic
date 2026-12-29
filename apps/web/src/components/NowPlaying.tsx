@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePresence } from '../lib/presence.ts';
-import { EyeOff, SlidersHorizontal, Maximize2, Minimize2, Moon, Pause, Pin, PinOff, Play, Loader2, SkipBack, SkipForward, X, Mic2, Minus, Plus, Volume2, Info, ListOrdered } from 'lucide-react';
+import { EyeOff, SlidersHorizontal, Maximize2, Minimize2, Moon, Pause, Pin, PinOff, Play, Loader2, SkipBack, SkipForward, X, Mic2, Minus, Plus, Volume2, Info, ListMusic } from 'lucide-react';
 import { desktop } from '../lib/settings.ts';
 import { useLibrary } from '../lib/derive.ts';
 import { usePlaybackView } from '../lib/connect.ts';
@@ -216,9 +216,9 @@ export function NowPlaying() {
           <span className="w-10">{fmtTime(v.duration)}</span>
         </div>
         <div className="bt-now-transport flex items-center justify-center gap-3">
-          <button className="btn" title="Previous" onClick={v.prev}><SkipBack size={20} /></button>
+          <button className="bt-now-skip btn" title="Previous" onClick={v.prev}><SkipBack size={20} /></button>
           <button className="bt-now-play btn btn-accent !rounded-full !p-3.5" data-playing={v.playing || undefined} title={v.playing ? 'Pause' : 'Play'} onClick={v.toggle}>{v.loading ? <Loader2 size={22} className="animate-spin" /> : v.playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button>
-          <button className="btn" title="Next" onClick={v.next}><SkipForward size={20} /></button>
+          <button className="bt-now-skip btn" title="Next" onClick={v.next}><SkipForward size={20} /></button>
         </div>
         {/* the rest of the expanded player: rating, thumbs and memories, volume, info and the queue */}
         {ctl === 'full' && <div className="flex items-center justify-center gap-3 max-sm:flex-wrap">
@@ -226,7 +226,7 @@ export function NowPlaying() {
           <label className="flex items-center gap-1.5 text-muted max-sm:hidden"><Volume2 size={16} className="shrink-0" />
             <input type="range" aria-label="Volume" className="bt-range bt-hit w-24" style={{ '--p': `${Math.min(100, v.volume * 100)}%` } as React.CSSProperties} min={0} max={1} step={0.01} value={v.volume} onChange={(e) => v.setVolume(Number(e.target.value))} /></label>
           <button type="button" className="btn btn-ghost !p-2" title="Track info" aria-label="Track info" onClick={() => { setNow(false); useEditor.getState().open({ kind: 'track-details', id: track.id }); }}><Info size={16} /></button>
-          <Link to="/queue" className="btn btn-ghost !p-2" title="The queue" aria-label="The queue" onClick={() => setNow(false)}><ListOrdered size={16} /></Link>
+          <Link to="/queue" className="btn btn-ghost !p-2" title="The queue" aria-label="The queue" onClick={() => setNow(false)}><ListMusic size={16} /></Link>
         </div>}
       </footer>}
     </div>
