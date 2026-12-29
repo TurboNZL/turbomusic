@@ -185,7 +185,16 @@ impl Engine {
         let tx = self.tx.clone();
         let _ = std::thread::Builder::new().name("open song".into()).spawn(move || { let d = open().and_then(Decoder::open); let _ = tx.send(Cmd::Opened(key, d)); });
     }
-    fn clear(&mut self) { let mut r = self.shared.ring.lock().expect("ring"); r.frames.clear(); r.marks.clear(); r.jumped = true; self.mixer.made = r.played; }
+    fn clear(&mut self, r: &mut Ring) { r.frames.clear(); r.marks.clear(); r.jumped = true; self.mixer.made = r.played; }
+    fn reset(&mut self) { let shared = self.shared.clone(); self.clear(&mut shared.ring.lock().expect("ring")); }
+    /// Notes where in the sound each song, or each new place in one, begins.
+    fn mark(&mut self, r: &mut Ring) {
+        for (at, key, pos) in self.mixer.started.drain(..) {
+            let length = [self.mixer.now.as_ref(), self.mixer.crossing.as_ref().map(|c| &c.old)].into_iter().flatten().find(|d| d.key == key).map_or(0.0, |d| d.dec.length);
+            r.marks.push_back(Mark { at, key, pos, length });
+            if self.next.as_ref().is_some_and(|n| n.0 == key) { self.next = None; self.playing = Some((key, 0.0)); }
+        }
+    }
     fn loading(&self, on: bool) { self.shared.status.lock().expect("status").loading = on; }
 
     fn run(mut self, rx: Receiver<Cmd>, wake: impl Fn()) {
@@ -214,16 +223,17 @@ impl Engine {
     fn obey(&mut self, cmd: Cmd) {
         match cmd {
             Cmd::Wake => {}
-            Cmd::Stop => { self.clear(); self.mixer.play(None); (self.playing, self.next) = (None, None); self.loading(false); }
+            Cmd::Stop => { self.reset(); self.mixer.play(None); (self.playing, self.next) = (None, None); self.loading(false); }
             Cmd::Play(song, at) => {
-                self.clear();
+                self.reset();
                 self.mixer.play(None);
                 self.mixer.started.clear();
                 (self.playing, self.next) = (Some((song.key, at)), None);
                 self.loading(true);
                 self.open(song.key, song.open);
             }
-            Cmd::Seek(at) => if self.mixer.now.is_some() { self.clear(); self.mixer.seek(at); } else if let Some(p) = &mut self.playing { p.1 = at; },
+            // in one go: with nothing marked in between, the app would hear silence and take the song for over
+            Cmd::Seek(at) => if self.mixer.now.is_some() { let shared = self.shared.clone(); let mut r = shared.ring.lock().expect("ring"); self.clear(&mut r); self.mixer.seek(at); self.mark(&mut r); } else if let Some(p) = &mut self.playing { p.1 = at; },
             Cmd::Next(None) => { self.next = None; self.mixer.follow(None); }
             Cmd::Next(Some((song, fade))) => match &mut self.next {
                 Some((key, f, _)) if *key == song.key => { *f = fade; if let Some(n) = &mut self.mixer.next { n.1 = fade; } }
@@ -241,7 +251,7 @@ impl Engine {
                         if let (true, Some((_, at))) = (current, self.playing) {
                             let at = if at < 0.0 { middle(deck.dec.length, -at) } else { at };
                             if at > 0.0 { deck.seek(at); }
-                            self.clear();
+                            self.reset();
                             self.mixer.play(Some(deck));
                             self.loading(false);
                         } else if let Some((_, fade, state)) = &mut self.next {
@@ -279,13 +289,10 @@ impl Engine {
         let have = self.shared.ring.lock().expect("ring").frames.len();
         let mut made = Vec::new();
         self.mixer.fill(((AHEAD * rate) as usize).saturating_sub(have), &mut made);
-        let mut r = self.shared.ring.lock().expect("ring");
+        let shared = self.shared.clone();
+        let mut r = shared.ring.lock().expect("ring");
         r.frames.extend(made);
-        for (at, key, pos) in self.mixer.started.drain(..) {
-            let length = [self.mixer.now.as_ref(), self.mixer.crossing.as_ref().map(|c| &c.old)].into_iter().flatten().find(|d| d.key == key).map_or(0.0, |d| d.dec.length);
-            r.marks.push_back(Mark { at, key, pos, length });
-            if self.next.as_ref().is_some_and(|n| n.0 == key) { self.next = None; self.playing = Some((key, 0.0)); }
-        }
+        self.mark(&mut r);
     }
 
     /// Opens the sound card if it is not open. Without one, songs run in silence.
@@ -397,6 +404,17 @@ mod test {
             assert!(middle > before.min(after) * 0.6 && middle < before.max(after) * 1.4, "{before} {middle} {after}");
             assert!(m.crossing.is_none());
         }
+    }
+
+    #[test]
+    fn a_seek_never_leaves_silence_noted() {
+        let shared = Arc::new(Shared { ring: Default::default(), rate: AtomicU32::new(48000), paused: Default::default(), volume: Default::default(), bands: Default::default(), retuned: Default::default(), broken: Default::default(), status: Default::default() });
+        let mut e = Engine::new(shared.clone(), std::sync::mpsc::channel().0);
+        e.mixer.play(Some(deck(7, "demo-1-0", 48000)));
+        e.mixer.started.clear();
+        e.obey(Cmd::Seek(3.0));
+        // before anything more is decoded, the song is already heard at its new place
+        assert_eq!(shared.ring.lock().unwrap().marks.front().map(|m| (m.key, m.pos)), Some((7, 3.0)));
     }
 
     #[test]
