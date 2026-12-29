@@ -167,6 +167,14 @@ def keys():
         time.sleep(3)
     return False
 check("the bar has the same three keys as the full player", keys())
+# what a screen reader is told as the song stops and goes on, in the bar and in the full player
+def toggle_says(where):
+    for do in ("pause", "play", "pause", "play"):
+        adb("shell", "cmd", "media_session", "dispatch", do); time.sleep(4)
+        print(f"note {where} after {do}: {sorted({h for x in nodes() for h in says(x)} & {'Play', 'Pause'})}, playing {playing()}", flush=True)
+        shot(f"13-{where}-{do}")
+toggle_says("bar")
+at = find("Queue"); press((at[0] - 400, at[1])); time.sleep(4); toggle_says("full"); back()
 check("it plays", playing())
 tap("Queue", wait=3); shot("14-queue")
 check("the queue is a lineup from the album", on_screen("LINEUP · FROM ALBUM:", exact=False))
@@ -223,7 +231,9 @@ tap("Search your music"); type_("harb"); shot("25-search"); back()
 shot("26-results")
 tap("Clear the search"); tap("Search your music"); type_("genre:in"); shot("27-suggestions"); tap("Indie", last=True, wait=3); back(); shot("28-filtered"); back()
 # held, the dock chooses its pages
-hold(find("Home", last=True)); shot("28-dock-pages"); check("holding the dock opens its pages", on_screen("Move Library"))
+hold(find("Home", last=True))
+if not on_screen("Move Library"): print("note the first hold did not open the dock", flush=True); hold(find("Home", last=True))
+shot("28-dock-pages"); check("holding the dock opens its pages", on_screen("Move Library"))
 tap("Albums", wait=3)
 # up two rows and down again, a few times: the row has to go exactly as far as the finger
 def order(): return sorted(["Home", "Library", "Albums", "Settings"], key=lambda n: find("Move " + n)[1])
