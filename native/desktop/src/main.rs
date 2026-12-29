@@ -1,15 +1,11 @@
 //! TurboMusic for the desktop (step 4 of docs/development/NATIVE_PLAN.md). This file is the window; see README.md for the rest.
 
 mod app;
-mod calm;
+use turbo_egui::{calm, dock, glass, goo, gpu};
 mod covers;
 mod decode;
 mod demo;
-mod dock;
 mod eq;
-mod glass;
-mod goo;
-mod gpu;
 mod icons;
 mod kit;
 mod mood;

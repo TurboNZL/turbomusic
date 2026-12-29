@@ -1079,7 +1079,7 @@ impl View {
         let r = Rect::from_center_size(pos2(all.center().x, all.bottom() - EDGE - dock::HIGH / 2.0), vec2((all.width() - EDGE * 2.0).min(130.0 * dock.len() as f32), dock::HIGH));
         let spot = self.spot(&dock);
         let at = dock.iter().position(|p| *p == spot).unwrap_or(0);
-        let tabs: Vec<Tab> = dock.iter().filter_map(|p| place(p)).map(|x| Tab { icon: ic::of(x.icon), label: x.label }).collect();
+        let tabs: Vec<Tab> = dock.iter().filter_map(|p| place(p)).map(|x| Tab { icon: ic::of(x.icon), label: x.label, count: "" }).collect();
         let got = layer(ctx, "dock", Order::Middle, r, |ui| self.dock.draw(ui, &k, glass, r, at, &tabs));
         if let Some(i) = got { self.go(ctx, app, dock[i]); }
         if std::mem::take(&mut self.dock.asked) { self.flip(ctx, Sheet::Dock); }

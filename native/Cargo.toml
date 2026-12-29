@@ -2,6 +2,8 @@
 members = ["core", "browser", "client", "phone", "desktop"]
 # the desktop app needs the sound and window libraries of a desktop, so it is only built when it is asked for
 default-members = ["core", "browser", "client", "phone"]
+# the engine's modules are their own workspaces (they test themselves in the engine); here they are only used
+exclude = ["egui-kit"]
 resolver = "2"
 
 [profile.release]
