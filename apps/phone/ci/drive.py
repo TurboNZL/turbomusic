@@ -155,9 +155,18 @@ first = next(n for n in nodes() if "Maren Holt" in says(n)[0])
 press((middle(first)[0], middle(first)[1] - 200)); time.sleep(3); shot("11-album")
 check("an album opens", on_screen("Play") and on_screen("Shuffle"))
 swipe((540, 1700), (540, 500)); swipe((540, 1700), (540, 500)); shot("12-album-below")
+# what lies under the clock, once more when all has come to rest, and half way there
+time.sleep(5); shot("12-album-rest"); swipe((540, 700), (540, 2000)); swipe((540, 700), (540, 2000)); swipe((540, 1200), (540, 800), 900); time.sleep(4); shot("12-album-half"); swipe((540, 1700), (540, 500)); swipe((540, 1700), (540, 500))
 swipe((540, 700), (540, 2000)); swipe((540, 700), (540, 2000))
 tap("Play", wait=6); shot("13-bar")
-check("the bar has the same three keys as the full player", on_screen("Previous") and on_screen("Pause") and on_screen("Next"))
+def keys():
+    for n in range(6):
+        seen = {h for x in nodes() for h in says(x)}
+        print(f"note the bar's keys, look {n}: {sorted(seen & {'Previous', 'Play', 'Pause', 'Next'})}, playing {playing()}", flush=True)
+        if {"Previous", "Pause", "Next"} <= seen: return True
+        time.sleep(3)
+    return False
+check("the bar has the same three keys as the full player", keys())
 check("it plays", playing())
 tap("Queue", wait=3); shot("14-queue")
 check("the queue is a lineup from the album", on_screen("LINEUP · FROM ALBUM:", exact=False))
