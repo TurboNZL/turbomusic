@@ -96,7 +96,7 @@ private fun dress(l: Look, p: Palette, strong: Boolean, down: Boolean): Dress {
 }
 
 /**
- * A button with an icon that wears the look; in Liquid Glass it is the kit's own. `circle`: round in every look, as the web's play button. `shape`: the corners it has in a
+ * A button with an icon that wears the look; in Liquid Glass it is the kit's own. `circle`: round whatever the look, as the web's play button is in every look but Wired. `shape`: the corners it has in a
  * joined row; without one it takes the look's own. `quiet`: a joined row's lower colour in Expressive.
  */
 @Composable
@@ -136,11 +136,11 @@ private fun ToggleOf(t: JSONObject, desk: Desk, live: Live, modifier: Modifier =
         IconKey(picture(key), key.text("label"), size = high, bare = true, ink = if (slow) Color.Transparent else p.fg, onClick = run)
         return@Box
     }
-    WornKey(picture(key), key.text("label"), wide = wide, high = high, strong = true, circle = shape == null, shape = shape, glyph = glyph, tint = if (slow) Color.Transparent else null, face = face, onClick = run)
+    WornKey(picture(key), key.text("label"), wide = wide, high = high, strong = true, circle = shape == null && face.id != "wired", shape = shape, glyph = glyph, tint = if (slow) Color.Transparent else null, face = face, onClick = run)
     if (slow) CompositionLocalProvider(LocalPalette provides p.copy(accent = face.strongInk(p))) { Loading(Modifier.size(high * 0.55f)) }
 }
 
-/** Previous, play and next. Expressive: one joined row that moves as one. The others: three buttons, the middle one round. Liquid Glass: only their icons. */
+/** Previous, play and next. Expressive: one joined row that moves as one. The others: three buttons, the middle one round (Wired: square). Liquid Glass: only their icons. */
 @Composable
 fun TransportOf(p: JSONObject, desk: Desk, live: Live) {
     val l = LocalLook.current
