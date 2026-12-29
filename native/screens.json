@@ -1,0 +1,7 @@
+{
+  "icons": ["House", "Library", "Music", "Settings"],
+  "own": {},
+  "copies": ["screens", "egui-kit", "egui-paint"],
+  "painters": [],
+  "says": {}
+}

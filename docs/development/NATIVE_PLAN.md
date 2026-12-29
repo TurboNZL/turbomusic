@@ -161,6 +161,8 @@ Mostly drawing, because the core and the screens exist by now. Extra work: windo
 - **Way back:** the last Electron release stays downloadable and opens with everything it had.
 - **Not in it yet:** artists, eras, playlists and singles pages, Home, Rank, Stats, recaps, Discover, notes, editing, imports, offline songs, Play on a device, Discord, light mode and the other styles. Editing opens in the web app.
 
+**Shared screens (2026-12-29).** A page is described once in `native/pages` with the engine's `screens` module and drawn by its painter (`native/egui-kit`, `native/egui-paint`, copies that are not edited here; `scripts/screens-gate.mjs` checks). The desktop's Settings is the first. `native/try` draws it on its own, in a window or a browser.
+
 ### Step 5: the light node
 Replaces the Node.js server, one group of routes at a time, tested by running the same requests against both and comparing the answers. Order: sync and files, then relay and `turbomusic.local`, then health and storage, then imports. Until it is ready, today's server and server app do the job. It can run beside steps 3 and 4.
 

@@ -6,6 +6,9 @@
 #[path = "full.rs"]
 mod full;
 
+use turbo_egui_paint::{Kitchen, Painter, Sent};
+use turbo_screens::{Window, Words};
+use turbomusic_pages::settings;
 use crate::app::{App, Part, clock, day};
 use crate::dock::{self, Dock, Tab};
 use crate::eq;
@@ -25,7 +28,7 @@ use turbomusic_client::{pages, times};
 use turbomusic_core::queue::Source;
 
 #[derive(Clone)]
-pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool, /** mixed first */ bool), /** the switch in a list's menu */ Shuffle, Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), Motion(&'static str), /** a song, from there on, */ Resume(String, f64) }
+pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool, /** mixed first */ bool), /** the switch in a list's menu */ Shuffle, Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), /** a song, from there on, */ Resume(String, f64) }
 /// What a line of a menu is besides a plain one. The switch and the counter leave the menu open, and it is asked for again after them.
 #[derive(Clone)]
 enum Look { Row, Switch(Arc<Topic>), Counter(Arc<Topic>, i64), Group(Vec<Item>) }
@@ -125,10 +128,10 @@ fn list_of(app: &App, s: &Section) -> Option<(Vec<String>, Source)> { let of = &
 pub struct View {
     k: Kit, dressed: String, pub palettes: Vec<(String, Palette)>,
     words: String, album: Option<String>, since: f64, list: (Vec<String>, Arc<Vec<String>>), made_for: (u64, String, String, bool), of: u64, fresh_page: bool,
-    pub page: Page, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
+    pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
-    menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code: String, code_error: bool,
+    menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code_error: bool,
     scrub: Option<(f32, f64)>, drag: Option<Drag>, drags: u64,
     /// what the sheet shows, also while it goes; the page of the dock it was opened from; how far the player bar has come; lineups that are folded
     shown: Sheet, on_sheet: bool, via: &'static str, up: f32, folded: std::collections::HashSet<String>, mover: Option<Drag>,
@@ -241,7 +244,7 @@ impl View {
         let k = Kit::new(&app.set.palette);
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
-        View { k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code: String::new(), code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        View { painter: Painter::inside(Kit::new(&app.set.palette), Kitchen::new(Words::of("TurboMusic"))), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -253,7 +256,7 @@ impl View {
     pub fn draw(&mut self, ui: &mut Ui, app: &mut App) -> Glass {
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);
-        if app.set.palette != self.dressed { self.k = Kit::new(&app.set.palette); self.k.dress(&ctx); self.dressed = app.set.palette.clone(); }
+        if app.set.palette != self.dressed { self.k = Kit::new(&app.set.palette); self.k.dress(&ctx); self.painter.k = Kit::new(&app.set.palette); self.dressed = app.set.palette.clone(); }
         app.set.zoom = ctx.zoom_factor();
         kit::CALM.store(match app.set.motion.as_str() { "less" => true, "full" => false, _ => crate::calm::STILL.load(std::sync::atomic::Ordering::Relaxed) }, std::sync::atomic::Ordering::Relaxed);
         let heard = app.tick(now);
@@ -290,12 +293,14 @@ impl View {
         if over < 1.0 {
             part(ui, all, "page", |ui| {
                 if over > 0.0 { ui.disable(); ui.set_opacity(1.0); }
-                match (self.page, self.album.clone()) { (Page::Albums, Some(a)) => self.album_page(ui, app, all, &a, now), (Page::Albums, None) => self.grid(ui, app, all, now), (Page::Songs, _) => self.song_page(ui, app, all, now), (Page::Home, _) => self.home_page(ui, app, all, now), (Page::Queue, _) => self.queue_page(ui, app, all), (Page::Settings, _) => self.settings_page(ui, app, all, now) }
+                match (self.page, self.album.clone()) { (Page::Albums, Some(a)) => self.album_page(ui, app, all, &a, now), (Page::Albums, None) => self.grid(ui, app, all, now), (Page::Songs, _) => self.song_page(ui, app, all, now), (Page::Home, _) => self.home_page(ui, app, all, now), (Page::Queue, _) => self.queue_page(ui, app, all), (Page::Settings, _) => {} }
             });
         }
+        // a shared page is drawn into the window itself; a sheet or a question of its own lies over the app's bars, which are then left out
+        let covered = self.page == Page::Settings && over < 1.0 && self.settings_page(ui, app, &mut glass, all, now, over == 0.0);
         crate::glass::mark(&ctx, Order::Background);
 
-        if over < 1.0 {
+        if over < 1.0 && !covered {
             // they are gone before the player's own controls come
             glass.dim = (1.0 - over * 2.4).max(0.0);
             ctx.data_mut(|d| d.insert_temp(Id::unique("dim"), glass.dim));
@@ -379,7 +384,6 @@ impl View {
             Act::Flip(d) => app.set.down = d,
             Act::Web(at) => app.web(&at),
             Act::Preset(i) => app.bands(eq::PRESETS[i].1),
-            Act::Motion(m) => app.set.motion = m.into(),
             Act::Drop(p, i) => app.clear(p, i, 1),
             Act::Resume(id, at) => app.resume(&id, at),
         }
@@ -1472,148 +1476,64 @@ impl View {
         if last { kit::text(ui.painter(), pos2(r.left() + 24.0, y + 60.0), Align2::LEFT_CENTER, &if d.is_empty() { "The sound card is opened when something plays".into() } else if d.starts_with("no sound") { "No sound card was found: songs run in silence".into() } else { format!("Playing through {d}") }, 12.0, 400.0, k.p.muted, r.width() - 48.0); }
     }
 
-    fn settings_page(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
-        let k = self.k.clone();
-        let wide = (all.width() - 48.0).min(620.0);
-        let g = came((now - self.since) as f32);
-        if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
-        let mut s = ScrollArea::vertical().id_salt("settings").auto_shrink(false);
-        if std::mem::take(&mut self.fresh_settings) { self.wheel.stop(); s = s.vertical_scroll_offset(0.0); }
-        s.show(ui, |ui| {
-            let size = Id::unique("how high the settings are");
-            let mut highs: [f32; 4] = ui.data(|d| d.get_temp(size)).unwrap_or([150.0, 220.0, 130.0, 260.0]);
-            let was = highs;
-            let (r, _) = ui.allocate_exact_size(vec2(all.width(), HEAD + highs.iter().sum::<f32>() + 28.0 + self.foot()), Sense::hover());
-            let x = r.center().x - wide / 2.0;
-            let mut y = r.top() + HEAD + (1.0 - g) * 34.0;
-            part(ui, r, "settings", |ui| {
-                ui.multiply_opacity((g * 1.4).min(1.0));
-                for i in 0..4 {
-                    kit::card(ui.painter(), &k, Rect::from_min_size(pos2(x, y), vec2(wide, highs[i])), k.l.card);
-                    let (from, room) = (pos2(x + 22.0, y + 20.0), wide - 44.0);
-                    let end = match i { 0 => self.server(ui, app, from, room), 1 => self.looks(ui, app, from, room), 2 => self.about(ui, app, from, room), _ => self.times(ui, app, from, room) };
-                    let high = end - y + 20.0;
-                    y += highs[i] + 14.0;
-                    highs[i] = high;
-                }
-            });
-            // a card is as high as what lay on it in the picture before
-            if highs.iter().zip(was).any(|(a, b)| (a - b).abs() > 0.5) { ui.data_mut(|d| d.insert_temp(size, highs)); ui.ctx().request_repaint(); }
-        });
-    }
-    /// Each part of the settings starts at `at` and answers where it ends.
-    fn server(&mut self, ui: &mut Ui, app: &mut App, at: Pos2, wide: f32) -> f32 {
-        let k = self.k.clone();
-        let (x, mut y) = (at.x, at.y);
-        if let Some(s) = app.set.server.clone() {
-            let host = s.url.split("//").nth(1).unwrap_or(&s.url).to_owned();
-            kit::text(ui.painter(), pos2(x, y), Align2::LEFT_TOP, &host, 16.0, 600.0, k.p.fg, wide);
-            y += 25.0;
-            let n = times::thousands;
-            let say = if app.status.is_empty() { { let many = |c: usize, of: &str| format!("{} {of}{}", n(c), if c == 1 { "" } else { "s" }); format!("{}, {}", many(app.lib.albums.len(), "album"), many(app.lib.tracks().count(), "song")) } } else { app.status.clone() };
-            y += kit::lines(ui.painter(), pos2(x, y), &say, 14.0, 400.0, k.p.muted, wide) + 14.0;
-            if kit::button(ui, &k, pos2(x, y), "Disconnect", None, false).0.clicked() { app.connect(None); self.album = None; }
-            y + 44.0
-        } else {
-            kit::text(ui.painter(), pos2(x, y), Align2::LEFT_TOP, "Your server", 16.0, 600.0, k.p.fg, wide);
-            y += 25.0;
-            y += kit::lines(ui.painter(), pos2(x, y), "Paste a pairing code: in the web app under Settings, Server, Pair a device. The music here until then is made up.", 14.0, 400.0, k.p.muted, wide) + 12.0;
-            let q = kit::field(ui, &k, Rect::from_min_size(pos2(x, y), vec2(wide - 112.0, 46.0)), Id::unique("pairing code"), &mut self.code, "Pairing code", false);
-            if q.changed() { self.code_error = false; }
-            let enter = q.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if kit::button(ui, &k, pos2(x + wide - 100.0, y + 1.0), "Connect", None, true).0.clicked() || enter {
-                match Server::from_code(&self.code) { Some(s) => { app.connect(Some(s)); self.code.clear(); self.album = None; self.words.clear(); } None => self.code_error = true }
-            }
-            y += 46.0;
-            if self.code_error { kit::text(ui.painter(), pos2(x, y + 9.0), Align2::LEFT_TOP, "This is not a pairing code: it starts with CUR1-", 13.0, 500.0, k.p.bad, wide); y += 26.0; }
-            y
-        }
-    }
-    fn looks(&mut self, ui: &mut Ui, app: &mut App, at: Pos2, wide: f32) -> f32 {
-        let k = self.k.clone();
-        let x = at.x;
-        const ROW: f32 = 54.0;
-        let mut y = at.y - 6.0 + ROW / 2.0;
-        kit::text(ui.painter(), pos2(x, y), Align2::LEFT_CENTER, "Colour", 15.0, 550.0, k.p.fg, wide);
-        let room = wide - 90.0;
-        let step = (room / self.palettes.len() as f32).min(38.0);
-        for (i, (id, p)) in self.palettes.clone().iter().enumerate() {
-            let c = pos2(x + wide - step * (self.palettes.len() - i) as f32 + step / 2.0, y);
-            let on = app.set.palette == *id;
-            let q = kit::named(ui, Rect::from_center_size(c, vec2(step, 34.0)), Id::unique(("colour", i)), &format!("Colour {}", i + 1), Some(on), Sense::click());
-            let s = kit::squeeze(ui, &q, 0.85) * (step / 34.0).min(1.0);
-            ui.painter().circle_filled(c, 11.0 * s, p.accent);
-            if on { ui.painter().circle_stroke(c, 14.5 * s, egui::Stroke::new(2.0, k.p.fg)); }
-            kit::ring(ui, &k, &q, Rect::from_center_size(c, Vec2::splat(26.0)), 13.0);
-            if q.clicked() { app.set.palette = id.clone(); }
-        }
-        y += ROW;
-        kit::text(ui.painter(), pos2(x, y), Align2::LEFT_CENTER, "Size", 15.0, 550.0, k.p.fg, wide);
-        let z = app.set.zoom;
-        kit::text(ui.painter(), pos2(x + wide - 66.0, y), Align2::CENTER_CENTER, &format!("{:.0}%", z * 100.0), 14.0, 550.0, k.p.fg, 60.0);
-        for (dx, words, label, by) in [(112.0, "−", "Smaller", -0.1), (20.0, "+", "Larger", 0.1)] {
-            let q = kit::key(ui, &k, pos2(x + wide - dx, y), 40.0, "", label, false, false);
-            kit::text(ui.painter(), q.rect.center(), Align2::CENTER_CENTER, words, 19.0, 500.0, k.p.fg, 30.0);
-            if q.clicked() { ui.ctx().set_zoom_factor(((z + by) * 10.0).round().clamp(5.0, 25.0) / 10.0); }
-        }
-        y += ROW;
-        let m = app.set.motion.clone();
-        let name = |m: &str| match m { "less" => "Less, and no blur", "full" => "All of it", _ => "As on your desktop" };
-        kit::text(ui.painter(), pos2(x, y), Align2::LEFT_CENTER, "Movement", 15.0, 550.0, k.p.fg, wide);
-        let long = ui.painter().layout_job(kit::job(name(&m), 14.0, 600.0, k.p.fg, 400.0)).size().x + 40.0;
-        let q = kit::button(ui, &k, pos2(x + wide - long, y - 22.0), name(&m), None, false).0;
-        if q.clicked() { self.ask = Some(Ask { from: q.rect, worn: q.id, face: None, glass: false, title: "Movement".into(), items: ["desktop", "full", "less"].map(|o| choice(name(o), m == o, Act::Motion(o))).into(), keyboard: q.has_focus(), sheet: false }); }
-        y += ROW;
-        kit::text(ui.painter(), pos2(x, y), Align2::LEFT_CENTER, "Dock", 15.0, 550.0, k.p.fg, wide);
-        let long = ui.painter().layout_job(kit::job("Choose its pages", 14.0, 600.0, k.p.fg, 400.0)).size().x + 40.0;
-        if kit::button(ui, &k, pos2(x + wide - long, y - 22.0), "Choose its pages", None, false).0.clicked() { self.flip(ui.ctx(), Sheet::Dock); }
-        y + ROW / 2.0 - 6.0
-    }
-
-    /// Which version this is, the next one, and what this app cannot do yet.
-    fn about(&mut self, ui: &mut Ui, app: &mut App, at: Pos2, wide: f32) -> f32 {
+    /// Settings is a shared page (`turbomusic-pages`), drawn by the engine's painter inside this window; here are only what it shows and what its actions do.
+    fn settings_window(&self, app: &App, now: f64) -> Window {
         use crate::update::State as S;
-        let k = self.k.clone();
-        let (x, mut y) = (at.x, at.y);
+        let title = format!("{} {}", crate::TITLE, crate::VERSION);
+        let home = app.set.server.as_ref().map(|s| {
+            let n = times::thousands;
+            let many = |c: usize, of: &str| format!("{} {of}{}", n(c), if c == 1 { "" } else { "s" });
+            let say = if app.status.is_empty() { format!("{}, {}", many(app.lib.albums.len(), "album"), many(app.lib.tracks().count(), "song")) } else { app.status.clone() };
+            settings::Home { host: s.url.split("//").nth(1).unwrap_or(&s.url).to_owned(), say }
+        });
         let state = app.updates.state();
-        kit::text(ui.painter(), pos2(x, y), Align2::LEFT_TOP, &format!("{} {}", crate::TITLE, crate::VERSION), 16.0, 600.0, k.p.fg, wide);
-        y += 25.0;
         let say = match &state { S::Off | S::Idle => String::new(), S::Looking => "Looking for a newer one…".into(), S::Newest => "This is the newest".into(), S::Getting(v, n) => format!("Getting {v}: {n}%"), S::Ready(v) => format!("{v} is ready"), S::Asking(_) => "Waiting for your password…".into(), S::Again => "Starting again…".into(), S::Failed(e, None) => e.clone(), S::Failed(e, Some(c)) => format!("{e}. In a terminal: {c}") };
-        if !say.is_empty() { y += kit::lines(ui.painter(), pos2(x, y), &say, 14.0, 400.0, if matches!(state, S::Failed(..)) { k.p.bad } else { k.p.muted }, wide); }
-        y += 12.0;
-        let mut next = x;
         let press = match &state { S::Ready(_) | S::Asking(_) | S::Again => Some("Restart to update"), S::Failed(_, Some(_)) => Some("Copy the command"), S::Off => None, _ => Some("Look for updates") };
-        if let Some(p) = press {
-            let (q, end) = kit::button(ui, &k, pos2(x, y), p, None, matches!(state, S::Ready(_)));
-            if q.clicked() { match &state { S::Ready(_) => app.updates.install(), S::Failed(_, Some(c)) => ui.ctx().copy_text(c.clone()), S::Asking(_) | S::Again => {} _ => app.updates.look() } }
-            next = end + 8.0;
-        }
-        if app.set.server.is_some() {
-            if kit::button(ui, &k, pos2(next, y), "Open the web app", None, false).0.clicked() { app.web("/"); }
-            y += 58.0;
-            y += kit::lines(ui.painter(), pos2(x, y), "Ranking, stats, playlists, notes, editing and imports are in the web app for now.", 14.0, 400.0, k.p.muted, wide);
-            return y;
-        }
-        y + 44.0
+        let update = settings::Update { say, failed: matches!(state, S::Failed(..)), press: press.map(|p| (p.to_owned(), matches!(state, S::Ready(_)))) };
+        let mut lines = times::lines(&title);
+        if app.covers.gone() > 0 { lines.push(format!("Covers that could not be had so far: {}", times::thousands(app.covers.gone()))); }
+        let colours = self.palettes.iter().map(|(id, p)| (id.clone(), format!("#{:02x}{:02x}{:02x}", p.accent.r(), p.accent.g(), p.accent.b()))).collect();
+        let shown = settings::State { home, bad_code: self.code_error, colours, colour: app.set.palette.clone(), zoom: app.set.zoom, motion: app.set.motion.clone(), dock: true, version: title, update, times: lines, copied: now - self.copied < 2.0, can_read_again: !app.reading };
+        let mut screen = settings::page(&shown);
+        // the search box stands where a title would
+        screen.title.clear();
+        Window { key: format!("settings {}", self.visits), depth: 0, tab: "settings".into(), tabs: Vec::new(), screen, running: Vec::new(), again: None }
     }
 
-    /// How long things took and what came, to read or to copy.
-    fn times(&mut self, ui: &mut Ui, app: &App, at: Pos2, wide: f32) -> f32 {
-        let k = self.k.clone();
-        let (x, mut y) = (at.x, at.y);
-        kit::text(ui.painter(), pos2(x, y), Align2::LEFT_TOP, "Loading times", 16.0, 600.0, k.p.fg, wide);
-        y += 30.0;
-        let mut lines = times::lines(&format!("{} {}", crate::TITLE, crate::VERSION));
-        if app.covers.gone() > 0 { lines.push(format!("Covers that could not be had so far: {}", times::thousands(app.covers.gone()))); }
-        // the first line, the version, is on the card above; it is there to be copied
-        for l in lines.iter().skip(1) { y += kit::lines(ui.painter(), pos2(x, y), l, 13.0, 450.0, k.p.muted, wide) + 6.0; }
-        let now = ui.input(|i| i.time);
-        let fresh = now - self.copied < 2.0;
-        if fresh { ui.ctx().request_repaint_after_secs(0.5); }
-        let (q, end) = kit::button(ui, &k, pos2(x, y + 8.0), if fresh { "Copied" } else { "Copy" }, None, false);
-        if q.clicked() { ui.ctx().copy_text(lines.join("\n")); self.copied = now; }
-        if app.set.server.is_some() && !app.reading && kit::button(ui, &k, pos2(end + 8.0, y + 8.0), "Read everything again", None, false).0.clicked() { app.read_again(); }
-        y + 52.0
+    fn settings_heard(&mut self, ctx: &Context, app: &mut App, sent: Vec<Sent>, now: f64) {
+        use crate::update::State as S;
+        use settings::Deed;
+        for s in sent {
+            let Some(deed) = settings::heard(&s.act, &s.value, &s.fields) else { continue };
+            ctx.request_repaint();
+            match deed {
+                Deed::Disconnect => { app.connect(None); self.album = None; }
+                Deed::Connect(code) => match Server::from_code(&code) { Some(x) => { app.connect(Some(x)); self.code_error = false; self.album = None; self.words.clear(); } None => self.code_error = true },
+                Deed::Colour(c) => app.set.palette = c,
+                Deed::Zoom(by) => ctx.set_zoom_factor(((app.set.zoom + by as f32 * 0.1) * 10.0).round().clamp(5.0, 25.0) / 10.0),
+                Deed::Motion(m) => app.set.motion = m,
+                Deed::Dock => self.flip(ctx, Sheet::Dock),
+                Deed::Update => match app.updates.state() { S::Ready(_) => app.updates.install(), S::Failed(_, Some(c)) => ctx.copy_text(c), S::Asking(_) | S::Again => {} _ => app.updates.look() },
+                Deed::Web => app.web("/"),
+                Deed::Copy => { let mut lines = times::lines(&format!("{} {}", crate::TITLE, crate::VERSION)); if app.covers.gone() > 0 { lines.push(format!("Covers that could not be had so far: {}", times::thousands(app.covers.gone()))); } ctx.copy_text(lines.join("\n")); self.copied = now; }
+                Deed::ReadAgain => app.read_again(),
+            }
+        }
+        // "Copied" goes back to "Copy" by itself
+        if now - self.copied < 2.0 { ctx.request_repaint_after_secs(0.5); }
+    }
+
+    fn settings_page(&mut self, ui: &mut Ui, app: &mut App, glass: &mut Glass, all: Rect, now: f64, live: bool) -> bool {
+        let ctx = ui.ctx().clone();
+        if std::mem::take(&mut self.fresh_settings) { self.wheel.stop(); self.visits += 1; }
+        let window = self.settings_window(app, now);
+        let g = came((now - self.since) as f32);
+        if g < 0.999 && now - self.since < 1.5 { ctx.request_repaint(); }
+        let room = Rect::from_min_max(pos2(all.left(), all.top() + HEAD - 14.0), all.max).translate(vec2(0.0, (1.0 - g) * 34.0));
+        let foot = self.foot();
+        let sent = ui.scope(|ui| { if !live { ui.disable(); } ui.multiply_opacity((g * 1.4).min(1.0)); self.painter.draw_in(ui, room, foot, glass, &window) }).inner;
+        self.settings_heard(&ctx, app, sent, now);
+        self.painter.covers(&window)
     }
 
     fn menus(&mut self, ctx: &Context, app: &mut App, glass: &mut Glass, all: Rect) {

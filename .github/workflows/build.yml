@@ -17,7 +17,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'blood/**', '.github/workflows/blood.yml', 'native/phone/**', 'native/browser/**', 'apps/phone/**', 'scripts/phone-icons.mjs', '.github/workflows/native.yml', 'packages/*/test/**', 'apps/web/test/**', 'scripts/build-core.sh', 'scripts/check-core.sh']
+    paths-ignore: ['**.md', 'docs/**', 'blood/**', '.github/workflows/blood.yml', 'native/phone/**', 'native/browser/**', 'native/try/**', 'apps/phone/**', 'scripts/phone-icons.mjs', '.github/workflows/native.yml', 'packages/*/test/**', 'apps/web/test/**', 'scripts/build-core.sh', 'scripts/check-core.sh']
   workflow_dispatch:
 # Releases one at a time, never cancelled half way (two runs would pick the same next version). A newer waiting run replaces an older waiting one.
 concurrency:
@@ -133,9 +133,11 @@ jobs:
           key: native-desktop-${{ hashFiles('native/Cargo.lock') }}-${{ github.run_number }}
           restore-keys: native-desktop-${{ hashFiles('native/Cargo.lock') }}-
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev pkg-config cmake mesa-vulkan-drivers
+      # the copies of the engine's shared screens were not edited here
+      - run: node scripts/screens-gate.mjs
       - name: Test (on hold too)
         working-directory: native
-        run: cargo test --locked --profile desktop -p turbomusic-core -p turbomusic-client -p turbomusic-phone -p turbomusic-desktop
+        run: cargo test --locked --profile desktop -p turbo-screens -p turbomusic-pages -p turbomusic-core -p turbomusic-client -p turbomusic-phone -p turbomusic-desktop
       - name: Build and pack
         if: needs.version.outputs.release == 'yes'
         working-directory: native

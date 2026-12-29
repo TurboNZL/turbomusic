@@ -1,0 +1,11 @@
+[package]
+name = "turbomusic-pages"
+version = "0.1.0"
+edition = "2024"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+description = "TurboMusic's pages described once as data (the screens module), for every platform to paint."
+
+[dependencies]
+turbo-screens = { path = "../screens" }
+serde_json = "1"
