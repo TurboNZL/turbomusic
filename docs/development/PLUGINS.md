@@ -2,7 +2,7 @@
 
 The plugin system is the turboengine module **`plugins`** (TurboMusic is where it was first written, see the engine's `modules/plugins/`). Settings has one **Plugins** tab:
 
-- **Top:** the downloader. Paste `Author/Repo/Folder` (optionally `@ref`, or a github.com `/tree/` link), the same way as a theme pack. Below it is the **Featured** list, read from `plugins/store.json` in this repository on `main`, so plugins can be listed without an app update. An optional GitHub token (kept on the device, `localStorage` `turbo.plugins.token`) reads private plugin repositories.
+- **Top:** the downloader. Paste `Author/Repo/Folder` (optionally `@ref`, or a github.com `/tree/` link), the same way as a theme pack. Below it is the **Featured** list, read from `plugins/store.json` in this repository on `main`, so plugins can be listed without an app update. What may be listed is limited: see "Featured plugins" in NATIVE_PLAN.md. An optional GitHub token (kept on the device, `localStorage` `turbo.plugins.token`) reads private plugin repositories.
 - **Below:** every plugin with an On/Off switch and an **Open** button that goes to the plugin's own page, `/settings?tab=plugins&plugin=<id>`. A plugin never gets a Settings tab of its own, and pages are never stacked into one expanding list: each plugin page replaces the list, with a back button to Plugins.
 
 Nothing is pre-installed: every plugin is downloaded from the Plugins tab (the feedback toolbar too).

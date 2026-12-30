@@ -36,6 +36,10 @@ Written 2026-12-25 from the owner's decisions in the planning chat and a read of
 - **Making room is not deleting.** When a node frees space, only its own copy goes and the song stays in the library. It may not drop the last copy: another node must confirm it holds one first. The app shows songs held in one place only, since those are not backed up.
 - **Deleting is for everywhere.** Deleting a song in the app removes it from the catalogue on every device, and its audio from every node, the home node included. Today only the first half happens: the record is deleted everywhere, but nothing removes the audio file from the main server, and a relay drops it only when it needs the space (`relay.ts`, read 2026-12-25). The new node must delete the file, but only when nothing else in any library on it uses that file, and after a period in which the delete can be undone (suggested: 30 days).
 
+## Featured plugins (the owner's hard rule, 2026-12-30)
+
+When the native rewrites are finished, no grey-area third-party integration is officially featured. Those stay mods a person installs on the platform, not functionality the app sponsors. Until then, two may be featured: Genius links, and the feedback toolbar (which is only for the owner, while the projects are unfinished). Things like the streaming widget are good featured plugins.
+
 ## The parts
 ```
                  turbomusic core (Rust)

@@ -460,13 +460,12 @@ impl View {
     /// A cover with its name, on a card: the same wherever a thing is shown as a picture. `place`: where, since a thing can be on one page twice. `g`: how far it has come in.
     fn tile(&mut self, ui: &mut Ui, app: &mut App, place: &str, t: &Thing, home: Rect, g: f32, bare: bool) -> Response {
         let k = self.k.clone();
-        let r = Rect::from_center_size(home.center() + vec2(0.0, (1.0 - g) * 34.0), home.size() * (0.92 + 0.08 * g));
-        part(ui, r, ("tile", place, t.id), |ui| {
+        part(ui, home, ("tile", place, t.id), |ui| {
             ui.multiply_opacity((g * 1.4).min(1.0));
             let song = t.kind == "song";
             let q = kit::press(ui, home, Id::unique((t.kind, place, t.id)), &format!("{}{}, {}", if song { "Play " } else { "" }, t.title, t.sub));
             let s = kit::squeeze(ui, &q, 0.96);
-            let r = Rect::from_center_size(r.center(), r.size() * s);
+            let r = Rect::from_center_size(home.center(), home.size() * s);
             // in a shelf the cover is all there is; in a grid each stands on its card
             let (edge, inset, round) = if bare { (0.0, 0.0, k.l.card.min(14.0)) } else { (8.0, 14.0, k.l.card - 8.0) };
             if !bare { kit::card(ui.painter(), &k, r, k.l.card); }
@@ -581,7 +580,6 @@ impl View {
                 if seen < 0.01 { continue; }
                 part(ui, own, ("home", s.id.name()), |ui| {
                     ui.multiply_opacity((g * 1.4).min(1.0) * seen * seen);
-                    let own = own.translate(vec2(0.0, (1.0 - g) * 34.0));
                     match s.part {
                         Piece::Resume => self.resume(ui, app, s, Rect::from_min_size(own.min, vec2(own.width(), hero)), big),
                         Piece::Duel => self.duel(ui, app, s, own, now),
@@ -1013,9 +1011,39 @@ impl View {
             if layer(ctx, "back", Order::Middle, r, |ui| kit::key(ui, &k, r.center(), TOP, ic::LEFT, match self.from { Page::Home => "Back to Home", Page::Albums => "Back to the albums", Page::Songs => "Back to the tracks", Page::Queue => "Back to the queue", Page::Settings => "Back to the settings" }, false, true)).clicked() { self.leave(ctx); }
             left += TOP + 8.0;
         }
-        else if matches!(self.page, Page::Albums | Page::Songs) && self.spot(&places(&app.set.dock)) == "library" {
-            let each = 74.0;
-            let r = Rect::from_min_size(pos2(left, y), vec2(each * SUBS.len() as f32 + 8.0, TOP));
+        let mut right = all.right() - EDGE;
+        // the queue has the order you give it
+        if matches!(self.page, Page::Albums | Page::Songs) {
+            let r = Rect::from_min_size(pos2(right - TOP, y), Vec2::splat(TOP));
+            right -= TOP + 8.0;
+            let q = layer(ctx, "order", Order::Middle, r, |ui| {
+                if !self.worn(ui.scope_id().with(("key", "Order"))) { glass.bar(&k, r, 100.0); }
+                self.menu_key(ui, r.center(), TOP, ic::SORT, "Order")
+            });
+            if q.clicked() {
+                let songs = self.page == Page::Songs;
+                let (now, down) = if songs { (app.set.song_sort.clone(), app.set.song_down) } else { (app.set.sort.clone(), app.set.down) };
+                let orders = pages::orders(if songs { "songs" } else { "albums" }).unwrap_or(&[]);
+                let mut v: Vec<Item> = orders.iter().map(|o| choice(o.1, now == o.0, Act::Order(o.0, o.2))).collect();
+                v.push(item("Turn the order round", ic::SORT, Act::Flip(!down)));
+                self.from_key(&q, ic::SORT, true, "Order", v);
+            }
+        }
+        // the lists of the library have their switch after the search, which stays where it is on every page
+        let each = 74.0;
+        let switch = matches!(self.page, Page::Albums | Page::Songs) && self.album.is_none() && self.spot(&places(&app.set.dock)) == "library";
+        let room = if switch { each * SUBS.len() as f32 + 16.0 } else { 0.0 };
+        let r = Rect::from_min_max(pos2(left, y), pos2((right - room).min(left + 620.0), y + TOP));
+        glass.bar(&k, r, 100.0);
+        layer(ctx, "search bar", Order::Middle, r, |ui| {
+            ic::draw(ui.painter(), ic::SEARCH, Rect::from_center_size(pos2(r.left() + 25.0, r.center().y), Vec2::splat(18.0)), k.p.muted);
+            let id = Id::unique("search");
+            let q = kit::field(ui, &k, Rect::from_min_max(pos2(r.left() + 46.0, r.top()), pos2(r.right() - 48.0, r.bottom())), id, &mut self.words, "Search albums and songs", true);
+            if q.changed() { self.album = None; self.fresh_page = true; if matches!(self.page, Page::Home | Page::Queue | Page::Settings) { self.visit(ui.ctx(), Page::Albums, false); } }
+            if !self.words.is_empty() && kit::key(ui, &k, pos2(r.right() - 25.0, r.center().y), 38.0, ic::CLOSE, "Clear the search", false, true).clicked() { self.words.clear(); self.fresh_page = true; ui.memory_mut(|m| m.request_focus(id)); }
+        });
+        if switch {
+            let r = Rect::from_min_size(pos2(r.right() + 8.0, y), vec2(each * SUBS.len() as f32 + 8.0, TOP));
             glass.bar(&k, r, 100.0);
             let on = SUBS.iter().position(|x| x.0 == self.page).unwrap_or(0);
             let got = layer(ctx, "library pages", Order::Middle, r, |ui| {
@@ -1037,35 +1065,7 @@ impl View {
                 got
             });
             if let Some(i) = got { app.set.sub = SUBS[i].1.into(); self.via = "library"; self.visit(ctx, SUBS[i].0, i == on); }
-            left += r.width() + 8.0;
         }
-        let mut right = all.right() - EDGE;
-        // the queue has the order you give it
-        if matches!(self.page, Page::Albums | Page::Songs) {
-            let r = Rect::from_min_size(pos2(right - TOP, y), Vec2::splat(TOP));
-            right -= TOP + 8.0;
-            let q = layer(ctx, "order", Order::Middle, r, |ui| {
-                if !self.worn(ui.scope_id().with(("key", "Order"))) { glass.bar(&k, r, 100.0); }
-                self.menu_key(ui, r.center(), TOP, ic::SORT, "Order")
-            });
-            if q.clicked() {
-                let songs = self.page == Page::Songs;
-                let (now, down) = if songs { (app.set.song_sort.clone(), app.set.song_down) } else { (app.set.sort.clone(), app.set.down) };
-                let orders = pages::orders(if songs { "songs" } else { "albums" }).unwrap_or(&[]);
-                let mut v: Vec<Item> = orders.iter().map(|o| choice(o.1, now == o.0, Act::Order(o.0, o.2))).collect();
-                v.push(item("Turn the order round", ic::SORT, Act::Flip(!down)));
-                self.from_key(&q, ic::SORT, true, "Order", v);
-            }
-        }
-        let r = Rect::from_min_max(pos2(left, y), pos2(right.min(left + 620.0), y + TOP));
-        glass.bar(&k, r, 100.0);
-        layer(ctx, "search bar", Order::Middle, r, |ui| {
-            ic::draw(ui.painter(), ic::SEARCH, Rect::from_center_size(pos2(r.left() + 25.0, r.center().y), Vec2::splat(18.0)), k.p.muted);
-            let id = Id::unique("search");
-            let q = kit::field(ui, &k, Rect::from_min_max(pos2(r.left() + 46.0, r.top()), pos2(r.right() - 48.0, r.bottom())), id, &mut self.words, "Search albums and songs", true);
-            if q.changed() { self.album = None; self.fresh_page = true; if matches!(self.page, Page::Home | Page::Queue | Page::Settings) { self.visit(ui.ctx(), Page::Albums, false); } }
-            if !self.words.is_empty() && kit::key(ui, &k, pos2(r.right() - 25.0, r.center().y), 38.0, ic::CLOSE, "Clear the search", false, true).clicked() { self.words.clear(); self.fresh_page = true; ui.memory_mut(|m| m.request_focus(id)); }
-        });
     }
     fn flip(&mut self, ctx: &Context, s: Sheet) { let open = self.sheet != Some(s); self.clear(ctx); if open { self.sheet = Some(s); } }
 

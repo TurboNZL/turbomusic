@@ -436,7 +436,13 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     pub fn back(&mut self) {
         if !self.over && self.player.heard().pos > 3.0 { return self.player.seek(0.0); }
         let kind = self.line.source.kind.clone();
-        match queue::back(&self.line.state, &self.line.history, &self.rules, Some(&kind)) { Some((s, h)) => { (self.line.state, self.line.history) = (s, h); if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } } None => if self.over { self.toggle(); } else { self.player.seek(0.0); } }
+        match queue::back(&self.line.state, &self.line.history, &self.rules, Some(&kind)) { Some((s, h)) => { (self.line.state, self.line.history) = (s, h); if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } } None => if !self.over && self.player.heard().pos >= 1.0 { self.player.seek(0.0); } else { self.close_queue(); } }
+    }
+    /// Back at the very start, with nothing before: nothing plays and the playbar goes. Not a play for the history.
+    fn close_queue(&mut self) {
+        self.player.stop();
+        if self.client.is_some() && self.unwritten.is_empty() { plays::forget(&self.file); }
+        (self.play, self.line, self.seen, self.next, self.playing, self.over) = (None, Lineup::default(), None, None, 0, true);
     }
     pub fn seek(&mut self, at: f64) { if !self.over { self.player.seek(at.max(0.0)); } }
     pub fn volume(&mut self, v: f32) { self.set.volume = v; self.player.volume(loud(v)); if let Some(t) = &self.taste { t.player.volume(loud(v)); } }
@@ -494,14 +500,15 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     pub fn songs(&self, words: &str) -> Vec<String> {
         let lib = &self.lib;
         let some: Vec<_> = if words.trim().is_empty() { lib.tracks().collect() } else { filters::search(lib, words, &[]).tracks.unwrap_or_default().iter().filter_map(|i| lib.track(i)).collect() };
+        let some: Vec<_> = some.into_iter().filter(|t| !self.out.tracks.contains(&t.id)).collect();
         let ids = |v: Vec<&turbomusic_core::library::Track>| v.iter().map(|t| t.id.clone()).collect();
         sort::tracks(lib, some.clone(), &self.set.song_sort, self.set.song_down, &|_| 0.0).map(ids).unwrap_or_else(|| ids(some))
     }
     pub fn shown(&self, words: &str) -> (Vec<String>, Vec<String>) {
         let lib = &self.lib;
-        let (albums, songs) = if words.trim().is_empty() { (lib.albums.iter().filter(|a| !a.hidden()).collect(), Vec::new()) } else {
+        let (albums, songs) = if words.trim().is_empty() { (lib.albums.iter().filter(|a| !self.out.albums.contains(&a.id)).collect(), Vec::new()) } else {
             let f = filters::search(lib, words, &[]);
-            (f.albums.unwrap_or_default().iter().filter_map(|i| lib.album(i)).filter(|a| !a.hidden()).collect::<Vec<_>>(), f.tracks.unwrap_or_default().into_iter().take(40).collect())
+            (f.albums.unwrap_or_default().iter().filter_map(|i| lib.album(i)).filter(|a| !self.out.albums.contains(&a.id)).collect::<Vec<_>>(), f.tracks.unwrap_or_default().into_iter().filter(|i| !self.out.tracks.contains(i)).take(40).collect())
         };
         let ids = |v: Vec<&turbomusic_core::library::Album>| v.iter().map(|a| a.id.clone()).collect();
         (sort::albums(lib, albums.clone(), &self.set.sort, self.set.down).map(ids).unwrap_or_else(|| ids(albums)), songs)
@@ -587,6 +594,13 @@ mod tests {
         wait(&mut a, 6.0, |a, _| a.over);
         a.skip();
         assert_eq!(plays(&a)[2..], [p("demo-0-5", long.round(), false)]);
+    }
+    #[test] fn previous_at_the_start_of_the_first_song_puts_the_playbar_away() {
+        let mut a = app();
+        a.play_album("album-2", None, false);
+        wait(&mut a, 5.0, |a, h| h.key == a.playing);
+        a.back();
+        assert!(a.current().is_none() && !a.playing());
     }
     #[test] fn a_song_that_goes_on_after_the_server_was_away_is_one_play() {
         let mut a = app();
