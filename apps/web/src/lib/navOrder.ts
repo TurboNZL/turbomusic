@@ -22,10 +22,10 @@ export function orderNav<T extends { to: string }>(items: T[], saved: string[] |
   return out;
 }
 
-/** The pages in the phone's bottom bar: the saved choice (at most MAX_PHONE_TABS, only pages that exist), else the default. Settings is never in the bar: it has its own button in More. */
+/** The pages in the phone's bottom bar: the saved choice (at most MAX_PHONE_TABS, only pages that exist), else the default, and always Settings (owner, for every app). */
 export function phoneTabs(valid: string[], saved: string[] | undefined): Set<string> {
   const pick = (saved?.length ? saved : DEFAULT_PHONE_TABS).filter((to) => valid.includes(to) && to !== '/settings').slice(0, MAX_PHONE_TABS);
-  return new Set(pick.length ? pick : DEFAULT_PHONE_TABS);
+  return new Set([...(pick.length ? pick : DEFAULT_PHONE_TABS), ...valid.filter((to) => to === '/settings')]);
 }
 
 /** Move `to` one place up or down in `order`. */

@@ -79,7 +79,7 @@ impl Client {
     pub fn pull(&self, since: u64, most: usize) -> Result<Value, String> {
         let mut r = self.get(&format!("/api/sync/pull?since={since}&limit={most}"), None)?;
         let html = r.headers().get("content-type").is_some_and(|t| t.to_str().is_ok_and(|t| t.starts_with("text/html")));
-        if html { return Err("a sign-in page answered instead of the server: the code needs the Cloudflare Access service token".into()); }
+        if html { return Err("a sign-in page answered instead of the server: the code needs the Cloudflare Access service token. Where you made the code, fill in both boxes under Cloudflare Access service token, then make a new code".into()); }
         serde_json::from_reader(io::BufReader::new(r.body_mut().as_reader())).map_err(|e| format!("the server's answer cannot be read ({e})"))
     }
     /// The number of the last change on the server.

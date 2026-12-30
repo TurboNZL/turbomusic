@@ -378,7 +378,7 @@ export function Layout() {
       <nav ref={tabRef} className={cn('bt-tabbar bt-shell relative flex', !dock && 'md:hidden')}>
         <span className="bt-ind" aria-hidden />
         {NAV.filter((n) => dock || tabSet.has(n.to)).map(({ to, label, icon: Icon, ...rest }) => (
-          // the dock lists every page on a wide window; on a phone only the usual tabs plus Settings (the rest sit under More)
+          // the dock lists every page on a wide window; on a phone only the chosen tabs and Settings (the rest sit under More)
           <NavLink key={to} to={to} end={'end' in rest} className={cn('bt-tab flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px]', dock && !tabSet.has(to) && 'max-md:hidden')}>
             <Icon size={20} />{label}
           </NavLink>

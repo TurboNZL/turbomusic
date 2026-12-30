@@ -15,10 +15,10 @@ describe('navigation order', () => {
     expect(out.indexOf('/notes')).toBe(out.indexOf('/queue') + 1);
     expect(out).toHaveLength(nav.length);
   });
-  it('chooses the phone tabs, never Settings and never more than the bar holds', () => {
-    expect([...phoneTabs(DEFAULT_ORDER, undefined)]).toEqual(DEFAULT_PHONE_TABS);
-    expect(phoneTabs(DEFAULT_ORDER, ['/settings', '/stats', '/notes']).has('/settings')).toBe(false);
-    expect(phoneTabs(DEFAULT_ORDER, DEFAULT_ORDER).size).toBeLessThanOrEqual(MAX_PHONE_TABS);
+  it('chooses the phone tabs, always with Settings, and never more picks than the bar holds', () => {
+    expect([...phoneTabs(DEFAULT_ORDER, undefined)]).toEqual([...DEFAULT_PHONE_TABS, '/settings']);
+    expect(phoneTabs(DEFAULT_ORDER, ['/settings', '/stats', '/notes']).has('/settings')).toBe(true);
+    expect(phoneTabs(DEFAULT_ORDER, DEFAULT_ORDER).size).toBeLessThanOrEqual(MAX_PHONE_TABS + 1);
   });
   it('moves one place and stops at the ends', () => {
     expect(move(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);

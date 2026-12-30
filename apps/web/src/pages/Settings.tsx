@@ -71,6 +71,8 @@ export function SettingsPage() {
     const withCover = lib.albums.find((a) => a.cover);
     setSpeed(await speedTest(new Api({ serverUrl: url, token, cfAccessId: cfId, cfAccessSecret: cfSecret }), { audio: withFile?.file ?? undefined, cover: withCover?.cover ?? undefined }));
   }
+  // the Access token is kept as soon as a field is left: it is often typed only to make a pairing code, and was gone the next time
+  const keepAccess = () => { const next = { cfAccessId: cfId.trim(), cfAccessSecret: cfSecret.trim() }; if (next.cfAccessId !== settings.cfAccessId || next.cfAccessSecret !== settings.cfAccessSecret) updateSettings(next); };
   const save = () => { updateSettings({ serverUrl: url.trim(), token: token.trim(), cfAccessId: cfId.trim(), cfAccessSecret: cfSecret.trim() }); };
 
   const limitBytes = settings.storageLimitMb * 1024 * 1024;
@@ -108,9 +110,9 @@ export function SettingsPage() {
         <details className="rounded-theme border border-line p-3 text-sm" open={!!(cfId || cfSecret)}>
           <summary className="cursor-pointer">Cloudflare Access service token{cfId && cfSecret ? ' (set)' : ''}</summary>
           <div className="mt-3 space-y-2">
-            <p className="text-xs text-muted">Only if the server is behind Cloudflare Access with a Service Auth policy. Create a service token in Zero Trust (Access › Service credentials), add it to the policy, and paste the two halves here. They are sent as <code>CF-Access-Client-Id</code> and <code>CF-Access-Client-Secret</code> on every request. This is separate from the access token above, which TurboMusic itself checks.</p>
-            <label className="block space-y-1">Client ID<input className="input font-mono" autoComplete="off" placeholder="xxxxxxxx.access" value={cfId} onChange={(e) => setCfId(e.target.value)} /></label>
-            <label className="block space-y-1">Client secret<input className="input font-mono" type="password" autoComplete="off" value={cfSecret} onChange={(e) => setCfSecret(e.target.value)} /></label>
+            <p className="text-xs text-muted">Only if the server is behind Cloudflare Access with a Service Auth policy. Create a service token in Zero Trust (Access › Service credentials), add it to the policy, and paste the two halves here; they are kept on this device as soon as you leave a box. They are sent as <code>CF-Access-Client-Id</code> and <code>CF-Access-Client-Secret</code> on every request. This is separate from the access token above, which TurboMusic itself checks.</p>
+            <label className="block space-y-1">Client ID<input className="input font-mono" autoComplete="off" placeholder="xxxxxxxx.access" value={cfId} onChange={(e) => setCfId(e.target.value)} onBlur={keepAccess} /></label>
+            <label className="block space-y-1">Client secret<input className="input font-mono" type="password" autoComplete="new-password" value={cfSecret} onChange={(e) => setCfSecret(e.target.value)} onBlur={keepAccess} /></label>
             <p className="text-xs text-muted">From the web client on the server&apos;s own address nothing else is needed. From another origin (the Android or desktop app) the browser first sends a preflight request that Access must let through: in the Access application&apos;s CORS settings turn on <em>Bypass options requests to origin</em>, and turn the <em>binding cookie</em> off. Live audio from Soloist (beaming) and file downloads cannot carry the headers.</p>
           </div>
         </details>
