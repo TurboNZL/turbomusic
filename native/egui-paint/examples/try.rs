@@ -28,7 +28,7 @@ impl Demo {
                     ],
                     _ => vec![section("songs", "", Set::Lines, SONGS.iter().enumerate().filter(|(_, (t, n))| format!("{t} {n}").to_lowercase().contains(&self.find.to_lowercase())).map(|(i, (t, n))| Line { rank: (i + 1).to_string(), picture: Some(Picture { url: format!("cover:{i}"), shape: Cut::Square, ..Picture::default() }), playing: (i == 1).then_some(true), rating: (i < 3).then(|| Rating { label: format!("Rated {}", 9 - i), number: format!("{}.4", 9 - i), count: "12".into(), word: "AVG".into(), band: [Band::Top, Band::Good, Band::Warn][i] }),
                         id: format!("s{i}"), title: (*t).into(), note: (*n).into(), badge: if i == 1 { "New".into() } else { String::new() }, share: (i == 2).then_some(0.6), act: Some(act("play").of(*t)),
-                        menu: vec![item("Play next", act("next").of(*t)).icon(Icon::Play), item("Shuffle", act("shuffle")).icon(Icon::Shuffle).switch(self.shuffle), group("Add to", Icon::Library, vec![item("Morning", act("add").of("Morning")), item("Road", act("add").of("Road"))]), item("Remove", act("remove").of(*t).sure(format!("Remove {t}?"), "It stays on the server.", "Remove")).icon(Icon::Trash2).bad().apart()],
+                        menu: vec![item("Play next", act("next").of(*t)).icon(Icon::Play), item("Shuffle", act("shuffle")).icon(Icon::Shuffle).switch(self.shuffle), group("Add to", Icon::Library, vec![item("Morning", act("add").of("Morning")), item("Road", act("add").of("Road"))]), item("Memories", act("memories")).icon(Icon::Clock).amount(Amount { text: "3".into(), of: "Memories".into(), less: Some(act("less")), more: Some(act("more")), ..Amount::default() }), item("Remove", act("remove").of(*t).sure(format!("Remove {t}?"), "It stays on the server.", "Remove")).icon(Icon::Trash2).bad().apart()],
                         ..Line::default() }.into()).collect())],
                 },
                 ..Screen::default()
@@ -74,6 +74,7 @@ impl Demo {
                         pick("Sort by", options([("title", "Title"), ("artist", "Artist"), ("added", "Date added")]), self.sort.clone(), act("sort")),
                     ]),
                     card("look", "Colours", vec![
+                        choices(options([("dark", "Dark"), ("light", "Light")]), if self.painter.k.p.dark { "dark" } else { "light" }, act("mode")),
                         Part::Swatches { options: Palette::all().iter().filter(|p| p.1.dark == self.painter.k.p.dark).map(|(id, p)| Swatch { id: id.clone(), label: id.clone(), colour: format!("#{:02x}{:02x}{:02x}", p.accent.r(), p.accent.g(), p.accent.b()), inner: String::new() }).collect(), on: self.palette.clone(), act: act("palette") },
                         Part::Choices { options: options([("fav", "Favourites"), ("new", "New"), ("live", "Live"), ("local", "On this device")]), on: self.filter.clone(), many: true, act: act("filter"), set: Spread::Chips, beside: None },
                     ]),
@@ -127,6 +128,7 @@ impl Demo {
             "sort" => self.sort = word,
             "filter" => if let Some(i) = self.filter.iter().position(|x| *x == word) { self.filter.remove(i); } else { self.filter.push(word) },
             "loud" => self.loud = s.value.as_f64().unwrap_or(self.loud),
+            "mode" => { let base = self.palette.trim_end_matches("-light"); self.palette = if word == "light" { format!("{base}-light") } else { base.to_owned() }; self.painter.wear(ctx, &self.palette); }
             "palette" => { self.palette = word; self.painter.wear(ctx, &self.palette); }
             "less" => self.rows -= 1,
             "more" => self.rows += 1,
