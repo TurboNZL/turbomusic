@@ -15,14 +15,22 @@ impl Photos {
     pub fn ready(&self, covers: &mut Covers, now: f64) {
         let mut here = self.here.borrow_mut();
         here.clear();
-        for url in self.wanted.borrow_mut().drain(..) { if let Some((t, _)) = covers.get(&url, crate::covers::SMALL, now) { here.insert(url, t); } }
+        for url in self.wanted.borrow_mut().drain(..) { if let Some(t) = picture(covers, &url, now) { here.insert(url, t); } }
     }
     /// After it has drawn: what it wanted for the first time is asked for.
     pub fn ask(&self, ctx: &Context, covers: &mut Covers, now: f64) {
-        for url in self.wanted.borrow().iter() { if !self.here.borrow().contains_key(url) && covers.get(url, crate::covers::SMALL, now).is_some() { ctx.request_repaint(); } }
+        for url in self.wanted.borrow().iter() { if !self.here.borrow().contains_key(url) && picture(covers, url, now).is_some() { ctx.request_repaint(); } }
     }
 }
 
+/// The address of a large cover: its own name is that of the small one.
+pub fn large(cover: &str) -> String { format!("{cover}{LARGE}") }
+const LARGE: &str = "@large";
+fn picture(covers: &mut Covers, url: &str, now: f64) -> Option<TextureId> {
+    let (id, side) = url.strip_suffix(LARGE).map_or((url, crate::covers::SMALL), |id| (id, 640));
+    // the small one stands in until the large one is here
+    covers.get(id, side, now).or_else(|| (side > crate::covers::SMALL).then(|| covers.get(id, crate::covers::SMALL, now)).flatten()).map(|c| c.0)
+}
 /// `under`: how much of the top of a page lies behind the window's bar.
 pub fn kitchen(photos: &Photos, under: f32) -> Kitchen {
     let p = photos.clone();

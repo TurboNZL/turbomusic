@@ -1,6 +1,6 @@
 //! Every song there is, or those that were looked for: one row each. A row's menu is described only once it is asked for.
 use serde_json::{Value, json};
-use turbo_screens::{Amount, Band, Cut, Icon, MenuItem, Part, Picture, Rating, Screen, Set, act, section};
+use turbo_screens::{Amount, Band, Cut, Icon, Line, MenuItem, Part, Picture, Rating, Screen, Set, act, section};
 
 #[derive(Default)]
 pub struct State {
@@ -29,10 +29,11 @@ pub enum Deed { Play(String), Menu(String), Choose { id: String, path: Vec<usize
 
 fn band(b: &str) -> Band { match b { "top" => Band::Top, "good" => Band::Good, "warn" => Band::Warn, "bad" => Band::Bad, _ => Band::Muted } }
 
-fn menu(id: &str, all: &[Entry], above: &[usize]) -> Vec<MenuItem> {
+/// `what`: the action a chosen line sends.
+pub(crate) fn menu(what: &str, id: &str, all: &[Entry], above: &[usize]) -> Vec<MenuItem> {
     all.iter().enumerate().map(|(i, e)| {
         let path: Vec<usize> = above.iter().copied().chain([i]).collect();
-        let choose = |by: i32| act("choose").of(json!({ "id": id, "path": path, "by": by }));
+        let choose = |by: i32| act(what).of(json!({ "id": id, "path": path, "by": by }));
         let mut m = turbo_screens::item(&e.label, choose(1));
         m.icon = e.icon;
         m.group = e.apart;
@@ -40,29 +41,39 @@ fn menu(id: &str, all: &[Entry], above: &[usize]) -> Vec<MenuItem> {
             Kind::Plain => {}
             Kind::Switch(on) => m.switch = Some(*on),
             Kind::Counter(n) => m.amount = Some(Amount { text: n.to_string(), of: e.label.clone(), less: (*n > 0).then(|| choose(-1)), more: Some(choose(1)), ..Amount::default() }),
-            Kind::Group(under) => m.under = menu(id, under, &path),
+            Kind::Group(under) => m.under = menu(what, id, under, &path),
         }
         m
     }).collect()
+}
+
+/// The one row of a song. `number`: its place on its album, where the album's cover stands over the list and not on each row.
+pub(crate) fn line(r: &Song, number: Option<usize>) -> Line {
+    Line {
+        id: r.id.clone(),
+        rank: number.map_or(String::new(), |n| n.to_string()),
+        title: r.title.clone(),
+        note: if r.has { r.under.clone() } else { format!("{} · no sound file", r.under) },
+        dim: !r.has,
+        playing: r.playing,
+        picture: number.is_none().then(|| Picture { url: r.cover.clone(), icon: Some(Icon::Disc), shape: Cut::Square, ..Picture::default() }),
+        rating: Some(rating(&r.rating, &r.count, &r.band, "")),
+        act: Some(act("play").of(r.id.as_str())),
+        menu: menu("choose", &r.id, &r.menu, &[]),
+        menu_act: Some(act("menu").of(r.id.as_str())),
+        ..Line::default()
+    }
+}
+pub(crate) fn rating(number: &str, count: &str, of: &str, word: &str) -> Rating {
+    let label = if !word.is_empty() { format!("Average rating {number}") } else if count.is_empty() { format!("Rating {number}") } else { format!("Rating {number}, compared {count} times") };
+    Rating { label, number: number.into(), count: count.into(), word: word.into(), band: band(of) }
 }
 
 pub fn page(s: &State) -> Screen {
     let parts: Vec<Part> = if s.rows.is_empty() {
         vec![Part::Blank { icon: Icon::Music, text: s.empty.clone() }]
     } else {
-        s.rows.iter().map(|r| turbo_screens::Line {
-            id: r.id.clone(),
-            title: r.title.clone(),
-            note: if r.has { r.under.clone() } else { format!("{} · no sound file", r.under) },
-            dim: !r.has,
-            playing: r.playing,
-            picture: Some(Picture { url: r.cover.clone(), icon: Some(Icon::Disc), shape: Cut::Square, ..Picture::default() }),
-            rating: Some(Rating { label: if r.count.is_empty() { format!("Rating {}", r.rating) } else { format!("Rating {}, compared {} times", r.rating, r.count) }, number: r.rating.clone(), count: r.count.clone(), word: String::new(), band: band(&r.band) }),
-            act: Some(act("play").of(r.id.as_str())),
-            menu: menu(&r.id, &r.menu, &[]),
-            menu_act: Some(act("menu").of(r.id.as_str())),
-            ..turbo_screens::Line::default()
-        }.into()).collect()
+        s.rows.iter().map(|r| line(r, None).into()).collect()
     };
     Screen { title: String::new(), sections: vec![section("songs", "", Set::Lines, parts)], ..Screen::default() }
 }
@@ -82,7 +93,7 @@ mod tests {
     fn song(menu: Vec<Entry>) -> Song { Song { id: "a".into(), title: "One".into(), under: "Ann".into(), cover: String::new(), has: true, playing: None, rating: "?".into(), count: String::new(), band: "none".into(), menu } }
     #[test] fn a_menu_line_is_heard_as_the_line_it_was() {
         let entries = vec![Entry { label: "Memories".into(), icon: None, apart: false, kind: Kind::Counter(0) }, Entry { label: "Go to".into(), icon: None, apart: true, kind: Kind::Group(vec![Entry { label: "Go to Ann".into(), icon: None, apart: false, kind: Kind::Plain }]) }];
-        let m = menu("a", &entries, &[]);
+        let m = menu("choose", "a", &entries, &[]);
         let amount = m[0].amount.as_ref().unwrap();
         assert!(amount.less.is_none(), "nothing to take from none");
         let more = amount.more.as_ref().unwrap();

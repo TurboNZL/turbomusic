@@ -1,5 +1,5 @@
 {
-  "icons": ["House", "Library", "Disc3", "Disc", "User", "Music", "Clock", "ListMusic", "ListOrdered", "Settings", "Play", "Shuffle", "ListEnd", "ListStart", "ArrowDownToLine", "Trash2", "ThumbsUp", "ThumbsDown", "Plus", "Minus", "Info", "ExternalLink", "X", "Timer", "Brain", "RefreshCw", "Pause", "SkipBack", "SkipForward", "MicVocal", "Volume2"],
+  "icons": ["Ellipsis", "House", "Library", "Disc3", "Disc", "User", "Music", "Clock", "ListMusic", "ListOrdered", "Settings", "Play", "Shuffle", "ListEnd", "ListStart", "ArrowDownToLine", "Trash2", "ThumbsUp", "ThumbsDown", "Plus", "Minus", "Info", "ExternalLink", "X", "Timer", "Brain", "RefreshCw", "Pause", "SkipBack", "SkipForward", "MicVocal", "Volume2"],
   "own": { "UnderTheBar": "Room for the desktop window's own bar, which lies over the top of a page: the page scrolls behind its glass." },
   "copies": ["screens", "egui-kit", "egui-paint"],
   "painters": [],
