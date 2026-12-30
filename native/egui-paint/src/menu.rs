@@ -4,7 +4,7 @@ use crate::{Painter, icons};
 use egui::{Align2, Id, Order, Rect, Sense, pos2, vec2};
 use serde_json::{Value, json};
 use turbo_egui::{goo::Goo, icons as ic, kit::{self, Glass, GooShape, see}};
-use turbo_screens::MenuItem;
+use turbo_screens::{Act, MenuItem};
 
 const WIDE: f32 = 236.0;
 const ROW: f32 = 44.0;
@@ -21,7 +21,7 @@ fn high(items: &[MenuItem], path: &[usize]) -> f32 { let (all, back) = lines(ite
 impl Painter {
     /// Whoever can open a menu says so in every picture: its menu is read anew while it is open. `open`: it was asked for now, from here.
     pub(crate) fn menu_of(&mut self, ui: &egui::Ui, id: Id, items: &[MenuItem], from: Rect, face: Option<&'static str>, open: bool) {
-        if let Some(m) = self.menu.as_mut().filter(|m| m.id == id) { m.items = items.to_vec(); }
+        if let Some(m) = self.menu.as_mut().filter(|m| m.id == id && !items.is_empty()) { m.items = items.to_vec(); }
         if !open || items.is_empty() { return; }
         let all = ui.ctx().content_rect();
         // one longer than the window scrolls inside its glass
@@ -31,6 +31,16 @@ impl Painter {
         let y = (if down { from.bottom() + 10.0 } else { from.top() - 10.0 - tall }).max(10.0);
         self.menu = Some(Open { id, goo: Goo::new(from, Rect::from_min_size(pos2(x, y), vec2(WIDE, tall)), self.k.l.menu, false), items: items.to_vec(), path: Vec::new(), face, values: None, scroll: 0.0 });
         ui.ctx().request_repaint();
+    }
+
+    /// A row's or a tile's menu: the one it carries, or else `ask` for it and open it where it was asked for, once a description has it.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn menu_for(&mut self, ui: &egui::Ui, id: Id, items: &[MenuItem], ask: Option<&Act>, from: Rect, face: Option<&'static str>, open: bool) {
+        if open && items.is_empty() && let Some(ask) = ask { self.desk.asked_menu = Some((id, from, face)); self.desk.use_(ask, Value::Null); return; }
+        match self.desk.asked_menu.filter(|a| a.0 == id && !items.is_empty()) {
+            Some((_, from, face)) => { self.desk.asked_menu = None; self.menu_of(ui, id, items, from, face, true); }
+            None => self.menu_of(ui, id, items, from, face, open),
+        }
     }
 
     pub(crate) fn menus(&mut self, ctx: &egui::Context, glass: &mut Glass) {
@@ -76,7 +86,7 @@ impl Painter {
                 n += 1;
                 let ink = if it.bad { k.p.bad } else { k.p.fg };
                 if it.group { paint.hline(r.x_range().shrink(8.0), r.top(), egui::Stroke::new(1.0, see(k.p.fg, 0.14))); }
-                if q.hovered() { kit::fill(&paint, r, (k.l.menu - 7.0).max(0.0), kit::white(0.055)); }
+                if q.hovered() { kit::fill(&paint, r, (k.l.menu - 7.0).max(0.0), k.over(0.055)); }
                 if let Some(icon) = it.icon.and_then(|i| icons::of(&self.kitchen, i)) { ic::draw(&paint, icon, Rect::from_center_size(pos2(r.left() + 21.0, r.center().y), egui::Vec2::splat(18.0)), ink); }
                 let left = r.left() + if it.icon.is_some() { 40.0 } else { 14.0 };
                 let mut end = r.right() - 12.0;

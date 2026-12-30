@@ -13,6 +13,7 @@ mod once;
 mod media;
 mod player;
 mod resample;
+mod shared;
 mod shot;
 mod update;
 mod wheel;

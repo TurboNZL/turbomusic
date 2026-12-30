@@ -211,3 +211,118 @@ fn page(parts: Vec<Part>) -> Window {
     d.run(10);
     assert_eq!(d.took(), [("pair".into(), json!("1234"))]);
 }
+
+/// What a layout puts at the side stands beside the rest on a wide window, and in its turn on a narrow one.
+#[test] fn the_side_column_is_a_wide_windows() {
+    let mut window = page(vec![]);
+    let mut side = section("side", "", Set::Card, vec![button("Aside", act("a")).part()]);
+    side.area = Area::Side;
+    window.screen.sections = vec![side, section("main", "", Set::Card, vec![button("Chief", act("b")).part()])];
+    for (wide, beside) in [(1200.0, true), (500.0, false)] {
+        let mut d = Desk::new(window.clone(), vec2(wide, 700.0));
+        d.run(10);
+        let at = |name: &str| d.nodes.iter().find(|n| n.0 == name).map(|n| n.1).expect("a button");
+        let (a, c) = (at("Aside"), at("Chief"));
+        if beside { assert!(a.left() > c.right() && (a.top() - c.top()).abs() < 2.0, "{a:?} {c:?}"); } else { assert!(a.bottom() < c.top(), "{a:?} {c:?}"); }
+    }
+}
+
+/// Every example in light colours too, and the appearance panel asks for the same colour's other half.
+#[test] fn light_colours() {
+    for (_, window) in examples::examples(|_| unreachable!("the engine has no parts of an app's own")) {
+        let mut d = Desk::new(window, vec2(500.0, 700.0));
+        d.painter.wear(&d.ctx.clone(), "purple-light");
+        d.run(5);
+    }
+    let look = Part::Appearance { act: "look".into(), search: "s".into(), add: "a".into(), title: "t".into(), lines: vec![], menu: vec![] };
+    let mut d = Desk::new(page(vec![look]), vec2(500.0, 900.0));
+    d.press("Light");
+    assert_eq!(d.took(), [("look".into(), json!("purple-light"))]);
+    d.painter.wear(&d.ctx.clone(), "purple-light");
+    d.run(10);
+    d.press("Dark");
+    assert_eq!(d.took(), [("look".into(), json!("purple"))]);
+}
+
+/// The shapes of pictures, and a row that is playing and rated.
+#[test] fn shapes_playing_and_ratings() {
+    let tile = |i: usize| -> Part { Tile { id: i.to_string(), title: format!("Tile {i}"), picture: Picture { name: "A".into(), shape: Cut::Square, ..Picture::default() }, act: Some(act("open")), ..Tile::default() }.into() };
+    let mut window = page(vec![]);
+    let song = Line { id: "s".into(), rank: "3".into(), title: "Night Drive".into(), playing: Some(true), rating: Some(Rating { label: "Rated 8.4".into(), number: "8.4".into(), count: "12".into(), word: "AVG".into(), band: Band::Good }), ..Line::default() };
+    window.screen.sections = vec![section("t", "", Set::Grid, (0..8).map(tile).collect()), section("s", "", Set::Lines, vec![song.into()])];
+    for (wide, across) in [(380.0, 2), (1200.0, 5)] {
+        let mut d = Desk::new(window.clone(), vec2(wide, 2000.0));
+        d.run(10);
+        let at = |name: &str| d.nodes.iter().find(|n| n.0 == name).map(|n| n.1).unwrap_or_else(|| panic!("no {name}: {:?}", d.nodes.iter().map(|n| &n.0).collect::<Vec<_>>()));
+        assert_eq!((0..8).filter(|i| (at(&format!("Tile {i}")).top() - at("Tile 0").top()).abs() < 1.0).count(), across);
+        at("Playing");
+        at("Rated 8.4");
+    }
+}
+
+/// What a list of very many rows costs, described and drawn.
+#[test] #[ignore] fn ten_thousand_songs() {
+    let rows = (0..10_000).map(|i| Line { id: i.to_string(), rank: i.to_string(), title: format!("Song {i}"), note: "Somebody, an album".into(), picture: Some(Picture { url: format!("c:{i}"), shape: Cut::Square, ..Picture::default() }), act: Some(act("play")), menu: vec![], ..Line::default() }.into()).collect();
+    let mut window = page(vec![]);
+    window.screen.sections = vec![section("s", "", Set::Lines, rows)];
+    let mut d = Desk::new(window.clone(), vec2(1200.0, 800.0));
+    let t = std::time::Instant::now();
+    d.run(60);
+    println!("one picture of 10000 rows: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0 / 60.0);
+    let t = std::time::Instant::now();
+    for _ in 0..20 { std::hint::black_box(window.clone()); }
+    println!("copying the description: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0 / 20.0);
+}
+
+/// A grid's picture is drawn as high as it was measured: what a tile can be pressed on ends above the next row.
+#[test] fn a_wide_picture_in_a_grid_keeps_its_shape() {
+    let tile = |i: usize| -> Part { Tile { id: i.to_string(), title: format!("Tile {i}"), picture: Picture { url: "p".into(), shape: Cut::Wide, ..Picture::default() }, ..Tile::default() }.into() };
+    let mut window = page(vec![]);
+    window.screen.sections = vec![section("t", "", Set::Grid, (0..4).map(tile).collect())];
+    let ctx = egui::Context::default();
+    let mut drawn = Vec::new();
+    let mut kitchen = Kitchen::new(Words::of("Test"));
+    let held = ctx.load_texture("p", egui::ColorImage::new([2, 2], vec![egui::Color32::RED; 4]), Default::default());
+    let id = held.id();
+    kitchen.photo = Box::new(move |_, _| Some(egui::load::SizedTexture::new(id, vec2(16.0, 9.0))));
+    let mut painter = Painter::new(&ctx, "purple", kitchen);
+    for i in 0..10 {
+        let input = RawInput { time: Some(i as f64 / 60.0), screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 900.0))), ..Default::default() };
+        let out = ctx.run_ui(input, |ui| { painter.draw(ui, &window); });
+        drawn = out.shapes.iter().filter_map(|s| match &s.shape { egui::Shape::Rect(r) if r.fill_texture_id() == id => Some(r.rect), _ => None }).collect();
+        out.drop_without_applying_deltas();
+    }
+    assert_eq!(drawn.len(), 4);
+    for r in drawn { assert!((r.width() / r.height() - 16.0 / 9.0).abs() < 0.02, "{r:?}"); }
+}
+
+/// The top of an album's page, narrow and wide: everything on it can be pressed.
+#[test] fn a_header_sends_what_it_says() {
+    let header = Header { title: "Boathouse".into(), by: "The Lanterns".into(), open: Some(act("artist")), facts: "9 songs".into(), buttons: vec![button("Play", act("play")), button("Shuffle", act("shuffle"))], ..Header::default() };
+    for size in [vec2(360.0, 800.0), vec2(1100.0, 700.0)] {
+        let mut d = Desk::new(page(vec![header.clone().into()]), size);
+        for name in ["The Lanterns", "Play", "Shuffle"] { d.press(name); }
+        assert_eq!(d.took().iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["artist", "play", "shuffle"]);
+    }
+}
+
+/// A menu that is not carried is asked for, and opens once the next description has it; tabbing down a list scrolls it.
+#[test] fn a_menu_is_asked_for_and_focus_is_followed() {
+    let row = |i: usize, menu: Vec<MenuItem>| -> Part { Line { id: i.to_string(), title: format!("Song {i}"), act: Some(act("play")), menu, menu_act: Some(act("menu").of(i.to_string())), ..Line::default() }.into() };
+    let mut window = page(vec![]);
+    window.screen.sections = vec![section("s", "", Set::Lines, (0..40).map(|i| row(i, vec![])).collect())];
+    let mut d = Desk::new(window.clone(), vec2(400.0, 500.0));
+    d.press("Change Song 1");
+    assert_eq!(d.took().iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["menu"]);
+    assert!(!d.nodes.iter().any(|n| n.0 == "Play next"));
+    window.screen.sections[0].parts[1] = row(1, vec![item("Play next", act("next"))]);
+    d.window = window;
+    d.run(30);
+    d.press("Play next");
+    assert_eq!(d.took().iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["next"]);
+    let top = |d: &Desk| d.nodes.iter().find(|n| n.0 == "Song 0").map(|n| n.1.top());
+    let before = top(&d);
+    for _ in 0..30 { d.frame(vec![Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]); d.run(2); }
+    d.run(40);
+    assert!(top(&d) != before, "the list did not move: {before:?}");
+}

@@ -6,9 +6,10 @@
 #[path = "full.rs"]
 mod full;
 
-use turbo_egui_paint::{Kitchen, Painter, Sent};
-use turbo_screens::{Window, Words};
-use turbomusic_pages::settings;
+use turbo_egui_paint::{Painter, Sent};
+use turbo_screens::Window;
+use turbomusic_pages::{settings, songs};
+use crate::shared::{self, Photos};
 use crate::app::{App, Part, clock, day};
 use crate::dock::{self, Dock, Tab};
 use crate::eq;
@@ -128,13 +129,23 @@ fn list_of(app: &App, s: &Section) -> Option<(Vec<String>, Source)> { let of = &
 pub struct View {
     k: Kit, dressed: String, pub palettes: Vec<(String, Palette)>,
     words: String, album: Option<String>, since: f64, list: (Vec<String>, Arc<Vec<String>>), made_for: (u64, String, String, bool), of: u64, fresh_page: bool,
-    pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
+    pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** the covers it shows */ photos: Photos, /** the Songs page as it was last described */ listed: Listed, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
     menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code_error: bool,
     scrub: Option<(f32, f64)>, drag: Option<Drag>, drags: u64,
     /// what the sheet shows, also while it goes; the page of the dock it was opened from; how far the player bar has come; lineups that are folded
     shown: Sheet, on_sheet: bool, via: &'static str, up: f32, folded: std::collections::HashSet<String>, mover: Option<Drag>,
+}
+/// The Songs page: its rows, and the description made of them. Thousands of rows are not worked out again for every picture.
+#[derive(Default)]
+struct Listed { of: (u64, u64, String, String, bool, u64), on: (Option<String>, bool, Option<String>), state: songs::State, at: std::collections::HashMap<String, usize>, window: Option<Window>, /** the row whose menu was asked for */ asked: Option<String> }
+/// A menu as the shared pages have it.
+fn entries(items: &[Item]) -> Vec<songs::Entry> {
+    items.iter().map(|i| {
+        let kind = match &i.look { Look::Row => songs::Kind::Plain, Look::Switch(_) => songs::Kind::Switch(i.on), Look::Counter(_, n) => songs::Kind::Counter(*n), Look::Group(under) => songs::Kind::Group(entries(under)) };
+        songs::Entry { label: i.label.clone(), icon: i.icon.and_then(shared::icon), apart: false, kind }
+    }).collect()
 }
 /// what a tile shows
 struct Thing<'a> { kind: &'a str, id: &'a str, title: &'a str, sub: &'a str, cover: Option<&'a str>, badge: Option<serde_json::Value>, average: bool }
@@ -244,7 +255,8 @@ impl View {
         let k = Kit::new(&app.set.palette);
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
-        View { painter: Painter::inside(Kit::new(&app.set.palette), Kitchen::new(Words::of("TurboMusic"))), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        let photos = Photos::default();
+        View { painter: Painter::inside(Kit::new(&app.set.palette), shared::kitchen(&photos, HEAD - 10.0)), photos, listed: Listed::default(), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -293,11 +305,13 @@ impl View {
         if over < 1.0 {
             part(ui, all, "page", |ui| {
                 if over > 0.0 { ui.disable(); ui.set_opacity(1.0); }
-                match (self.page, self.album.clone()) { (Page::Albums, Some(a)) => self.album_page(ui, app, all, &a, now), (Page::Albums, None) => self.grid(ui, app, all, now), (Page::Songs, _) => self.song_page(ui, app, all, now), (Page::Home, _) => self.home_page(ui, app, all, now), (Page::Queue, _) => self.queue_page(ui, app, all), (Page::Settings, _) => {} }
+                match (self.page, self.album.clone()) { (Page::Albums, Some(a)) => self.album_page(ui, app, all, &a, now), (Page::Albums, None) => self.grid(ui, app, all, now), (Page::Home, _) => self.home_page(ui, app, all, now), (Page::Queue, _) => self.queue_page(ui, app, all), (Page::Settings | Page::Songs, _) => {} }
             });
         }
         // a shared page is drawn into the window itself; a sheet or a question of its own lies over the app's bars, which are then left out
-        let covered = self.page == Page::Settings && over < 1.0 && self.settings_page(ui, app, &mut glass, all, now, over == 0.0);
+        let covered = over < 1.0 && match self.page { Page::Settings => self.settings_page(ui, app, &mut glass, all, now, over == 0.0), Page::Songs => self.song_page(ui, app, &mut glass, all, now, over == 0.0), _ => false };
+        // after the shared page: a menu of its own takes Escape first
+        self.escape(&ctx);
         crate::glass::mark(&ctx, Order::Background);
 
         if over < 1.0 && !covered {
@@ -334,11 +348,13 @@ impl View {
         let typing = ctx.egui_wants_keyboard_input();
         let idle = ctx.memory(|m| m.focused().is_none());
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) { self.clear(ctx); self.full.close(ctx); ctx.memory_mut(|m| m.request_focus(Id::unique("search"))); }
-        if ctx.input_mut(|i| i.key_pressed(Key::Escape)) {
-            if let Some(m) = &mut self.menu { m.goo.close(); } else if self.drag.take().is_some() {} else if self.full.open { self.full.close(ctx); } else if self.sheet.is_some() { self.sheet = None; } else if !self.words.is_empty() { self.words.clear(); } else if self.page == Page::Albums && self.album.is_some() { self.leave(ctx); }
-        }
         if idle && !typing && self.menu.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Space)) { app.toggle(); }
         if !typing { if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::ArrowRight)) { app.skip(); } if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::ArrowLeft)) { app.back(); } if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Z)) { app.undo(); } }
+    }
+    fn escape(&mut self, ctx: &Context) {
+        if ctx.input_mut(|i| i.key_pressed(egui::Key::Escape)) {
+            if let Some(m) = &mut self.menu { m.goo.close(); } else if self.drag.take().is_some() {} else if self.full.open { self.full.close(ctx); } else if self.sheet.is_some() { self.sheet = None; } else if !self.words.is_empty() { self.words.clear(); } else if self.page == Page::Albums && self.album.is_some() { self.leave(ctx); }
+        }
     }
     fn leave(&mut self, ctx: &Context) { self.wheel.stop(); self.album = None; self.page = self.from; self.since = ctx.input(|i| i.time); }
     /// Something else opens: what lies over the page goes.
@@ -833,34 +849,76 @@ impl View {
         });
     }
 
-    /// Every song there is, or those that match the words in the search box.
-    fn song_page(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
+    /// Every song there is, or those that match the words in the search box: a shared page, drawn by the engine's painter. Answers whether something of it lies over the window.
+    fn song_page(&mut self, ui: &mut Ui, app: &mut App, glass: &mut Glass, all: Rect, now: f64, live: bool) -> bool {
+        let ctx = ui.ctx().clone();
         let made = (app.version, self.words.clone(), app.set.song_sort.clone(), app.set.song_down);
         if self.songs_for != made {
             if (&self.songs_for.1, &self.songs_for.2, self.songs_for.3) != (&made.1, &made.2, made.3) { self.fresh_songs = true; }
             self.songs = Arc::new(app.songs(&self.words));
             self.songs_for = made;
         }
-        if !app.ready || self.songs.is_empty() {
-            let say = if !app.ready && app.status.is_empty() { "Opening your library…".into() } else if !app.ready { app.status.clone() } else if self.words.is_empty() { "There are no songs here".into() } else { format!("Nothing called “{}”", self.words.trim()) };
-            return self.nothing(ui, all, &say);
+        if std::mem::take(&mut self.fresh_songs) { self.wheel.stop(); self.visits += 1; self.listed.asked = None; }
+        self.describe_songs(app);
+        let Some(window) = self.listed.window.take() else { return false };
+        let g = came((now - self.since) as f32);
+        if g < 0.999 && now - self.since < 1.5 { ctx.request_repaint(); }
+        let room = all.translate(vec2(0.0, (1.0 - g) * 34.0));
+        let foot = self.foot();
+        self.photos.ready(&mut app.covers, now);
+        let sent = ui.scope(|ui| { if !live { ui.disable(); } ui.multiply_opacity((g * 1.4).min(1.0)); self.painter.draw_in(ui, room, foot, glass, &window) }).inner;
+        self.photos.ask(&ctx, &mut app.covers, now);
+        let covered = self.painter.covers(&window);
+        self.listed.window = Some(window);
+        self.songs_heard(&ctx, app, sent);
+        covered
+    }
+    fn songs_source(&self) -> Source { if self.words.trim().is_empty() { Source { kind: "songs".into(), id: None } } else { Source { kind: "search".into(), id: Some(self.words.trim().into()) } } }
+    fn song_menu(&self, app: &App, id: &str) -> Vec<Item> { let source = self.songs_source(); menu_of(app, Asked { kind: "song", id, page: ("album", ""), ..Default::default() }, Some((&self.songs, &source)), None) }
+    fn describe_songs(&mut self, app: &App) {
+        let of = (app.version, app.marked, self.words.clone(), app.set.song_sort.clone(), app.set.song_down, self.visits);
+        let on = (app.line.state.current_id.clone(), app.playing(), self.listed.asked.clone());
+        if self.listed.window.is_some() && self.listed.of == of && self.listed.on == on { return; }
+        let again = self.listed.window.is_none() || self.listed.of != of;
+        if again {
+            let lib = app.lib.clone();
+            let tells = app.tells();
+            let word = |v: &serde_json::Value, f: &str| v[f].as_str().unwrap_or("").to_owned();
+            let rows: Vec<songs::Song> = if !app.ready { Vec::new() } else { self.songs.iter().filter_map(|id| lib.track(id)).map(|t| {
+                let badge = pages::badge(t);
+                // what was pressed here counts at once
+                let count = match (word(&badge, "count"), app.mark(&t.id).thumbs) { (c, 0) => c, (c, _) if c == "1k+" => c, (c, more) => Some(c.parse::<i32>().unwrap_or(0) + more).filter(|n| *n > 0).map_or(String::new(), |n| n.to_string()) };
+                songs::Song { id: t.id.clone(), title: t.title.clone(), under: word(&tells.song(t), "sub"), cover: t.cover.clone().unwrap_or_default(), has: app.can_play(&t.id), playing: None, rating: word(&badge, "text"), count, band: word(&badge, "band"), menu: Vec::new() }
+            }).collect() };
+            let empty = if !app.ready && app.status.is_empty() { "Opening your library…".into() } else if !app.ready { app.status.clone() } else if self.words.is_empty() { "There are no songs here".into() } else { format!("Nothing called “{}”", self.words.trim()) };
+            self.listed.at = rows.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
+            self.listed.state = songs::State { rows, empty };
         }
-        let ids = self.songs.clone();
-        let mut s = ScrollArea::vertical().id_salt("songs").auto_shrink(false);
-        if std::mem::take(&mut self.fresh_songs) { self.wheel.stop(); s = s.vertical_scroll_offset(0.0); }
-        s.show(ui, |ui| {
-            let wide = (all.width() - 48.0).min(980.0);
-            let high = ids.len() as f32 * 52.0 + 12.0;
-            let (r, _) = ui.allocate_exact_size(vec2(all.width(), HEAD + high + self.foot()), Sense::hover());
-            let g = came((now - self.since) as f32);
-            if g < 0.999 && now - self.since < 1.5 { ui.ctx().request_repaint(); }
-            part(ui, r, "all songs", |ui| {
-                ui.multiply_opacity((g * 1.4).min(1.0));
-                let card = Rect::from_min_size(pos2(r.center().x - wide / 2.0, r.top() + HEAD + (1.0 - g) * 34.0), vec2(wide, high));
-                let source = if self.words.trim().is_empty() { Source { kind: "songs".into(), id: None } } else { Source { kind: "search".into(), id: Some(self.words.trim().into()) } };
-                self.songs(ui, app, card, &ids, source, true);
-            });
-        });
+        // only the rows that were on, or had the menu, and those that are now
+        let was = std::mem::replace(&mut self.listed.on, on.clone());
+        for id in [was.0, was.2].into_iter().flatten() { if let Some(&i) = self.listed.at.get(&id) { let r = &mut self.listed.state.rows[i]; r.playing = None; r.menu.clear(); } }
+        if let Some(&i) = on.0.as_ref().and_then(|id| self.listed.at.get(id)) { self.listed.state.rows[i].playing = Some(on.1); }
+        if let Some((id, &i)) = on.2.as_ref().and_then(|id| self.listed.at.get(id).map(|i| (id, i))) { let m = entries(&self.song_menu(app, id)); self.listed.state.rows[i].menu = m; }
+        self.listed.of = of;
+        let mut screen = songs::page(&self.listed.state);
+        screen.top = vec![turbo_screens::own(turbo_screens::OwnPart::UnderTheBar)];
+        self.listed.window = Some(Window { key: format!("songs {}", self.visits), depth: 0, screen, running: Vec::new(), tabs: Vec::new(), tab: String::new(), again: None });
+    }
+    fn songs_heard(&mut self, ctx: &Context, app: &mut App, sent: Vec<Sent>) {
+        for s in sent {
+            let Some(deed) = songs::heard(&s.act, &s.of) else { continue };
+            ctx.request_repaint();
+            match deed {
+                songs::Deed::Play(id) => if app.line.state.current_id.as_deref() == Some(id.as_str()) { app.toggle(); } else { let source = self.songs_source(); app.play_list(&self.songs, Some(&id), source, false); },
+                songs::Deed::Menu(id) => self.listed.asked = Some(id),
+                songs::Deed::Choose { id, path, by } => {
+                    let mut items = self.song_menu(app, &id);
+                    let mut chosen = None;
+                    for i in path { if i >= items.len() { chosen = None; break; } let it = items.swap_remove(i); if let Look::Group(under) = &it.look { items = under.clone(); } chosen = Some(it); }
+                    if let Some(it) = chosen { let act = if matches!(it.look, Look::Counter(..)) { Act::Remember(id, by) } else { it.act }; self.act(ctx, app, act); }
+                }
+            }
+        }
     }
 
     /// A card with a row for each song.

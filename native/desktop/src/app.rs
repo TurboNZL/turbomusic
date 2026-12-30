@@ -99,7 +99,7 @@ pub struct App {
     of: u64, tx: Sender<(u64, News)>, rx: Receiver<(u64, News)>, wake: Wake,
     book: Book, dice: u64,
     /// goes up whenever the library changes
-    pub version: u64,
+    pub version: u64, /** and whenever something is said about a song here */ pub marked: u64,
     past: Past, /** goes up whenever the listening history was read */ pub pasts: u64,
     /** the two songs Home asks about */ question: Question, /** a few seconds of one of them, with a player of its own: the queue and the history know nothing of it */ taste: Option<Taste>,
 }
@@ -122,7 +122,7 @@ impl App {
         player.bands(set.bands);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, past: Past::default(), pasts: 0, question: Question::default(), taste: None, play: None, noted: (0.0, false), unwritten: Vec::new() };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, marked: 0, past: Past::default(), pasts: 0, question: Question::default(), taste: None, play: None, noted: (0.0, false), unwritten: Vec::new() };
         me.connect(me.set.server.clone());
         // what was taken over is ours from now on
         if keep && !Settings::file().exists() { me.set.write(); }
@@ -484,7 +484,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         if self.store.is_none() { self.store = Store::open(&self.file).map_err(|e| eprintln!("saving: {e}")).ok(); }
         let Some(store) = &mut self.store else { self.say("It could not be saved on this computer. Is the disk full?"); return None };
         match f(&mut self.marks, store, &self.link.made, &self.device) {
-            Ok(x) => { if self.client.is_none() { self.read_demo(); } self.link.now.store(true, Relaxed); (self.wake)(); Some(x) }
+            Ok(x) => { self.marked += 1; if self.client.is_none() { self.read_demo(); } self.link.now.store(true, Relaxed); (self.wake)(); Some(x) }
             Err(e) => { self.say(e); None }
         }
     }
