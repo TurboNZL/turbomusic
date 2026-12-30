@@ -116,7 +116,7 @@ const TOP: f32 = 50.0;
 /// Home: the card of the song that was left, wide and narrow; a heading with what is under it; a song; how far a row's light goes past its column; the picture of a note
 const HERO: f32 = 296.0;
 /// the question without its two covers, and how large those are beside each other
-const DUEL_REST: f32 = HEADING + 46.0 + 14.0 + 44.0;
+const DUEL_REST: f32 = HEADING + 46.0 + 10.0 + 44.0 + 8.0 + 44.0;
 const DUEL_PIC: f32 = 179.0;
 const HERO_LOW: f32 = 210.0;
 const HEADING: f32 = 42.0;
@@ -614,12 +614,17 @@ impl View {
                 part(ui, r, ("side", live, i), |ui| { ui.multiply_opacity(seen); self.duelist(ui, app, s, row, r, live); });
             }
         }
-        let y = home.top() + HEADING + side + 46.0 + 14.0;
+        // each answer for a song is the width of its cover, right under it; "the same" is between them, a row lower
+        let y = home.top() + HEADING + side + 46.0 + 10.0;
         let words: Vec<_> = s.picks.iter().filter(|p| p.icon.is_none()).collect();
-        let wide: Vec<f32> = words.iter().map(|p| kit::button_wide(ui, &k, &p.label)).collect();
-        let between = (home.width() - wide.iter().sum::<f32>()) / (words.len().max(2) - 1) as f32;
-        let mut x = home.left();
-        for (p, w) in words.into_iter().zip(wide) { if part(ui, home, ("answer", x as i32), |ui| kit::said(ui, &k, pos2(x, y), &p.label, &p.said, None, false).0).clicked() { pressed = Some(p); } x += w + between; }
+        for (n, p) in words.iter().enumerate() {
+            let same = p.act.of["winner"].is_null();
+            let r = if same { let wide = kit::button_wide(ui, &k, &p.label) + 24.0; Rect::from_min_size(pos2(home.center().x - wide / 2.0, y + 52.0), vec2(wide, 44.0)) }
+                else { Rect::from_min_size(pos2(home.left() + if n == 0 { 0.0 } else { side + 14.0 }, y), vec2(side, 44.0)) };
+            let q = part(ui, home, ("answer", n), |ui| kit::chip(ui, &k, r, Id::unique(("answer", n)), &p.label, None, false));
+            q.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, p.said.clone()));
+            if q.clicked() { pressed = Some(p); }
+        }
         if let Some(p) = pressed {
             let of = |f: &str| p.act.of[f].as_str();
             match p.act.act { Deed::Vote => if let (Some(a), Some(b)) = (of("a"), of("b")) { app.vote(a, b, of("winner")); }, Deed::Another => app.another(), _ => {} }

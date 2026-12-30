@@ -132,11 +132,15 @@ private fun Duel(store: Store, s: Section, modifier: Modifier) = Column(modifier
     }
     // the next two come in where these were, and nothing around them moves
     AnimatedContent(s.rows, Modifier.padding(horizontal = 6.dp), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, contentKey = { it.map(Item::id) }, label = "question") { two ->
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { for (i in two) Listen(store, i, "${s.label} ${i.title}", Modifier.weight(1f)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // each answer for a song is the width of its cover, right under it
+            for ((n, i) in two.withIndex()) Column(Modifier.weight(1f)) {
+                Listen(store, i, "${s.label} ${i.title}", Modifier.fillMaxWidth())
+                s.picks.filter { it.icon == null && !it.of.isNull("winner") }.getOrNull(n)?.let { b -> KButton(b.label, Modifier.fillMaxWidth().padding(top = 10.dp).semantics { contentDescription = b.said }) { run(b) } }
+            }
+        }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        for (b in s.picks) if (b.icon == null) KButton(b.label, Modifier.semantics { contentDescription = b.said }) { run(b) }
-    }
+    for (b in s.picks) if (b.icon == null && b.of.isNull("winner")) KButton(b.label, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).semantics { contentDescription = b.said }) { run(b) }
 }
 @Composable
 private fun Listen(store: Store, i: Item, name: String, modifier: Modifier) {
