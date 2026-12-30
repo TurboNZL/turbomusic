@@ -14,7 +14,7 @@ import { useStore } from '../lib/store.ts';
 import { group, type MenuItem } from './Menu.tsx';
 import { PlaylistFlyout } from './PlaylistFlyout.tsx';
 import { useLibrary } from '../lib/derive.ts';
-import { geniusOptions } from '../lib/genius.ts';
+import { songLinks } from '../plugins/registry.ts';
 import { makeSingleRelease } from '../lib/singleRelease.ts';
 
 /** The per-track menu (the old right-click menu) as menu items; shown by useMenu()/ContextMenu. */
@@ -44,7 +44,7 @@ export function useTrackMenuItems() {
         { label: 'Health check-up', icon: <HeartPulse size={15} />, run: open(checkupTarget('track', t.id)) },
         { label: 'Write a note…', icon: <StickyNote size={15} />, run: open({ kind: 'new-note', id: `track:${t.id}` }) },
         { label: 'Rank it against other songs…', icon: <Swords size={15} />, to: `/vote?place=${t.id}` },
-        ...geniusOptions(t.title, [t.leads.flatMap((l, i) => i ? [] : [l.name, ...(lib.artistById.get(l.id)?.aliases ?? [])])]).map((o) => ({ label: o.label.replace('Open the song page', 'Open on Genius'), icon: <ExternalLink size={15} />, run: () => { window.open(o.url, '_blank', 'noopener'); } }) as MenuItem),
+        ...songLinks({ title: t.title, artists: t.leads.map((l) => [l.name, ...(lib.artistById.get(l.id)?.aliases ?? [])]) }).map((o) => ({ label: o.label, icon: <ExternalLink size={15} />, run: () => { window.open(o.url, '_blank', 'noopener'); } }) as MenuItem),
       ]),
       // pressing "Go to" opens the track's own page (its album, or its stats page for a single); the arrow lists the artists too
       ...group('Go to', <Disc3 size={15} />, [

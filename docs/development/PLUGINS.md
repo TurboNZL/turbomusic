@@ -23,6 +23,7 @@ interface TurboPlugin {
   author?: string; builtIn?: boolean; defaultOn?: boolean;
   activate?(ctx: PluginContext): void | (() => void);   // runs while on; return the clean-up
   Page?: ComponentType<{ ctx: PluginContext }>;          // its page in Settings > Plugins
+  songLinks?(song: { title: string; artists: string[][] }): { label: string; url: string }[];   // links in a song's menu while it is on
 }
 ```
 
@@ -44,7 +45,9 @@ App code calls `dbg('swipe:end', {...})` (Rank: `RankCard`, `useSwipe`, `Vote`).
 
 - **Feedback toolbar** (`TurboNZL/turboengine-extras/Plugins/feedback-toolbar`, featured): the drawing toolbar, the debug recorder and the notes board. See its README. It used to be built in; on the first start of this version the old settings (`feedbackOn`, `feedbackRepo`, `feedbackToken`) move to the plugin's storage (`turbo.plugin.feedback.on|repo|token`), so after downloading it the toolbar comes back as it was.
 
-Still built into the app and planned to move into plugins (then into `TurboNZL/turboengine-extras/Plugins/turbomusic/<name>`): Discord, Spotify, the OBS now-playing widget, YouTube Music, Genius. App-agnostic plugins go in `Plugins/<name>`.
+- **Genius links** (`TurboNZL/turboengine-extras/Plugins/turbomusic/genius`, featured): the song menu's Genius page and search. Finding and checking a song's stored Genius link (Health, bulk paste, the server's lookup) is still in the app.
+
+Still built into the app and planned to move into plugins (then into `TurboNZL/turboengine-extras/Plugins/turbomusic/<name>`): Discord, Spotify, the OBS now-playing widget, YouTube Music, lyrics, the "artists like yours" tab, the rest of Genius. App-agnostic plugins go in `Plugins/<name>`.
 
 ## Downloadable plugins
 
