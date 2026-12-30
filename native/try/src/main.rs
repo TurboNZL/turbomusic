@@ -3,7 +3,7 @@
 use egui::Context;
 use turbo_egui::{Page, kit::{Glass, Kit, Palette}};
 use turbo_egui_paint::{Kitchen, Painter};
-use turbo_screens::{Icon, Tab, Window, Words, say};
+use turbo_screens::{Icon, Tab, Tabs, Window, Words, say};
 use turbomusic_pages::settings::{self, Deed, Home, State, Update};
 
 struct Try { painter: Painter, state: State }
@@ -12,7 +12,7 @@ impl Page for Try {
     fn palette(&self) -> &Palette { &self.painter.k.p }
     fn draw(&mut self, ui: &mut egui::Ui) -> Glass {
         let tab = |id: &str, label: &str, icon| Tab { id: id.into(), label: label.into(), icon, count: String::new() };
-        let window = Window { key: "settings".into(), depth: 0, tab: "settings".into(), tabs: vec![tab("home", "Home", Icon::House), tab("library", "Library", Icon::Library), tab("songs", "Tracks", Icon::Music), tab("settings", "Settings", Icon::Settings)], screen: settings::page(&self.state), running: Vec::new(), again: None };
+        let window = Window { key: "settings".into(), depth: 0, tab: "settings".into(), tabs: Tabs::new(vec![tab("home", "Home", Icon::House), tab("library", "Library", Icon::Library), tab("songs", "Tracks", Icon::Music)], Icon::Settings, &Words::of("TurboMusic")), screen: settings::page(&self.state), running: Vec::new(), again: None };
         let (glass, sent) = self.painter.draw(ui, &window);
         if !sent.is_empty() { ui.ctx().request_repaint(); }
         for s in sent {

@@ -929,7 +929,7 @@ impl View {
         self.listed.of = of;
         let mut screen = match items { Some(m) => { self.listed.album.menu = m; album::page(&self.listed.album) } None => songs::page(&self.listed.songs) };
         screen.top = vec![turbo_screens::own(turbo_screens::OwnPart::UnderTheBar)];
-        self.listed.window = Some(Window { key: format!("songs {} {}", listing.album, self.visits), depth: 0, screen, running: Vec::new(), tabs: Vec::new(), tab: String::new(), again: None });
+        self.listed.window = Some(Window { key: format!("songs {} {}", listing.album, self.visits), depth: 0, screen, running: Vec::new(), tabs: turbo_screens::Tabs::none(), tab: String::new(), again: None });
     }
     /// The line of a menu that was chosen, done.
     fn chose(&mut self, ctx: &Context, app: &mut App, mut items: Vec<Item>, id: String, path: Vec<usize>, by: i32) {
@@ -1532,7 +1532,7 @@ impl View {
         let mut screen = settings::page(&shown);
         // the search box stands where a title would
         screen.title.clear();
-        Window { key: format!("settings {}", self.visits), depth: 0, tab: "settings".into(), tabs: Vec::new(), screen, running: Vec::new(), again: None }
+        Window { key: format!("settings {}", self.visits), depth: 0, tab: "settings".into(), tabs: turbo_screens::Tabs::none(), screen, running: Vec::new(), again: None }
     }
 
     fn settings_heard(&mut self, ctx: &Context, app: &mut App, sent: Vec<Sent>, now: f64) {
