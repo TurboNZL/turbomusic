@@ -28,6 +28,10 @@ impl Page for Try {
                 Deed::Web => self.painter.say(say("In the app this opens the web app", None)),
                 Deed::Dock => self.painter.say(say("In the app this opens the dock's pages", None)),
                 Deed::ReadAgain => self.painter.say(say("In the app this reads the library again", None)),
+                Deed::Feedback(on) => if let Some(f) = &mut self.state.feedback { f.on = on },
+                Deed::Repo(r) => if let Some(f) = &mut self.state.feedback { f.repo = r },
+                Deed::Token(t) => if let Some(f) = &mut self.state.feedback { f.token |= !t.is_empty() },
+                Deed::ForgetToken => if let Some(f) = &mut self.state.feedback { f.token = false },
             }
         }
         glass

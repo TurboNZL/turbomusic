@@ -3,7 +3,7 @@
 use serde_json::Value;
 use turbo_screens::*;
 
-pages! { Settings { Server, Looks, About, Times } }
+pages! { Settings { Server, Looks, About, Feedback, Times } }
 
 /// The home this device is connected to: its name, and what it holds or what is happening.
 #[derive(Clone, Default)]
@@ -11,6 +11,10 @@ pub struct Home { pub host: String, pub say: String }
 /// What the app knows about newer versions of itself. `press`: the one button, and whether it is the thing to do now.
 #[derive(Clone, Default)]
 pub struct Update { pub say: String, pub failed: bool, pub press: Option<(String, bool)> }
+
+/// The feedback toolbar's card: its switch, where it sends to, and whether a token is kept (never the token itself).
+#[derive(Clone, Default)]
+pub struct Feedback { pub on: bool, pub repo: String, pub token: bool }
 
 #[derive(Clone, Default)]
 pub struct State {
@@ -33,10 +37,12 @@ pub struct State {
     pub times: Vec<String>,
     pub copied: bool,
     pub can_read_again: bool,
+    /// none: the platform has no feedback toolbar
+    pub feedback: Option<Feedback>,
 }
 
 #[derive(Debug, PartialEq)]
-pub enum Deed { Disconnect, Connect(String), Colour(String), Zoom(i32), Motion(String), Dock, Update, Web, Copy, ReadAgain }
+pub enum Deed { Disconnect, Connect(String), Colour(String), Zoom(i32), Motion(String), Dock, Update, Web, Copy, ReadAgain, Feedback(bool), Repo(String), Token(String), ForgetToken }
 
 fn server(s: &State) -> Vec<Part> {
     match &s.home {
@@ -72,6 +78,18 @@ fn about(s: &State) -> Vec<Part> {
     all
 }
 
+fn feedback(s: &State) -> Vec<Part> {
+    let Some(f) = &s.feedback else { return Vec::new() };
+    let mut all = vec![Part::Switch { label: "Feedback toolbar".into(), note: "Draw on the app and send it to a private repository of yours".into(), on: f.on, act: act("feedback") }];
+    if f.on {
+        all.push(Part::Field { field: input("repo", "Repository", &f.repo, Typing::Address), save: Some(button("Save", act("feedback repo"))), live: None, left: None });
+        all.push(Part::Field { field: input("token", "GitHub token", "", Typing::Secret), save: Some(button("Save", act("feedback token"))), live: None, left: None });
+        all.push(quiet(if f.token { "A token is kept on this computer." } else { "Use a fine-grained token that can write to that repository and nothing else." }));
+        if f.token { all.push(Part::Buttons { buttons: vec![button("Forget the token", act("forget token"))] }); }
+    }
+    all
+}
+
 fn times(s: &State) -> Vec<Part> {
     let mut all = vec![text(Tone::Title, "Loading times")];
     // the version is on the card above; it is in what gets copied
@@ -83,11 +101,13 @@ fn times(s: &State) -> Vec<Part> {
 }
 
 pub fn page(s: &State) -> Screen {
-    Screen {
+    let mut screen = Screen {
         title: "Settings".into(),
         sections: vec![named(Settings::Server, "", Set::Card, server(s)), named(Settings::Looks, "", Set::Card, looks(s)), named(Settings::About, "", Set::Card, about(s)), named(Settings::Times, "", Set::Card, times(s))],
         ..Screen::default()
-    }
+    };
+    if s.feedback.is_some() { screen.sections.insert(3, named(Settings::Feedback, "", Set::Card, feedback(s))); }
+    screen
 }
 
 /// What the painter sent back, as something to do. None: not an action of this page, or nothing to do with it.
@@ -105,6 +125,10 @@ pub fn heard(act: &str, value: &Value, fields: &std::collections::BTreeMap<Strin
         "web" => Deed::Web,
         "copy" => Deed::Copy,
         "read again" => Deed::ReadAgain,
+        "feedback" => Deed::Feedback(value.as_bool().unwrap_or(false)),
+        "feedback repo" => Deed::Repo(fields.get("repo").cloned().or_else(word)?.trim().to_owned()),
+        "feedback token" => Deed::Token(fields.get("token").cloned().or_else(word)?.trim().to_owned()),
+        "forget token" => Deed::ForgetToken,
         _ => return None,
     })
 }
@@ -115,7 +139,7 @@ mod tests {
 
     fn states() -> Vec<State> {
         let bare = State { zoom: 1.0, motion: "desktop".into(), version: "TurboMusic 1".into(), ..State::default() };
-        let full = State { home: Some(Home { host: "music.local".into(), say: "2 albums, 9 songs".into() }), colours: vec![("purple".into(), "#8855ff".into())], colour: "purple".into(), dock: true, update: Update { say: "2 is ready".into(), failed: false, press: Some(("Restart to update".into(), true)) }, times: vec!["TurboMusic 1".into(), "Opened in 80 ms".into()], can_read_again: true, ..bare.clone() };
+        let full = State { home: Some(Home { host: "music.local".into(), say: "2 albums, 9 songs".into() }), colours: vec![("purple".into(), "#8855ff".into())], colour: "purple".into(), dock: true, update: Update { say: "2 is ready".into(), failed: false, press: Some(("Restart to update".into(), true)) }, times: vec!["TurboMusic 1".into(), "Opened in 80 ms".into()], can_read_again: true, feedback: Some(Feedback { on: true, repo: "a/b".into(), token: true }), ..bare.clone() };
         vec![bare.clone(), State { bad_code: true, ..bare }, full]
     }
 

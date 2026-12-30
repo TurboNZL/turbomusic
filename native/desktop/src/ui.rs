@@ -129,7 +129,7 @@ fn list_of(app: &App, s: &Section) -> Option<(Vec<String>, Source)> { let of = &
 pub struct View {
     k: Kit, dressed: String, pub palettes: Vec<(String, Palette)>,
     words: String, album: Option<String>, since: f64, list: (Vec<String>, Arc<Vec<String>>), made_for: (u64, String, String, bool), of: u64, fresh_page: bool,
-    pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** the covers it shows */ photos: Photos, /** the page of songs, or of one album, as it was last described */ listed: Listed, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
+    pub toolbar: crate::feedback::Toolbar, pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** the covers it shows */ photos: Photos, /** the page of songs, or of one album, as it was last described */ listed: Listed, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
     menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code_error: bool,
@@ -266,7 +266,7 @@ impl View {
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
         let photos = Photos::default();
-        View { painter: Painter::inside(Kit::new(&app.set.palette), shared::kitchen(&photos, HEAD - 10.0)), photos, listed: Listed::default(), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        View { toolbar: Default::default(), painter: Painter::inside(Kit::new(&app.set.palette), shared::kitchen(&photos, HEAD - 10.0)), photos, listed: Listed::default(), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -339,6 +339,9 @@ impl View {
         self.pill(&ctx, app, &mut glass, all);
         crate::glass::mark(&ctx, Order::Middle);
         self.menus(&ctx, app, &mut glass, all);
+        // the feedback toolbar, told which page it is drawn on; before the marks, so its layers are painted with the rest
+        let page = if self.full.open { "Now playing" } else { match (self.sheet, self.page) { (Some(Sheet::Sound), _) => "Sound", (Some(Sheet::Queue), _) | (None, Page::Queue) => "Queue", (Some(Sheet::Dock), _) => "The dock's pages", (None, Page::Home) => "Home", (None, Page::Albums) if self.album.is_some() => "Library / Album", (None, Page::Albums) => "Library / Albums", (None, Page::Songs) => "Library / Tracks", (None, Page::Settings) => "Settings" } };
+        self.toolbar.draw(&ctx, &self.k, app, page);
         crate::glass::mark(&ctx, Order::Foreground);
         crate::glass::mark(&ctx, Order::Tooltip);
 
@@ -1533,7 +1536,7 @@ impl View {
         let mut lines = times::lines(&title);
         if app.covers.gone() > 0 { lines.push(format!("Covers that could not be had so far: {}", times::thousands(app.covers.gone()))); }
         let colours = self.palettes.iter().map(|(id, p)| (id.clone(), format!("#{:02x}{:02x}{:02x}", p.accent.r(), p.accent.g(), p.accent.b()))).collect();
-        let shown = settings::State { home, bad_code: self.code_error, colours, colour: app.set.palette.clone(), zoom: app.set.zoom, motion: app.set.motion.clone(), dock: true, version: title, update, times: lines, copied: now - self.copied < 2.0, can_read_again: !app.reading };
+        let shown = settings::State { home, bad_code: self.code_error, colours, colour: app.set.palette.clone(), zoom: app.set.zoom, motion: app.set.motion.clone(), dock: true, version: title, update, times: lines, copied: now - self.copied < 2.0, can_read_again: !app.reading, feedback: Some(settings::Feedback { on: app.set.feedback, repo: app.set.feedback_repo.clone(), token: !app.set.feedback_token.is_empty() }) };
         let mut screen = settings::page(&shown);
         // the search box stands where a title would
         screen.title.clear();
@@ -1557,6 +1560,11 @@ impl View {
                 Deed::Web => app.web("/"),
                 Deed::Copy => { let mut lines = times::lines(&format!("{} {}", crate::TITLE, crate::VERSION)); if app.covers.gone() > 0 { lines.push(format!("Covers that could not be had so far: {}", times::thousands(app.covers.gone()))); } ctx.copy_text(lines.join("\n")); self.copied = now; }
                 Deed::ReadAgain => app.read_again(),
+                Deed::Feedback(on) => app.set.feedback = on,
+                Deed::Repo(r) => app.set.feedback_repo = r,
+                // an empty box with "Save" keeps the one there is
+                Deed::Token(t) => if !t.is_empty() { app.set.feedback_token = t },
+                Deed::ForgetToken => app.set.feedback_token.clear(),
             }
         }
         // "Copied" goes back to "Copy" by itself

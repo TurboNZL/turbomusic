@@ -17,6 +17,7 @@ turbo-egui = { path = "../egui-kit" }
 turbo-egui-paint = { path = "../egui-paint" }
 turbo-screens = { path = "../screens" }
 turbomusic-pages = { path = "../pages" }
+turbo-feedback = { path = "../turbo-feedback" }
 serde_json = "1"
 ureq = "3"
 libc = "0.2"

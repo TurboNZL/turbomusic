@@ -36,6 +36,7 @@ impl Shot {
         let more = out.viewport_output.values().map(|v| v.repaint_delay.as_secs_f64()).fold(f64::MAX, f64::min);
         self.thought = t.elapsed().as_secs_f64();
         self.paint.paint(&self.tex.create_view(&Default::default()), self.size, &self.ctx, out.shapes, &out.textures_delta, self.view.palette(), &glass);
+        if self.view.toolbar.wants_shot() { let p = gpu::read(&self.paint.device, &self.paint.queue, &self.tex, self.size); self.view.toolbar.shot(p, self.size); }
         more
     }
     pub fn run(&mut self, s: f64) { for _ in 0..(s * 60.0).round().max(1.0) as usize { self.frame(); } }

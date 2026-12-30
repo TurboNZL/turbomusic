@@ -6,6 +6,7 @@ mod covers;
 mod decode;
 mod demo;
 mod eq;
+mod feedback;
 mod icons;
 mod kit;
 mod mood;
@@ -57,6 +58,13 @@ impl Live {
         let out = ctx.run_ui(input, |ui| glass = view.draw(ui, app));
         self.input.handle_platform_output(&self.window, out.platform_output);
         self.paint.paint(&frame.texture.create_view(&Default::default()), [self.config.width, self.config.height], &ctx, out.shapes, &out.textures_delta, self.view.palette(), &glass);
+        if self.config.usage.contains(wgpu::TextureUsages::COPY_SRC) && self.view.toolbar.wants_shot() {
+            let size = [self.config.width, self.config.height];
+            let mut rgba = gpu::read(&self.paint.device, &self.paint.queue, &frame.texture, size);
+            if matches!(self.config.format, wgpu::TextureFormat::Bgra8Unorm) { for p in rgba.chunks_exact_mut(4) { p.swap(0, 2); } }
+            self.view.toolbar.shot(rgba, size);
+            self.window.request_redraw();
+        }
         self.window.pre_present_notify();
         self.paint.queue.present(frame);
         true
@@ -83,6 +91,8 @@ impl ApplicationHandler<Said> for Shell {
         config.format = caps.formats.iter().copied().find(|f| matches!(f, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm)).unwrap_or(config.format);
         config.present_mode = wgpu::PresentMode::AutoVsync;
         config.desired_maximum_frame_latency = 2;
+        // the feedback toolbar takes pictures of what was drawn, where the card allows it
+        config.usage |= caps.usages & wgpu::TextureUsages::COPY_SRC;
         surface.configure(&device, &config);
 
         let ctx = egui::Context::default();

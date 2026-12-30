@@ -58,7 +58,7 @@ pub fn save(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 #[derive(Clone, PartialEq)]
-pub struct Settings { pub volume: f32, pub crossfade: f64, pub bands: Bands, pub sort: String, pub down: bool, /** the same for the page of songs */ pub song_sort: String, pub song_down: bool, /** "desktop", "full" or "less" */ pub motion: String, pub zoom: f32, pub palette: String, /** the pages in the dock, in their order */ pub dock: Vec<String>, /** the switch in a list's menu: Play, Play last and Play next mix it */ pub shuffle: bool, /** which page of the library was open last */ pub sub: String, /** which places the app had when the dock was last saved: a new one comes into it once */ had: u64, pub server: Option<Server> }
+pub struct Settings { pub volume: f32, pub crossfade: f64, pub bands: Bands, pub sort: String, pub down: bool, /** the same for the page of songs */ pub song_sort: String, pub song_down: bool, /** "desktop", "full" or "less" */ pub motion: String, pub zoom: f32, pub palette: String, /** the pages in the dock, in their order */ pub dock: Vec<String>, /** the switch in a list's menu: Play, Play last and Play next mix it */ pub shuffle: bool, /** which page of the library was open last */ pub sub: String, /** which places the app had when the dock was last saved: a new one comes into it once */ had: u64, /** the feedback toolbar: its switch, where it sends, and the key to there */ pub feedback: bool, pub feedback_repo: String, pub feedback_token: String, pub server: Option<Server> }
 impl Settings {
     fn file() -> PathBuf { folder("XDG_CONFIG_HOME", ".config").join("settings.json") }
     /// The second answer: songs the app before this one had kept, told once, on the first start.
@@ -72,10 +72,10 @@ impl Settings {
         let n = |k: &str, or: f64, lo: f64, hi: f64| v[k].as_f64().unwrap_or(or).clamp(lo, hi);
         let mut bands = [0.0; 10];
         for (i, b) in bands.iter_mut().enumerate() { *b = v["bands"][i].as_f64().unwrap_or(0.0).clamp(-12.0, 12.0) as f32; }
-        Settings { volume: n("volume", 0.8, 0.0, 1.0) as f32, crossfade: n("crossfade", 0.0, 0.0, 12.0), bands, sort: v["sort"].as_str().unwrap_or("released").into(), down: v["down"].as_bool().unwrap_or(true), song_sort: v["songSort"].as_str().unwrap_or("rating").into(), song_down: v["songDown"].as_bool().unwrap_or(true), motion: v["motion"].as_str().unwrap_or("desktop").into(), zoom: n("zoom", 1.0, 0.5, 2.5) as f32, palette: v["palette"].as_str().unwrap_or("purple").into(), dock: { let mut d: Vec<String> = v["dock"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_else(dock); if v["had"].as_u64().unwrap_or(0) < HAD && !d.iter().any(|p| p == "home") { d.insert(0, "home".into()); } d }, had: HAD, shuffle: v["shuffle"] == true, sub: v["sub"].as_str().unwrap_or("albums").into(), server: Server::read(&v["server"]) }
+        Settings { volume: n("volume", 0.8, 0.0, 1.0) as f32, crossfade: n("crossfade", 0.0, 0.0, 12.0), bands, sort: v["sort"].as_str().unwrap_or("released").into(), down: v["down"].as_bool().unwrap_or(true), song_sort: v["songSort"].as_str().unwrap_or("rating").into(), song_down: v["songDown"].as_bool().unwrap_or(true), motion: v["motion"].as_str().unwrap_or("desktop").into(), zoom: n("zoom", 1.0, 0.5, 2.5) as f32, palette: v["palette"].as_str().unwrap_or("purple").into(), dock: { let mut d: Vec<String> = v["dock"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_else(dock); if v["had"].as_u64().unwrap_or(0) < HAD && !d.iter().any(|p| p == "home") { d.insert(0, "home".into()); } d }, had: HAD, feedback: v["feedback"] == true, feedback_repo: v["feedbackRepo"].as_str().unwrap_or("TurboNZL/turbofeedback").into(), feedback_token: v["feedbackToken"].as_str().unwrap_or("").into(), shuffle: v["shuffle"] == true, sub: v["sub"].as_str().unwrap_or("albums").into(), server: Server::read(&v["server"]) }
     }
     fn write(&self) {
-        let v = json!({ "volume": self.volume, "crossfade": self.crossfade, "bands": self.bands, "sort": self.sort, "down": self.down, "songSort": self.song_sort, "songDown": self.song_down, "motion": self.motion, "zoom": self.zoom, "palette": self.palette, "dock": self.dock, "had": self.had, "shuffle": self.shuffle, "sub": self.sub, "server": self.server.as_ref().map(Server::json) });
+        let v = json!({ "volume": self.volume, "crossfade": self.crossfade, "bands": self.bands, "sort": self.sort, "down": self.down, "songSort": self.song_sort, "songDown": self.song_down, "motion": self.motion, "zoom": self.zoom, "palette": self.palette, "dock": self.dock, "had": self.had, "shuffle": self.shuffle, "sub": self.sub, "feedback": self.feedback, "feedbackRepo": self.feedback_repo, "feedbackToken": self.feedback_token, "server": self.server.as_ref().map(Server::json) });
         if let Err(e) = save(&Settings::file(), v.to_string().as_bytes()) { eprintln!("settings: {e}"); }
     }
 }
@@ -90,7 +90,7 @@ struct Next { key: u64, state: State, source: Option<Source> }
 
 pub struct App {
     pub lib: Arc<Library>, /** what the lists leave out, and what is out of the vault */ out: Out, rules: Vec<Rule>, pub ready: bool, pub status: String, /** the library is on its way for the first time */ pub reading: bool, pub notice: Option<(String, f64)>,
-    pub set: Settings, saved: Settings, dirty_since: Option<f64>, keep: bool,
+    pub set: Settings, saved: Settings, dirty_since: Option<f64>, pub keep: bool,
     /** the queue, by the rules every app has */ pub line: Lineup, seen: Option<Arc<Vec<lineups::Lineup>>>,
     marks: Marks, /** the library this follows, and how the thread that does is spoken to */ link: Arc<Reins>, /** a connection of our own to what is saved: `follow` holds the other */ store: Option<Store>, file: PathBuf, keeps: PathBuf, device: String, /** changes that wait for the server */ pub waiting: usize,
     pub player: Player, playing: u64, next: Option<Next>, /** the player could not get `next`: it is tried again when its turn comes */ later: bool, keys: u64, began: bool, pub over: bool, /** how far the song that plays has come; it goes on there after the server was away */ at: f64,
@@ -514,7 +514,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         (sort::albums(lib, albums.clone(), &self.set.sort, self.set.down).map(ids).unwrap_or_else(|| ids(albums)), songs)
     }
 }
-impl Settings { fn read_defaults() -> Settings { Settings { volume: 0.8, crossfade: 0.0, shuffle: false, bands: [0.0; 10], sort: "released".into(), down: true, song_sort: "rating".into(), song_down: true, motion: "desktop".into(), zoom: 1.0, palette: "purple".into(), dock: dock(), had: HAD, sub: "albums".into(), server: None } } }
+impl Settings { fn read_defaults() -> Settings { Settings { feedback: false, feedback_repo: String::new(), feedback_token: String::new(), volume: 0.8, crossfade: 0.0, shuffle: false, bands: [0.0; 10], sort: "released".into(), down: true, song_sort: "rating".into(), song_down: true, motion: "desktop".into(), zoom: 1.0, palette: "purple".into(), dock: dock(), had: HAD, sub: "albums".into(), server: None } } }
 /// What the client says starts in small letters; on the screen it is a sentence.
 fn upper(s: &str) -> String { let mut c = s.chars(); c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str()) }
 /// 1: Home is there
