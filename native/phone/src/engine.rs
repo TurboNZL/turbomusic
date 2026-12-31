@@ -278,7 +278,7 @@ impl Engine {
                         row["sub"] = json!(format!("over {}", l.lib.track(lost)?.title));
                         Some(row)
                     }).collect();
-                    if let (false, Some(list)) = (rows.is_empty(), sections.as_array_mut()) { list.push(json!({ "id": "HomeQuestion", "part": "rows", "title": "Your last answers", "rows": rows })); }
+                    if let (false, Some(list)) = (rows.is_empty(), sections.as_array_mut()) { list.push(json!({ "id": "HomeQuestion", "part": "Rows", "title": "Your last answers", "rows": rows })); }
                 }
                 json!({ "sections": sections })
             }
@@ -527,6 +527,8 @@ mod tests {
         let of = rank()[0]["picks"][0]["act"]["of"].clone();
         assert_eq!(e.ask("vote", &of)["votes"], 1);
         assert_eq!(rank()[1]["rows"][0]["id"], of["a"]);
+        // the app knows its parts by these exact names and stops on any other
+        assert_eq!(rank()[1]["part"], "Rows");
         assert_eq!(e.ask("unmark", &json!({ "vote": true }))["votes"], 0);
         assert_eq!(rank().as_array().unwrap().len(), 1);
     }
