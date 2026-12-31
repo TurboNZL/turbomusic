@@ -50,6 +50,10 @@ object Prefs {
 
     /** the pages in the dock, in order (see `DockPages.kt`) */
     var dock by text("home library settings")
+    /** The feedback toolbar: its switch, where it sends, and the key to there. The app's own storage, which no backup copies. */
+    var feedback by on(false)
+    var feedbackRepo by text("TurboNZL/turbofeedback")
+    var feedbackToken by text("")
     var libraryList by text("albums")
     /** how a list of the library is shown: `sort`, `desc`, `covers`, `hidden` */
     fun shown(list: String, key: String, other: String): String = p.getString("list.$list.$key", other) ?: other

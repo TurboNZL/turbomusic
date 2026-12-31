@@ -376,7 +376,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-77 features. Phone: 0 used, 29 built, 10 partly, 35 missing. Desktop: 5 used, 10 built, 17 partly, 42 missing. Described by the core: 4, partly: 4, drawn by hand in each app: 36.
+77 features. Phone: 0 used, 30 built, 10 partly, 34 missing. Desktop: 5 used, 10 built, 17 partly, 42 missing. Described by the core: 4, partly: 4, drawn by hand in each app: 36.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
@@ -553,7 +553,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Taking the Electron app's place: settings, updates, way back | 4 | by hand | n/a | **used** | n/a |
 | Discord, tray, window frame, connecting to a server on the same computer | 4 | — | n/a | missing | n/a |
 | OBS and KDE now-playing widgets (served by the node) | 5 | — | n/a | missing | ☐ |
-| Feedback toolbar: draw on the app and send it (the owner's; a featured plugin for now) | 5 | by hand | missing | built | ☐ |
+| Feedback toolbar: draw on the app and send it (the owner's; a featured plugin for now) | 5 | by hand | built | built | ☐ |
 
 The list was made by reading the code (completed 2026-12-25 from every page, menu and setting of the web client), not by using every screen. Before a platform is called finished, walk through the old app beside it.
 

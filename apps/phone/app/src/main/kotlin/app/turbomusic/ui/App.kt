@@ -49,6 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import turbonzl.feedback.Feedback
+import turbonzl.feedback.FeedbackToolbar
 import turbonzl.kit.*
 import turbonzl.kit.paint.LocalKitchen
 
@@ -63,12 +65,16 @@ fun App(store: Store) {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density * Prefs.size, d.fontScale), LocalHapticFeedback provides if (Prefs.haptics) phone else Still) {
             Box(Modifier.fillMaxSize().ticks().background(LocalPalette.current.bg)) {
+                // kept while the switch is on, so marks stay from page to page
+                val feedback = if (Prefs.feedback) remember { Feedback(context.applicationContext, "TurboMusic") } else null
                 if (!store.status.paired) Pairing(store) else Shell(store, palettes)
                 store.offered?.let { code ->
                     Ask({ store.offered = null }, "Pair this phone?", R.drawable.ic_link_2, confirm = { KButton("Pair", strong = true, enabled = !store.pairing) { store.pair(json("code" to code)) } }) {
                         Text(store.pairError ?: ("Only say yes if you made this code yourself." + if (store.status.paired) " It replaces the home this phone has now." else ""))
                     }
                 }
+                // last, so that it lies over everything. A page goes by its kind, never by what is on it.
+                feedback?.let { FeedbackToolbar(it, if (store.full) "player" else if (store.queue) "queue" else store.here.place.kind, Prefs.feedbackRepo, Prefs.feedbackToken) { Prefs.feedback = false } }
             }
         }
     }

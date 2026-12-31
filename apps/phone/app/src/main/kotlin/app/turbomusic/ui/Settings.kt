@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.turbomusic.BuildConfig
 import app.turbomusic.Prefs
@@ -142,6 +145,19 @@ private fun topics(store: Store, palettes: List<Palette>, context: Context): Lis
         Text("Version ${BuildConfig.VERSION_NAME}, a test beside the app you have", style = MaterialTheme.typography.bodyMedium)
         Small("Free for anything that is not commercial (PolyForm Noncommercial). Icons by Lucide (ISC), glass by Kyant (Apache 2.0), typefaces Geist and Albert Sans (OFL).")
         KButton("Source code") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TurboNZL/turbomusic"))) } }
+    },
+    Topic("about", "Feedback toolbar", "draw pin note report bug send github repository token") {
+        Toggle("Feedback toolbar", Prefs.feedback) { Prefs.feedback = it }
+        Small("Draw on the app and send it to a private repository of yours")
+        if (Prefs.feedback) {
+            var repo by remember { mutableStateOf(Prefs.feedbackRepo) }
+            var token by remember { mutableStateOf("") }
+            KField(repo, { repo = it }, "Repository")
+            KButton("Save the repository", enabled = repo.isNotBlank() && repo.trim() != Prefs.feedbackRepo) { Prefs.feedbackRepo = repo.trim(); store.notice = "Saved" }
+            KField(token, { token = it }, if (Prefs.feedbackToken.isEmpty()) "GitHub token" else "A token is kept", hide = PasswordVisualTransformation(), keys = KeyboardOptions(keyboardType = KeyboardType.Password))
+            KButton("Save the token", enabled = token.isNotBlank()) { Prefs.feedbackToken = token.trim(); token = ""; store.notice = "Saved" }
+            if (Prefs.feedbackToken.isNotEmpty()) KButton("Forget the token") { Prefs.feedbackToken = "" }
+        }
     },
     Topic("about", "Loading times", "slow speed diagnosis report") {
         val lines = answer("times", JSONObject(), store.status)?.it?.list("lines")?.texts().orEmpty()

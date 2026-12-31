@@ -22,6 +22,8 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildFeatures { buildConfig = true }
+    // the feedback toolbar: the engine's files, shared with nothing else here
+    sourceSets { getByName("main") { kotlin.srcDir("../../android/feedback/src/main/kotlin") } }
 
     // The key of today's app, so that this one can become its update later. Android only takes an update signed with the same key: never replace it.
     signingConfigs {

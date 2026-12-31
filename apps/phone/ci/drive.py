@@ -270,6 +270,16 @@ for style in ["Play", "Expressive"]:
     tap(style, last=True, wait=2); tap("Light", wait=3); shot(f"48-{style.lower()}-light")
     tap("Library", wait=2); bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3); shot(f"49-{style.lower()}-light-player"); back(); tap("Settings", wait=2)
 tap("Dark", wait=2)
+# the feedback toolbar: switched on, Select picks a button without pressing it, and Discard twice closes it
+tap("Settings", last=True); tap("Settings", last=True)
+if not on_screen("About"): tap("Settings", last=True)
+tap("About", wait=3); tap("Feedback toolbar", last=True, wait=3); shot("60-feedback-on")
+check("the switch brings the toolbar", on_screen("Select") and on_screen("Discard"))
+tap("Select", wait=1); tap("Source code", wait=4); shot("61-feedback-select")
+check("Select notes what was pressed and does not press it", on_screen("Done") and on_screen("Source code", exact=False))
+tap("Done", wait=2); shot("62-feedback-marked")
+tap("Discard", wait=1); tap("Close?", wait=3); shot("63-feedback-closed")
+check("Discard twice closes it", not on_screen("Select") and not on_screen("Discard"))
 # closed and opened again: the song is still there
 adb("shell", "am", "force-stop", APP); time.sleep(1)
 adb("shell", "am", "start", "-W", "-n", f"{APP}/app.turbomusic.MainActivity"); time.sleep(6); shot("50-again")

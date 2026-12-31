@@ -120,7 +120,7 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("Taking the Electron app's place: settings, updates, way back", By::Hand, NotHere, Used),
     ("Discord, tray, window frame, connecting to a server on the same computer", By::Nobody, NotHere, Missing),
     ("OBS and KDE now-playing widgets (served by the node)", By::Nobody, NotHere, Missing),
-    ("Feedback toolbar: draw on the app and send it (the owner's; a featured plugin for now)", By::Hand, Missing, Built),
+    ("Feedback toolbar: draw on the app and send it (the owner's; a featured plugin for now)", By::Hand, Built, Built),
 ];
 
 /// Rows that the layouts answer for: what is missing there is read from them, and a word in `FEATURES` that says otherwise stops the build.
