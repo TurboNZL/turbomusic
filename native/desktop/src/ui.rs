@@ -12,7 +12,7 @@ use turbomusic_pages::{album, settings, songs};
 use crate::shared::{self, Photos};
 use crate::app::{App, Part, clock, day};
 use crate::dock::{self, Dock, Tab};
-use crate::eq;
+use turbomusic_client::sound;
 use crate::goo::{Goo, Side};
 use crate::icons as ic;
 use crate::kit::{self, Glass, GooShape, Kit, Palette, Spring, blend, see, white};
@@ -132,7 +132,7 @@ pub struct View {
     pub toolbar: crate::feedback::Toolbar, pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** the covers it shows */ photos: Photos, /** the page of songs, or of one album, as it was last described */ listed: Listed, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** Home was waiting for what it shows */ held: bool, /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
-    menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code_error: bool,
+    menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, /** the sound window asked for Settings */ shaping: bool, /** all ten bands are shown there */ all_bands: bool, code_error: bool,
     scrub: Option<(f32, f64)>, drag: Option<Drag>, drags: u64,
     /// what the sheet shows, also while it goes; the page of the dock it was opened from; how far the player bar has come; lineups that are folded
     shown: Sheet, on_sheet: bool, via: &'static str, up: f32, folded: std::collections::HashSet<String>, mover: Option<Drag>,
@@ -255,8 +255,6 @@ fn part<R>(ui: &mut Ui, r: Rect, id: impl std::hash::Hash + std::fmt::Debug, f: 
 /// A key as the core describes it, without a ground of its own.
 fn told_key(ui: &Ui, k: &Kit, at: Pos2, size: f32, key: &turbomusic_client::player::Key) -> Response { kit::key(ui, k, at, size, ic::of(key.icon), &key.label, key.on, true) }
 fn came(t: f32) -> f32 { if t <= 0.0 { return 0.0; } let (z, w) = (0.7f32, 420f32.sqrt()); let d = w * (1.0 - z * z).sqrt(); 1.0 - (-z * w * t).exp() * ((d * t).cos() + z * w / d * (d * t).sin()) }
-/// a low window has a shorter equaliser, so that nothing has to be scrolled to
-fn sound_less(r: Rect) -> f32 { (396.0 - r.height()).clamp(0.0, 66.0) }
 fn plural(n: usize) -> String { if n == 1 { "1 song".into() } else { format!("{n} songs") } }
 
 impl View {
@@ -266,7 +264,7 @@ impl View {
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
         let photos = Photos::default();
-        View { toolbar: Default::default(), painter: Painter::inside(Kit::new(&app.set.palette), shared::kitchen(&photos, HEAD - 10.0)), photos, listed: Listed::default(), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, held: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        View { toolbar: Default::default(), painter: Painter::inside(Kit::new(&app.set.palette), shared::kitchen(&photos, HEAD - 10.0)), photos, listed: Listed::default(), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, held: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, shaping: false, all_bands: false, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -412,7 +410,7 @@ impl View {
             Act::Order(o, down) => { if app.set.sort != o { app.set.down = down; } app.set.sort = o.into(); }
             Act::Flip(d) => app.set.down = d,
             Act::Web(at) => app.web(&at),
-            Act::Preset(i) => app.bands(eq::PRESETS[i].1),
+            Act::Preset(i) => { let mut s = app.set.sound; s.on = true; s.take(sound::PRESETS[i].id); app.sound(s); }
             Act::Drop(p, i) => app.clear(p, i, 1),
             Act::Resume(id, at) => app.resume(&id, at),
         }
@@ -1309,7 +1307,7 @@ impl View {
         let wide = 388f32.min(all.width() - EDGE * 2.0);
         let top = all.top() + EDGE + TOP + 8.0;
         let foot = all.bottom() - self.low() - 8.0;
-        let high = match what { Sheet::Sound => 396f32, Sheet::Queue => 560.0, Sheet::Dock => 74.0 + DESKTOP.places.len() as f32 * 50.0 }.min(foot - top);
+        let high = match what { Sheet::Sound => 268f32, Sheet::Queue => 560.0, Sheet::Dock => 74.0 + DESKTOP.places.len() as f32 * 50.0 }.min(foot - top);
         // the pages of the dock are chosen over the dock, the rest over the end of the player bar
         let x = if what == Sheet::Dock { all.center().x - wide / 2.0 } else { all.right() - EDGE - wide };
         let home = Rect::from_min_size(pos2(x, foot - high), vec2(wide, high));
@@ -1332,7 +1330,7 @@ impl View {
             } else {
                 // on a small window the rest is scrolled to
                 let body = Rect::from_min_max(pos2(r.left(), r.top() + 58.0), pos2(r.right(), r.bottom() - 6.0));
-                let need = 334.0 - sound_less(r);
+                let need = 204.0;
                 part(ui, body, "body", |ui| { ui.set_clip_rect(body); ScrollArea::vertical().id_salt("sheet").auto_shrink(false).show(ui, |ui| {
                     let (b, _) = ui.allocate_exact_size(vec2(body.width(), need), Sense::hover());
                     let r = Rect::from_min_size(b.min - vec2(0.0, 58.0), r.size());
@@ -1341,6 +1339,7 @@ impl View {
             }
             self.on_sheet = false;
         });
+        if std::mem::take(&mut self.shaping) { self.go(ctx, app, "settings"); shut = true; }
         if shut { self.sheet = None; }
     }
 
@@ -1488,37 +1487,21 @@ impl View {
 
     fn sound(&mut self, ui: &mut Ui, app: &mut App, glass: &mut Glass, r: Rect) {
         let k = self.k.clone();
-        let bands = app.set.bands;
-        let now = eq::PRESETS.iter().position(|p| p.1 == bands);
-        let name = now.map_or("Your own", |i| eq::PRESETS[i].0);
+        let set = app.set.sound;
+        let now = set.preset().and_then(|p| sound::PRESETS.iter().position(|x| x.id == p.id));
+        let name = if !set.on { "Off" } else { now.map_or("Your own", |i| sound::PRESETS[i].label) };
         let (q, _) = kit::button(ui, &k, pos2(r.left() + 20.0, r.top() + 64.0), &format!("Equaliser: {name}"), Some(ic::SOUND), false);
-        if q.clicked() { self.ask = Some(Ask { from: q.rect, worn: q.id, face: None, glass: false, title: "Equaliser".into(), items: eq::PRESETS.iter().enumerate().map(|(i, p)| choice(p.0, now == Some(i), Act::Preset(i))).collect(), keyboard: q.has_focus(), sheet: true }); }
-        let step = (r.width() - 36.0) / 10.0;
-        let less = sound_less(r).min(44.0);
-        let last = sound_less(r) < 1.0;
-        let (top, low) = (r.top() + 142.0, r.top() + 264.0 - less);
-        let mut new = bands;
-        for i in 0..10 {
-            let x = r.left() + 18.0 + step * (i as f32 + 0.5);
-            let hz = eq::FREQS[i];
-            let says = |v: f32| format!("{:+.1} dB", (v * 2.0 - 1.0) * eq::RANGE);
-            let label = if hz >= 1000.0 { format!("{}k", hz / 1000.0) } else { format!("{hz}") };
-            if let Some(s) = kit::slider(ui, &k, glass, Rect::from_min_max(pos2(x - 15.0, top), pos2(x + 15.0, low)), Id::unique(("band", i)), bands[i] / eq::RANGE / 2.0 + 0.5, &format!("{hz} hertz"), &says, 0.5 / 24.0, true) {
-                let db = (s.value * 2.0 - 1.0) * eq::RANGE;
-                new[i] = if db.abs() < 0.4 { 0.0 } else { (db * 2.0).round() / 2.0 };
-            }
-            kit::text(ui.painter(), pos2(x, top - 14.0), Align2::CENTER_CENTER, &if new[i] == 0.0 { "0".into() } else { format!("{:+}", new[i]) }, 11.0, 550.0, if new[i] == 0.0 { k.p.muted } else { k.p.fg }, step);
-            kit::text(ui.painter(), pos2(x, low + 16.0), Align2::CENTER_CENTER, &label, 11.0, 500.0, k.p.muted, step);
-        }
-        if new != bands { app.bands(new); }
-        let y = r.top() + 312.0 - less;
+        if q.clicked() { self.ask = Some(Ask { from: q.rect, worn: q.id, face: None, glass: false, title: "Equaliser".into(), items: sound::PRESETS.iter().enumerate().map(|(i, p)| choice(p.label, set.on && now == Some(i), Act::Preset(i))).collect(), keyboard: q.has_focus(), sheet: true }); }
+        let (more, _) = kit::button(ui, &k, pos2(r.left() + 20.0, r.top() + 120.0), "All sound settings", None, false);
+        if more.clicked() { self.ask = None; self.shaping = true; }
+        let y = r.top() + 184.0;
         kit::text(ui.painter(), pos2(r.left() + 24.0, y), Align2::LEFT_CENTER, "Crossfade", 15.0, 600.0, k.p.fg, 200.0);
         let sec = app.set.crossfade;
         let says = |v: f32| { let s = (v * 24.0).round() / 2.0; if s == 0.0 { "Off, songs follow without a gap".to_string() } else { format!("{s} s") } };
         kit::text(ui.painter(), pos2(r.right() - 24.0, y), Align2::RIGHT_CENTER, &says(sec as f32 / 12.0), 13.0, 500.0, k.p.muted, 230.0);
         if let Some(s) = kit::slider(ui, &k, glass, Rect::from_min_max(pos2(r.left() + 30.0, y + 14.0), pos2(r.right() - 30.0, y + 42.0)), Id::unique("crossfade"), sec as f32 / 12.0, "Crossfade", &says, 1.0 / 24.0, false) { let v = (s.value as f64 * 24.0).round() / 2.0; if v != sec { app.crossfade(v); } }
         let d = app.player.device();
-        if last { kit::text(ui.painter(), pos2(r.left() + 24.0, y + 60.0), Align2::LEFT_CENTER, &if d.is_empty() { "The sound card is opened when something plays".into() } else if d.starts_with("no sound") { "No sound card was found: songs run in silence".into() } else { format!("Playing through {d}") }, 12.0, 400.0, k.p.muted, r.width() - 48.0); }
+        kit::text(ui.painter(), pos2(r.left() + 24.0, y + 60.0), Align2::LEFT_CENTER, &if d.is_empty() { "The sound card is opened when something plays".into() } else if d.starts_with("no sound") { "No sound card was found: songs run in silence".into() } else { format!("Playing through {d}") }, 12.0, 400.0, k.p.muted, r.width() - 48.0);
     }
 
     /// Settings is a shared page (`turbomusic-pages`), drawn by the engine's painter inside this window; here are only what it shows and what its actions do.
@@ -1538,11 +1521,17 @@ impl View {
         let mut lines = times::lines(&title);
         if app.covers.gone() > 0 { lines.push(format!("Covers that could not be had so far: {}", times::thousands(app.covers.gone()))); }
         let colours = self.palettes.iter().map(|(id, p)| (id.clone(), format!("#{:02x}{:02x}{:02x}", p.accent.r(), p.accent.g(), p.accent.b()))).collect();
-        let shown = settings::State { home, bad_code: self.code_error, colours, colour: app.set.palette.clone(), zoom: app.set.zoom, motion: app.set.motion.clone(), dock: true, version: title, update, times: lines, copied: now - self.copied < 2.0, can_read_again: !app.reading, feedback: Some(settings::Feedback { on: app.set.feedback, repo: app.set.feedback_repo.clone(), token: !app.set.feedback_token.is_empty() }) };
+        let shown = settings::State { home, bad_code: self.code_error, colours, colour: app.set.palette.clone(), zoom: app.set.zoom, motion: app.set.motion.clone(), dock: true, sound: Some(self.sound_card(app)), version: title, update, times: lines, copied: now - self.copied < 2.0, can_read_again: !app.reading, feedback: Some(settings::Feedback { on: app.set.feedback, repo: app.set.feedback_repo.clone(), token: !app.set.feedback_token.is_empty() }) };
         let mut screen = settings::page(&shown);
         // the search box stands where a title would
         screen.title.clear();
         Window { key: format!("settings {}", self.visits), depth: 0, tab: "settings".into(), tabs: turbo_screens::Tabs::none(), screen, running: Vec::new(), again: None }
+    }
+
+    fn sound_card(&self, app: &App) -> settings::Sound {
+        let s = app.set.sound;
+        let named = |hz: f32| if hz >= 1000.0 { format!("{} kHz", hz / 1000.0) } else { format!("{hz} Hz") };
+        settings::Sound { on: s.on, preset: s.preset().map(|p| p.id.to_owned()), presets: sound::PRESETS.iter().map(|p| (p.id.to_owned(), p.label.to_owned())).collect(), bands: sound::FREQS.iter().zip(s.bands).map(|(hz, db)| (named(*hz), db)).collect(), range: sound::RANGE, bass: (s.bass, sound::BASS_MOST), soft: (s.soft, sound::SOFT_MOST), level: s.preamp, open: self.all_bands, changed: s.changed() }
     }
 
     fn settings_heard(&mut self, ctx: &Context, app: &mut App, sent: Vec<Sent>, now: f64) {
@@ -1567,6 +1556,14 @@ impl View {
                 // an empty box with "Save" keeps the one there is
                 Deed::Token(t) => if !t.is_empty() { app.set.feedback_token = t },
                 Deed::ForgetToken => app.set.feedback_token.clear(),
+                Deed::Bands(open) => self.all_bands = open,
+                Deed::Equaliser(on) => app.sound(sound::Sound { on, ..app.set.sound }),
+                Deed::Preset(id) => { let mut s = app.set.sound; s.take(&id); app.sound(s); }
+                Deed::Bass(v) => app.sound(sound::Sound { bass: v.round().clamp(0.0, sound::BASS_MOST), ..app.set.sound }),
+                Deed::Soft(v) => app.sound(sound::Sound { soft: v.round().clamp(0.0, sound::SOFT_MOST), ..app.set.sound }),
+                Deed::Level(v) => app.sound(sound::Sound { preamp: v.round().clamp(-sound::RANGE, sound::RANGE), ..app.set.sound }),
+                Deed::Band(i, v) => { let mut s = app.set.sound; if let Some(b) = s.bands.get_mut(i) { *b = ((v * 2.0).round() / 2.0).clamp(-sound::RANGE, sound::RANGE); } app.sound(s); }
+                Deed::Flat => { let mut s = app.set.sound; s.reset(); app.sound(s); }
             }
         }
         // "Copied" goes back to "Copy" by itself

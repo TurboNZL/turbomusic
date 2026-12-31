@@ -1,28 +1,16 @@
-//! The ten-band equaliser, as the web app's (`apps/web/src/lib/eq.ts`): shelves at the two ends, peaks between them, room made for the boosts, and a limiter.
+//! The ten-band equaliser and the bass boost, as the web app's (`apps/web/src/lib/eq.ts`): shelves at the two ends, peaks between them, a low shelf at
+//! 110 Hz, room made for the boosts, and a limiter. What they are set to is worked out in `turbomusic_client::sound`.
 
 use crate::decode::Frame;
-
-pub const FREQS: [f32; 10] = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
-pub const RANGE: f32 = 12.0;
-pub type Bands = [f32; 10];
-pub const PRESETS: [(&str, Bands); 8] = [
-    ("Flat", [0.0; 10]),
-    ("Bass boost", [6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
-    ("Treble boost", [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 4.0, 5.0, 6.0]),
-    ("Softer highs", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -3.0, -4.0, -4.0]),
-    ("Hip-hop", [5.0, 4.0, 2.0, 3.0, -1.0, -1.0, 1.0, -1.0, 2.0, 3.0]),
-    ("Rock", [4.0, 3.0, 2.0, -1.0, -2.0, -1.0, 1.0, 3.0, 4.0, 4.0]),
-    ("Electronic", [4.0, 3.0, 1.0, 0.0, -2.0, 2.0, 1.0, 2.0, 4.0, 5.0]),
-    ("Vocal", [-2.0, -2.0, -1.0, 1.0, 3.0, 4.0, 3.0, 1.0, 0.0, -1.0]),
-];
+use turbomusic_client::sound::{FREQS, Sound};
 
 #[derive(Clone, Copy, Default)]
 struct Filter { b: [f32; 3], a: [f32; 2], z: [[f32; 2]; 2] }
 
 impl Filter {
     /// the Audio EQ Cookbook's filters, which Web Audio uses too
-    fn tune(&mut self, i: usize, db: f32, rate: f32) {
-        let hz = FREQS[i].min(rate * 0.45);
+    fn tune(&mut self, kind: Shape, hz: f32, db: f32, rate: f32) {
+        let hz = hz.min(rate * 0.45);
         let a = 10f32.powf(db / 40.0);
         let (sin, cos) = (std::f32::consts::TAU * hz / rate).sin_cos();
         let shelf = |sign: f32| {
@@ -31,10 +19,10 @@ impl Filter {
             let (p, m) = (a + 1.0, a - 1.0);
             ([a * (p - sign * m * cos + r), sign * 2.0 * a * (m - sign * p * cos), a * (p - sign * m * cos - r)], [p + sign * m * cos + r, sign * -2.0 * (m + sign * p * cos), p + sign * m * cos - r])
         };
-        let (b, d) = match i {
-            0 => shelf(1.0),
-            9 => shelf(-1.0),
-            _ => { let alpha = sin / (2.0 * Q); ([1.0 + alpha * a, -2.0 * cos, 1.0 - alpha * a], [1.0 + alpha / a, -2.0 * cos, 1.0 - alpha / a]) }
+        let (b, d) = match kind {
+            Shape::Low => shelf(1.0),
+            Shape::High => shelf(-1.0),
+            Shape::Peak => { let alpha = sin / (2.0 * Q); ([1.0 + alpha * a, -2.0 * cos, 1.0 - alpha * a], [1.0 + alpha / a, -2.0 * cos, 1.0 - alpha / a]) }
         };
         self.b = b.map(|x| x / d[0]);
         self.a = [d[1] / d[0], d[2] / d[0]];
@@ -49,24 +37,37 @@ impl Filter {
     }
 }
 const Q: f32 = 1.1;
+#[derive(Clone, Copy)]
+enum Shape { Low, Peak, High }
+/// where the bass boost's shelf is
+const BASS: f32 = 110.0;
+/// the ten bands and, last, the bass boost
+const ALL: usize = 11;
 
-pub struct Equaliser { filters: [Filter; 10], now: Bands, want: Bands, pre: f32, rate: f32, gain: f32 }
+fn tune(filter: &mut Filter, i: usize, db: f32, rate: f32) {
+    match i { 10 => filter.tune(Shape::Low, BASS, db, rate), 0 => filter.tune(Shape::Low, FREQS[0], db, rate), 9 => filter.tune(Shape::High, FREQS[9], db, rate), _ => filter.tune(Shape::Peak, FREQS[i], db, rate) }
+}
+
+pub struct Equaliser { filters: [Filter; ALL], now: [f32; ALL], want: [f32; ALL], level: f32, pre: f32, rate: f32, gain: f32 }
 
 impl Equaliser {
-    pub fn new(rate: f32) -> Equaliser { Equaliser { filters: Default::default(), now: [0.0; 10], want: [0.0; 10], pre: 1.0, rate, gain: 1.0 } }
-    pub fn set(&mut self, bands: Bands) { self.want = bands; }
+    pub fn new(rate: f32) -> Equaliser { Equaliser { filters: Default::default(), now: [0.0; ALL], want: [0.0; ALL], level: 0.0, pre: 1.0, rate, gain: 1.0 } }
+    pub fn set(&mut self, sound: Sound) {
+        self.want[..10].copy_from_slice(&sound.filters());
+        self.want[10] = sound.shelf();
+        self.level = sound.level();
+    }
 
     pub fn run(&mut self, frames: &mut [Frame]) {
         // in blocks, so that moving a slider glides instead of clicking
         for block in frames.chunks_mut(256) {
-            for i in 0..10 {
+            for i in 0..ALL {
                 let d = self.want[i] - self.now[i];
-                if d != 0.0 { self.now[i] = if d.abs() < 0.02 { self.want[i] } else { self.now[i] + d * 0.15 }; self.filters[i].tune(i, self.now[i], self.rate); }
+                if d != 0.0 { self.now[i] = if d.abs() < 0.02 { self.want[i] } else { self.now[i] + d * 0.15 }; tune(&mut self.filters[i], i, self.now[i], self.rate); }
             }
-            let flat = self.now == [0.0; 10];
-            if flat && self.pre > 0.9999 && self.gain == 1.0 { continue; }
-            // peaks rise by about 55% of the boost in ordinary music
-            let pre = 10f32.powf(self.now.iter().fold(0.0f32, |m, b| m.max(*b)) * -0.55 / 20.0);
+            let flat = self.now == [0.0; ALL];
+            if flat && self.level == 0.0 && (self.pre - 1.0).abs() < 0.0001 && self.gain == 1.0 { continue; }
+            let pre = 10f32.powf(self.level / 20.0);
             for f in block {
                 self.pre += (pre - self.pre) * 0.002;
                 *f = f.map(|x| x * self.pre);
@@ -97,15 +98,26 @@ mod test {
             let mut b = [0.0; 10];
             b[i] = -12.0;
             let mut eq = Equaliser::new(48000.0);
-            eq.set(b);
+            eq.set(Sound { bands: b, ..Sound::default() });
             let (at, far) = (gain(&mut eq, *hz as f32), gain(&mut eq, if *hz as f32 > 700.0 { 60.0 } else { 8000.0 }));
             assert!((at + 12.0).abs() < 0.6 && far.abs() < 0.6, "{hz} Hz: {at} dB, far away {far} dB");
         }
     }
     #[test]
+    fn bass_and_level_do_their_own() {
+        let mut eq = Equaliser::new(48000.0);
+        eq.set(Sound { bass: 6.0, ..Sound::default() });
+        // the shelf lifts the bottom by 6 dB, and everything is turned down by 3.3 to make room
+        let (low, high) = (gain(&mut eq, 30.0), gain(&mut eq, 4000.0));
+        assert!((low - 2.7).abs() < 0.8 && (high + 3.3).abs() < 0.4, "{low} {high}");
+        let mut eq = Equaliser::new(48000.0);
+        eq.set(Sound { preamp: -6.0, ..Sound::default() });
+        assert!((gain(&mut eq, 1000.0) + 6.0).abs() < 0.2);
+    }
+    #[test]
     fn it_never_clips() {
         let mut eq = Equaliser::new(48000.0);
-        eq.set([12.0; 10]);
+        eq.set(Sound { bands: [12.0; 10], bass: 12.0, preamp: 12.0, ..Sound::default() });
         let mut b: Vec<[f32; 2]> = (0..48000).map(|i| [(i as f32 * 0.05).sin(); 2]).collect();
         eq.run(&mut b);
         assert!(b.iter().all(|f| f[0].abs() <= 1.0 && f[0].is_finite()));

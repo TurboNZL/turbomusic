@@ -2,7 +2,8 @@
 //! It knows nothing of the library or the queue: it is given the song to play and the one after it.
 
 use crate::decode::{Decoder, Frame};
-use crate::eq::{Bands, Equaliser};
+use crate::eq::Equaliser;
+use turbomusic_client::sound::Sound;
 use crate::resample::Resampler;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::collections::VecDeque;
@@ -125,7 +126,7 @@ struct Mark { at: u64, key: u64, pos: f64, length: f64 }
 #[derive(Default)]
 struct Ring { frames: VecDeque<Frame>, played: u64, marks: VecDeque<Mark>, jumped: bool, /** the song that went over into another one last, and how far it came */ over: (u64, f64) }
 
-struct Shared { ring: Mutex<Ring>, rate: AtomicU32, paused: AtomicBool, volume: AtomicU32, bands: Mutex<Bands>, retuned: AtomicBool, broken: AtomicBool, status: Mutex<Told> }
+struct Shared { ring: Mutex<Ring>, rate: AtomicU32, paused: AtomicBool, volume: AtomicU32, sound: Mutex<Sound>, retuned: AtomicBool, broken: AtomicBool, status: Mutex<Told> }
 #[derive(Default, Clone)]
 struct Told { loading: bool, device: String, failed: Vec<(u64, String)> }
 
@@ -141,7 +142,7 @@ impl Player {
     /// `wake` is called from the sound thread when another song starts, a song failed or the last one ended.
     pub fn new(wake: impl Fn() + Send + 'static) -> Player {
         let (tx, rx) = channel();
-        let shared = Arc::new(Shared { ring: Default::default(), rate: AtomicU32::new(48000), paused: AtomicBool::new(false), volume: AtomicU32::new(1f32.to_bits()), bands: Mutex::new([0.0; 10]), retuned: AtomicBool::new(true), broken: AtomicBool::new(false), status: Default::default() });
+        let shared = Arc::new(Shared { ring: Default::default(), rate: AtomicU32::new(48000), paused: AtomicBool::new(false), volume: AtomicU32::new(1f32.to_bits()), sound: Default::default(), retuned: AtomicBool::new(true), broken: AtomicBool::new(false), status: Default::default() });
         let (s, t) = (shared.clone(), tx.clone());
         std::thread::Builder::new().name("sound".into()).spawn(move || Engine::new(s, t).run(rx, wake)).expect("thread");
         Player { tx, shared }
@@ -155,7 +156,7 @@ impl Player {
     pub fn pause(&self, on: bool) { self.shared.paused.store(on, Relaxed); let _ = self.tx.send(Cmd::Wake); }
     pub fn paused(&self) -> bool { self.shared.paused.load(Relaxed) }
     pub fn volume(&self, v: f32) { self.shared.volume.store(v.clamp(0.0, 1.0).to_bits(), Relaxed); }
-    pub fn bands(&self, b: Bands) { *self.shared.bands.lock().expect("bands") = b; self.shared.retuned.store(true, Relaxed); }
+    pub fn sound(&self, s: Sound) { *self.shared.sound.lock().expect("sound") = s; self.shared.retuned.store(true, Relaxed); }
     pub fn device(&self) -> String { self.shared.status.lock().expect("status").device.clone() }
     pub fn failures(&self) -> Vec<(u64, String)> { std::mem::take(&mut self.shared.status.lock().expect("status").failed) }
     /// How far this song came before the next one followed it, or before it ended. Ask `heard` first.
@@ -341,7 +342,7 @@ struct Head { shared: Arc<Shared>, eq: Equaliser, open: f32, volume: f32, ramp: 
 impl Head {
     fn new(shared: Arc<Shared>, rate: f32) -> Head { shared.retuned.store(true, Relaxed); Head { eq: Equaliser::new(rate), open: 0.0, volume: f32::from_bits(shared.volume.load(Relaxed)), shared, ramp: 1.0 / (0.012 * rate) } }
     fn run(&mut self, out: &mut [Frame]) {
-        if self.shared.retuned.swap(false, Relaxed) { self.eq.set(*self.shared.bands.lock().expect("bands")); }
+        if self.shared.retuned.swap(false, Relaxed) { self.eq.set(*self.shared.sound.lock().expect("sound")); }
         let paused = self.shared.paused.load(Relaxed);
         let want = f32::from_bits(self.shared.volume.load(Relaxed));
         {
@@ -408,7 +409,7 @@ mod test {
 
     #[test]
     fn a_seek_never_leaves_silence_noted() {
-        let shared = Arc::new(Shared { ring: Default::default(), rate: AtomicU32::new(48000), paused: Default::default(), volume: Default::default(), bands: Default::default(), retuned: Default::default(), broken: Default::default(), status: Default::default() });
+        let shared = Arc::new(Shared { ring: Default::default(), rate: AtomicU32::new(48000), paused: Default::default(), volume: Default::default(), sound: Default::default(), retuned: Default::default(), broken: Default::default(), status: Default::default() });
         let mut e = Engine::new(shared.clone(), std::sync::mpsc::channel().0);
         e.mixer.play(Some(deck(7, "demo-1-0", 48000)));
         e.mixer.started.clear();

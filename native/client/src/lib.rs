@@ -16,5 +16,6 @@ pub mod past;
 pub mod player;
 pub mod plays;
 pub mod question;
+pub mod sound;
 pub mod store;
 pub mod times;

@@ -2,7 +2,7 @@
 //! Likes, dislikes, memories and plays are all it saves.
 
 use crate::covers::Covers;
-use crate::eq::Bands;
+use turbomusic_client::sound::Sound;
 use crate::player::{Fade, Heard, Player, Song};
 use crate::update::{self, Updates};
 use crate::{demo, NAME};
@@ -58,7 +58,7 @@ pub fn save(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 #[derive(Clone, PartialEq)]
-pub struct Settings { pub volume: f32, pub crossfade: f64, pub bands: Bands, pub sort: String, pub down: bool, /** the same for the page of songs */ pub song_sort: String, pub song_down: bool, /** "desktop", "full" or "less" */ pub motion: String, pub zoom: f32, pub palette: String, /** the pages in the dock, in their order */ pub dock: Vec<String>, /** the switch in a list's menu: Play, Play last and Play next mix it */ pub shuffle: bool, /** which page of the library was open last */ pub sub: String, /** which places the app had when the dock was last saved: a new one comes into it once */ had: u64, /** the feedback toolbar: its switch, where it sends, and the key to there */ pub feedback: bool, pub feedback_repo: String, pub feedback_token: String, pub server: Option<Server> }
+pub struct Settings { pub volume: f32, pub crossfade: f64, pub sound: Sound, pub sort: String, pub down: bool, /** the same for the page of songs */ pub song_sort: String, pub song_down: bool, /** "desktop", "full" or "less" */ pub motion: String, pub zoom: f32, pub palette: String, /** the pages in the dock, in their order */ pub dock: Vec<String>, /** the switch in a list's menu: Play, Play last and Play next mix it */ pub shuffle: bool, /** which page of the library was open last */ pub sub: String, /** which places the app had when the dock was last saved: a new one comes into it once */ had: u64, /** the feedback toolbar: its switch, where it sends, and the key to there */ pub feedback: bool, pub feedback_repo: String, pub feedback_token: String, pub server: Option<Server> }
 impl Settings {
     fn file() -> PathBuf { folder("XDG_CONFIG_HOME", ".config").join("settings.json") }
     /// The second answer: songs the app before this one had kept, told once, on the first start.
@@ -70,12 +70,11 @@ impl Settings {
     }
     fn of(v: &Value) -> Settings {
         let n = |k: &str, or: f64, lo: f64, hi: f64| v[k].as_f64().unwrap_or(or).clamp(lo, hi);
-        let mut bands = [0.0; 10];
-        for (i, b) in bands.iter_mut().enumerate() { *b = v["bands"][i].as_f64().unwrap_or(0.0).clamp(-12.0, 12.0) as f32; }
-        Settings { volume: n("volume", 0.8, 0.0, 1.0) as f32, crossfade: n("crossfade", 0.0, 0.0, 12.0), bands, sort: v["sort"].as_str().unwrap_or("released").into(), down: v["down"].as_bool().unwrap_or(true), song_sort: v["songSort"].as_str().unwrap_or("rating").into(), song_down: v["songDown"].as_bool().unwrap_or(true), motion: v["motion"].as_str().unwrap_or("desktop").into(), zoom: n("zoom", 1.0, 0.5, 2.5) as f32, palette: v["palette"].as_str().unwrap_or("purple").into(), dock: { let mut d: Vec<String> = v["dock"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_else(dock); if v["had"].as_u64().unwrap_or(0) < HAD && !d.iter().any(|p| p == "home") { d.insert(0, "home".into()); } d }, had: HAD, feedback: v["feedback"] == true, feedback_repo: v["feedbackRepo"].as_str().unwrap_or("TurboNZL/turbofeedback").into(), feedback_token: v["feedbackToken"].as_str().unwrap_or("").into(), shuffle: v["shuffle"] == true, sub: v["sub"].as_str().unwrap_or("albums").into(), server: Server::read(&v["server"]) }
+        Settings { volume: n("volume", 0.8, 0.0, 1.0) as f32, crossfade: n("crossfade", 0.0, 0.0, 12.0), sound: Sound::read(&v), sort: v["sort"].as_str().unwrap_or("released").into(), down: v["down"].as_bool().unwrap_or(true), song_sort: v["songSort"].as_str().unwrap_or("rating").into(), song_down: v["songDown"].as_bool().unwrap_or(true), motion: v["motion"].as_str().unwrap_or("desktop").into(), zoom: n("zoom", 1.0, 0.5, 2.5) as f32, palette: v["palette"].as_str().unwrap_or("purple").into(), dock: { let mut d: Vec<String> = v["dock"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_else(dock); if v["had"].as_u64().unwrap_or(0) < HAD && !d.iter().any(|p| p == "home") { d.insert(0, "home".into()); } d }, had: HAD, feedback: v["feedback"] == true, feedback_repo: v["feedbackRepo"].as_str().unwrap_or("TurboNZL/turbofeedback").into(), feedback_token: v["feedbackToken"].as_str().unwrap_or("").into(), shuffle: v["shuffle"] == true, sub: v["sub"].as_str().unwrap_or("albums").into(), server: Server::read(&v["server"]) }
     }
     fn write(&self) {
-        let v = json!({ "volume": self.volume, "crossfade": self.crossfade, "bands": self.bands, "sort": self.sort, "down": self.down, "songSort": self.song_sort, "songDown": self.song_down, "motion": self.motion, "zoom": self.zoom, "palette": self.palette, "dock": self.dock, "had": self.had, "shuffle": self.shuffle, "sub": self.sub, "feedback": self.feedback, "feedbackRepo": self.feedback_repo, "feedbackToken": self.feedback_token, "server": self.server.as_ref().map(Server::json) });
+        let mut v = json!({ "volume": self.volume, "crossfade": self.crossfade, "sort": self.sort, "down": self.down, "songSort": self.song_sort, "songDown": self.song_down, "motion": self.motion, "zoom": self.zoom, "palette": self.palette, "dock": self.dock, "had": self.had, "shuffle": self.shuffle, "sub": self.sub, "feedback": self.feedback, "feedbackRepo": self.feedback_repo, "feedbackToken": self.feedback_token, "server": self.server.as_ref().map(Server::json) });
+        self.sound.write(&mut v);
         if let Err(e) = save(&Settings::file(), v.to_string().as_bytes()) { eprintln!("settings: {e}"); }
     }
 }
@@ -119,7 +118,7 @@ impl App {
         let updates = Updates::new(move || u());
         let player = Player::new(move || w());
         player.volume(loud(set.volume));
-        player.bands(set.bands);
+        player.sound(set.sound);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
         let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, marked: 0, past: Past::default(), pasts: 0, question: Question::default(), taste: None, play: None, noted: (0.0, false), unwritten: Vec::new() };
@@ -379,7 +378,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         let w = self.wake.clone();
         let player = Player::new(move || w());
         player.volume(loud(self.set.volume));
-        player.bands(self.set.bands);
+        player.sound(self.set.sound);
         let key = song.key;
         player.play(song, -TASTE);
         self.taste = Some(Taste { player, id: id.into(), key, from: None, to: 0.0 });
@@ -448,7 +447,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     }
     pub fn seek(&mut self, at: f64) { if !self.over { self.player.seek(at.max(0.0)); } }
     pub fn volume(&mut self, v: f32) { self.set.volume = v; self.player.volume(loud(v)); if let Some(t) = &self.taste { t.player.volume(loud(v)); } }
-    pub fn bands(&mut self, b: Bands) { self.set.bands = b; self.player.bands(b); }
+    pub fn sound(&mut self, s: Sound) { self.set.sound = s; self.player.sound(s); }
     pub fn crossfade(&mut self, s: f64) { self.set.crossfade = s; self.prepare(); }
 
     // ---- the queue
@@ -516,7 +515,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         (sort::albums(lib, albums.clone(), &self.set.sort, self.set.down).map(ids).unwrap_or_else(|| ids(albums)), songs)
     }
 }
-impl Settings { fn read_defaults() -> Settings { Settings { feedback: false, feedback_repo: String::new(), feedback_token: String::new(), volume: 0.8, crossfade: 0.0, shuffle: false, bands: [0.0; 10], sort: "released".into(), down: true, song_sort: "rating".into(), song_down: true, motion: "desktop".into(), zoom: 1.0, palette: "purple".into(), dock: dock(), had: HAD, sub: "albums".into(), server: None } } }
+impl Settings { fn read_defaults() -> Settings { Settings { feedback: false, feedback_repo: String::new(), feedback_token: String::new(), volume: 0.8, crossfade: 0.0, shuffle: false, sound: Default::default(), sort: "released".into(), down: true, song_sort: "rating".into(), song_down: true, motion: "desktop".into(), zoom: 1.0, palette: "purple".into(), dock: dock(), had: HAD, sub: "albums".into(), server: None } } }
 /// What the client says starts in small letters; on the screen it is a sentence.
 fn upper(s: &str) -> String { let mut c = s.chars(); c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str()) }
 /// 1: Home is there
@@ -548,7 +547,7 @@ mod tests {
         let v = json!({ "v": 1, "server": { "url": "https://x", "token": "t", "access": ["a", "b"] }, "palette": "red", "zoom": 0.8, "volume": 0.5, "crossfade": 4, "bands": [3, 2.5], "kept": 12 });
         let s = Settings::of(&v);
         assert_eq!(s.server, Some(Server { url: "https://x".into(), token: "t".into(), access: Some(("a".into(), "b".into())) }));
-        assert_eq!((s.palette.as_str(), s.zoom, s.volume, s.crossfade, s.bands[0], s.bands[1], s.bands[9]), ("red", 0.8, 0.5, 4.0, 3.0, 2.5, 0.0));
+        assert_eq!((s.palette.as_str(), s.zoom, s.volume, s.crossfade, s.sound.bands[0], s.sound.bands[1], s.sound.bands[9]), ("red", 0.8, 0.5, 4.0, 3.0, 2.5, 0.0));
         assert!(Settings::of(&Value::Null).server.is_none());
     }
     #[test] fn dates_and_times() { assert_eq!(day("2026-03-01"), "1 Mar 2026"); assert_eq!(day("2026"), "2026"); assert_eq!(clock(75.4), "1:15"); assert_eq!(clock(3725.0), "1:02:05"); }
