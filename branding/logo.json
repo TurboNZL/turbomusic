@@ -1,42 +1,6 @@
 {
   "name": "TurboMusic",
   "emblem": "note",
-  "emblemColor": "#a855f7",
-  "out": {
-    "svg": "apps/web/public/icon.svg",
-    "mono": "apps/web/public/icon-mono.svg",
-    "png": [
-      [
-        "apps/web/public/icon-512.png",
-        512
-      ],
-      [
-        "apps/web/public/icon-192.png",
-        192
-      ],
-      [
-        "apps/electron/build/icon.png",
-        512
-      ],
-      [
-        "apps/electron/build/icon-256.png",
-        256
-      ]
-    ],
-    "android": {
-      "res": "apps/android/app/src/main/res",
-      "stat": "ic_stat_turbomusic"
-    },
-    "symbolSvg": "apps/web/public/favicon.svg",
-    "symbolPng": [
-      [
-        "apps/web/public/favicon-32.png",
-        32
-      ],
-      [
-        "apps/web/public/favicon-48.png",
-        48
-      ]
-    ]
-  }
+  "emblemColor": "#9b51f5",
+  "out": {}
 }

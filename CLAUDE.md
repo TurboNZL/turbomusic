@@ -1231,3 +1231,6 @@ Owner: the kit's shader is OUR shader; refer to the kit, do not invent looks bes
 - Moved so both versions can be tested: `playList` and `goBack` from the player into `core/queue.ts`, the search page's matching into `lib/search.ts`.
 - Gotcha: passing answer files prove little by themselves. Break the Rust on purpose and see the test fail: the first files missed the weight of unrated songs in an album, the exact day of `before:` and `after:`, and the edge of the ten-star list.
 - Not checked: a copy of a real library (`scripts/check-core.sh <backup.db>`), a phone, the packaged desktop app.
+
+## New icon (2026-12-31)
+The owner approved new icons for every app (a turbo housing, TurboMusic's note in purple `#9b51f5`, tile `#141518`). Sources: `branding/icon.svg` and `branding/mark.svg`; `scripts/brand-icons.mjs` writes every icon file from them (web, Electron, both Android apps, native desktop). It replaces `scripts/gen-icons.mjs` for this app (`branding/logo.json` now has `out: {}` so the engine's generator writes nothing). The LG style's own candy logo (`icon-lg.svg`) is a theme's look and was left.
