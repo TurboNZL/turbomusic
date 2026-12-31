@@ -130,12 +130,12 @@ def down_to(label, low=800, tries=14):
         if at and at[1] < low: return
         swipe((270, 850), (270, 500), 500)
     shot("missing"); print([says(n) for n in nodes() if any(says(n))]); sys.exit(f"Home never came to {label!r}")
-down_to("Another question"); shot("03-home-question")
+down_to("Skip"); shot("03-home-question")
 def votes(): return [r for r in json.load(urllib.request.urlopen("http://localhost:47813/pushed")) if r["table"] == "votes"]
 def two(): return [h for n in nodes() for h in says(n) if h.startswith("Listen to ")]
 asked = two(); check("Home asks about two songs", len(asked) == 2)
 at = find(asked[0]); press(at); time.sleep(4); shot("03-home-listening"); press(at); time.sleep(1)
-tap("Another question"); other = two(); check("another question brings two others", len(other) == 2 and other != asked)
+tap("Skip"); other = two(); check("Skip brings two others", len(other) == 2 and other != asked)
 at = next(middle(n) for n in nodes() if n.get("text") == "This one"); press(at); time.sleep(1); shot("03-home-answered"); time.sleep(5)
 check("the answer reaches the server as a vote", any(not r["deleted"] and r["data"].get("winnerId") for r in votes()))
 check("and the next two come", len(two()) == 2 and two() != other)
