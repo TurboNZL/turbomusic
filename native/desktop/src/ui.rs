@@ -600,10 +600,7 @@ impl View {
     fn duel(&mut self, ui: &mut Ui, app: &mut App, s: &Section, home: Rect, now: f64) {
         let k = self.k.clone();
         let mut pressed = None;
-        if let Some(p) = s.picks.iter().find(|p| p.icon.is_some()) && let Some(i) = p.icon {
-            self.heading(ui, s, home.min, home.width() - 40.0, 21.0);
-            if kit::key(ui, &k, pos2(home.right() - 9.0, home.top() + 13.0), 36.0, ic::of(i), &p.said, false, true).clicked() { pressed = Some(p); }
-        }
+        self.heading(ui, s, home.min, home.width(), 21.0);
         // the next two come in where these were, and nothing around them moves
         let ids = |v: &[serde_json::Value]| v.iter().map(|r| r["id"].as_str().unwrap_or("").to_owned()).collect::<Vec<_>>();
         if ids(&self.duel.0) != ids(&s.rows) { let old = std::mem::replace(&mut self.duel.0, s.rows.clone()); self.duel.1 = old; self.duel.2 = now; } else { self.duel.0.clone_from(&s.rows); }
@@ -617,12 +614,12 @@ impl View {
                 part(ui, r, ("side", live, i), |ui| { ui.multiply_opacity(seen); self.duelist(ui, app, s, row, r, live); });
             }
         }
-        // each answer for a song is the width of its cover, right under it; "the same" is between them, a row lower
+        // each answer for a song is the width of its cover, right under it; "Skip" is between them, a row lower
         let y = home.top() + HEADING + side + 46.0 + 10.0;
-        let words: Vec<_> = s.picks.iter().filter(|p| p.icon.is_none()).collect();
+        let words = &s.picks;
         for (n, p) in words.iter().enumerate() {
-            let same = p.act.of["winner"].is_null();
-            let r = if same { let wide = kit::button_wide(ui, &k, &p.label) + 24.0; Rect::from_min_size(pos2(home.center().x - wide / 2.0, y + 52.0), vec2(wide, 44.0)) }
+            let skip = p.act.of["winner"].is_null();
+            let r = if skip { let wide = kit::button_wide(ui, &k, &p.label) + 24.0; Rect::from_min_size(pos2(home.center().x - wide / 2.0, y + 52.0), vec2(wide, 44.0)) }
                 else { Rect::from_min_size(pos2(home.left() + if n == 0 { 0.0 } else { side + 14.0 }, y), vec2(side, 44.0)) };
             let q = part(ui, home, ("answer", n), |ui| kit::chip(ui, &k, r, Id::unique(("answer", n)), &p.label, None, false));
             q.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, p.said.clone()));

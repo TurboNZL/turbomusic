@@ -74,8 +74,7 @@ pub fn home(s: &Shown, a: &Around, layout: &[Slot]) -> Vec<Section> {
             let (x, y) = (s.lib.track(a)?, s.lib.track(b)?);
             let vote = |label: &str, said: String, winner: Option<&str>| Pick { label: label.into(), icon: None, act: Act { act: Deed::Vote, of: json!({ "a": a, "b": b, "winner": winner }) }, said };
             Some(Section { rows: vec![s.song(x), s.song(y)], act: Some(Act { act: Deed::Listen, of: json!({}) }), label: "Listen to".into(), picks: vec![
-                vote("This one", format!("{} is better", x.title), Some(a)), vote("About the same", "Both are as good".into(), None), vote("This one", format!("{} is better", y.title), Some(b)),
-                Pick { label: "Another question".into(), icon: Some(Icon::RefreshCw), act: Act { act: Deed::Another, of: json!({}) }, said: "Another question".into() },
+                vote("This one", format!("{} is better", x.title), Some(a)), Pick { label: "Skip".into(), icon: None, act: Act { act: Deed::Another, of: json!({}) }, said: "Skip these two".into() }, vote("This one", format!("{} is better", y.title), Some(b)),
             ], ..Section::new(*f, Part::Duel, "Which one is better?") })
         }
         _ => None,
@@ -244,7 +243,7 @@ mod tests {
         assert_eq!(short(&home(&s, &around(&[], None, false, &past), ASK)), "");
         let h = home(&s, &Around { pair: Some(&pair), ..around(&[], None, true, &past) }, ASK);
         assert_eq!((short(&h).as_str(), h[0].act.as_ref().unwrap().act), ("HomeQuestion: One Lone ", Deed::Listen));
-        assert_eq!(h[0].picks.iter().map(|p| (p.label.as_str(), p.said.as_str(), p.act.of["winner"].as_str())).collect::<Vec<_>>(), vec![("This one", "One is better", Some("one")), ("About the same", "Both are as good", None), ("This one", "Lone is better", Some("lone")), ("Another question", "Another question", None)]);
+        assert_eq!(h[0].picks.iter().map(|p| (p.label.as_str(), p.said.as_str(), p.act.of["winner"].as_str())).collect::<Vec<_>>(), vec![("This one", "One is better", Some("one")), ("Skip", "Skip these two", None), ("This one", "Lone is better", Some("lone"))]);
     }
     #[test] fn what_is_on_it() {
         let l = lib();

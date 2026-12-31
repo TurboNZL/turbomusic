@@ -315,7 +315,7 @@ Something that fits two levels goes in the lower one. Nothing is in two places o
 | **Artist** | Picture, name, play, shuffle, albums, singles, songs, features. Below: timeline, from the vault, similar artists, notes | Order by date, only one era, artist menu |
 | **Era** | Cover, name, dates, play, its albums, singles, playlists and songs, description | Era menu |
 | **Playlist** | Cover, name, play, shuffle, entries with their notes; hold and drag to reorder | Add songs, search inside, sync, playlist menu |
-| **Rank** | The cards and Skip; Undo after a vote | Mode, which songs to compare, one-handed layout, only songs with audio |
+| **Rank** | The cards and Skip; Undo after a vote. Later: an "open in Rank" button on the Home question | Mode, which songs to compare, one-handed layout, only songs with audio |
 | **Stats** | One period picker, then listening time, top lists, clock, calendar, streaks, history; recaps and Wrapped as covers | Imported files, export, clean up |
 | **Stats of one thing** | Plays, time, votes, over time, history | Its own menu |
 | **Discover** | The mixes; genres and decades; unfinished albums; artists like yours | New mix, save as playlist |

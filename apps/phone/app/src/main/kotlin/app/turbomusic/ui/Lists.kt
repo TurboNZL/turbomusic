@@ -126,21 +126,18 @@ private fun Duel(store: Store, s: Section, modifier: Modifier) = Column(modifier
     val run = { b: Pressed -> when (b.deed) { Deed.Vote -> { Taste.stop(); store.vote(b.of, b.said) }; Deed.Another -> { Taste.stop(); store.tell("another") }; else -> {} } }
     DisposableEffect(Unit) { onDispose { Taste.stop() } }
     LaunchedEffect(store.full) { if (store.full) Taste.stop() }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Title(s.title, Modifier.weight(1f))
-        for (b in s.picks) if (b.icon != null) IconKey(b.icon.drawable, b.label, bare = true) { run(b) }
-    }
+    Title(s.title, Modifier.fillMaxWidth())
     // the next two come in where these were, and nothing around them moves
     AnimatedContent(s.rows, Modifier.padding(horizontal = 6.dp), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, contentKey = { it.map(Item::id) }, label = "question") { two ->
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // each answer for a song is the width of its cover, right under it
             for ((n, i) in two.withIndex()) Column(Modifier.weight(1f)) {
                 Listen(store, i, "${s.label} ${i.title}", Modifier.fillMaxWidth())
-                s.picks.filter { it.icon == null && !it.of.isNull("winner") }.getOrNull(n)?.let { b -> KButton(b.label, Modifier.fillMaxWidth().padding(top = 10.dp).semantics { contentDescription = b.said }) { run(b) } }
+                s.picks.filter { !it.of.isNull("winner") }.getOrNull(n)?.let { b -> KButton(b.label, Modifier.fillMaxWidth().padding(top = 10.dp).semantics { contentDescription = b.said }) { run(b) } }
             }
         }
     }
-    for (b in s.picks) if (b.icon == null && b.of.isNull("winner")) KButton(b.label, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).semantics { contentDescription = b.said }) { run(b) }
+    for (b in s.picks) if (b.of.isNull("winner")) KButton(b.label, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).semantics { contentDescription = b.said }) { run(b) }
 }
 @Composable
 private fun Listen(store: Store, i: Item, name: String, modifier: Modifier) {
