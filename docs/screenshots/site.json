@@ -1,0 +1,30 @@
+[
+ {
+  "file": "native-home.png",
+  "caption": "Home on the desktop: pick up where you left off, and settle which of two songs is better."
+ },
+ {
+  "file": "native-player.png",
+  "caption": "The full-screen player, with lyrics that follow the song."
+ },
+ {
+  "file": "native-albums.png",
+  "caption": "The library, with each album's average rating."
+ },
+ {
+  "file": "native-album.png",
+  "caption": "An album, rated song by song."
+ },
+ {
+  "file": "phone-artists.png",
+  "caption": "Artists on the phone."
+ },
+ {
+  "file": "phone-playlist.png",
+  "caption": "A playlist on the phone."
+ },
+ {
+  "file": "phone-queue.png",
+  "caption": "The queue, which you can reorder by dragging."
+ }
+]
