@@ -27,6 +27,9 @@
         android:theme="@style/Theme.TurboMusic"
         android:usesCleartextTraffic="true">
 
+        <!-- TurboSuite offers to share the car with this app only when it says it can (Pairing.kt) -->
+        <meta-data android:name="turbonzl.pairing" android:value="1" />
+
         <!-- tells Android Auto that this is a media app -->
         <meta-data
             android:name="com.google.android.gms.car.application"

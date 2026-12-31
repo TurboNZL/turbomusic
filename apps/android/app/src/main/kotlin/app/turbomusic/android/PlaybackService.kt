@@ -22,6 +22,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import app.turbomusic.android.library.LibraryIndex
 import app.turbomusic.android.library.ServerLibrary
 import app.turbomusic.android.library.Track
@@ -40,6 +42,7 @@ import java.util.concurrent.Executors
  */
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
+    private var pairingWatch: android.content.BroadcastReceiver? = null
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var library: ServerLibrary
     private var cache: SimpleCache? = null
@@ -160,12 +163,22 @@ class PlaybackService : MediaLibraryService() {
             putBoolean(androidx.media3.session.MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true)
         }
         session = MediaLibrarySession.Builder(this, offered, Callback()).setSessionExtras(reserved).setSessionActivity(open).setBitmapLoader(ArtLoader(artLoader)).build()
+        pairingWatch = Pairing.watch(this) { paired() }
+        session?.setCustomLayout(Pairing.buttons(Pairing.mode(this)))
+    }
+
+    /** TurboSuite's choice changed: the Talk button comes or goes, and the car asks for the library again. */
+    private fun paired() {
+        val s = session ?: return
+        s.setCustomLayout(Pairing.buttons(Pairing.mode(this)))
+        s.notifyChildrenChanged("root", Int.MAX_VALUE, null)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
         session?.player?.let { resume.save(it) }
+        pairingWatch?.let { unregisterReceiver(it) }
         session?.run { player.release(); release() }
         session = null
         AudioFx.current = null
@@ -218,6 +231,19 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class Callback : MediaLibrarySession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Pairing.TALK).build())
+                .build()
+
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != Pairing.TALK.customAction) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            // only the car's screen and the phone's own media controls press it, and only while TurboSuite has it switched on
+            if (!Pairing.mayTalk(this@PlaybackService, controller.packageName)) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+            Pairing.talk(this@PlaybackService)
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
             // with TurboDroid Auto installed the car shows that app's player instead (see CarHide); everything else (the phone, Bluetooth, the hooks) browses as before
             if (CarHide.hides(this@PlaybackService, browser.packageName)) Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_NOT_SUPPORTED))

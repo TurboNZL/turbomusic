@@ -17,5 +17,9 @@ object CarHide {
     } catch (_: Exception) { false }
 
     fun hides(context: Context, callerPackage: String): Boolean =
-        callerPackage in CAR_PACKAGES && ServerPrefs(context).hideFromCar && available(context)
+        callerPackage in CAR_PACKAGES && when (Pairing.mode(context)) {
+            Pairing.INSTEAD -> true
+            Pairing.INSIDE -> false
+            else -> ServerPrefs(context).hideFromCar && available(context)
+        }
 }

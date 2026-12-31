@@ -29,6 +29,8 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import app.turbomusic.MainActivity
 import app.turbomusic.Prefs
 import app.turbomusic.R
@@ -53,6 +55,7 @@ import org.json.JSONObject
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
+    private var pairingWatch: android.content.BroadcastReceiver? = null
     private var cache: SimpleCache? = null
     private var focus: FocusKeeper? = null
     private val io = Executors.newSingleThreadExecutor()
@@ -90,6 +93,8 @@ class PlaybackService : MediaLibraryService() {
         val reserved = Bundle().apply { putBoolean(MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_PREV, true); putBoolean(MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true) }
         session = MediaLibrarySession.Builder(this, Offered(player), Callback()).setSessionExtras(reserved).setSessionActivity(open).setBitmapLoader(Pictures(this)).build()
         Deck.player = player
+        pairingWatch = Pairing.watch(this) { paired() }
+        session?.setCustomLayout(Pairing.buttons(Pairing.mode(this)))
     }
 
     /** Next and Previous are always offered, and steps of ten seconds never: the car would draw those instead. Play works with nothing loaded yet. */
@@ -101,11 +106,19 @@ class PlaybackService : MediaLibraryService() {
         override fun play() = if (mediaItemCount == 0) Deck.resume() else super.play()
     }
 
+    /** TurboSuite's choice changed: the Talk button comes or goes, and the car asks for the library again. */
+    private fun paired() {
+        val s = session ?: return
+        s.setCustomLayout(Pairing.buttons(Pairing.mode(this)))
+        s.notifyChildrenChanged("root", Int.MAX_VALUE, null)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
         Deck.keep()
         Deck.player = null
+        pairingWatch?.let { unregisterReceiver(it) }
         session?.run { player.release(); release() }
         session = null
         focus?.release()
@@ -126,6 +139,19 @@ class PlaybackService : MediaLibraryService() {
     private fun ready() { for (i in 0 until 80) { val s = Core.get("status"); if (s == null || s.optBoolean("here") || !s.optBoolean("paired")) return; Thread.sleep(100) } }
 
     private inner class Callback : MediaLibrarySession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Pairing.TALK).build())
+                .build()
+
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != Pairing.TALK.customAction) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            // only the car's screen and the phone's own media controls press it, and only while TurboSuite has it switched on
+            if (!Pairing.mayTalk(this@PlaybackService, controller.packageName)) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+            Pairing.talk(this@PlaybackService)
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
             if (CarHide.hides(this@PlaybackService, browser.packageName)) Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_NOT_SUPPORTED))
             else Futures.immediateFuture(LibraryResult.ofItem(item(json("id" to "root", "title" to "TurboMusic")), params))
@@ -180,5 +206,9 @@ object CarHide {
     private const val DROID_AUTO = "turbonzl.turbodroidauto.android"
     private val CAR = setOf("com.google.android.projection.gearhead", "com.google.android.gms", "com.google.android.apps.automotive.templates.host")
     fun available(context: Context) = runCatching { context.packageManager.getPackageInfo(DROID_AUTO, 0) }.isSuccess
-    fun hides(context: Context, caller: String) = caller in CAR && Prefs.hideFromCar && available(context)
+    fun hides(context: Context, caller: String) = caller in CAR && when (Pairing.mode(context)) {
+        Pairing.INSTEAD -> true
+        Pairing.INSIDE -> false
+        else -> Prefs.hideFromCar && available(context)
+    }
 }
