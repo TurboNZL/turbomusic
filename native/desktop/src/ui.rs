@@ -1593,12 +1593,7 @@ impl View {
         if let (Some(a), Some(m)) = (&ask, &mut self.menu) && m.goo.closing() { if m.worn == a.worn && m.face.is_some() { m.goo.again(); m.items = a.items.clone(); } else { self.menu = None; } }
         if let (Some(a), None) = (ask, &self.menu) {
             let high = 14.0 + if a.title.is_empty() { 0.0 } else { 32.0 } + a.items.len() as f32 * ROW;
-            let (edge, gap) = (10.0, 10.0);
-            let (below, above) = (all.bottom() - edge - a.from.bottom() - gap, a.from.top() - gap - all.top() - edge);
-            let down = high <= below || below >= above;
-            let x = (if a.from.center().x > all.center().x { a.from.right() - WIDE } else { a.from.left() }).clamp(edge, (all.right() - WIDE - edge).max(edge));
-            let y = (if down { a.from.bottom() + gap } else { a.from.top() - gap - high }).clamp(all.top() + edge, (all.bottom() - edge - high).max(all.top() + edge));
-            let panel = Rect::from_min_size(pos2(x, y), vec2(WIDE, high.min(all.height() - edge * 2.0)));
+            let panel = turbo_egui::goo::place(a.from, vec2(WIDE, high.min(all.height() - 20.0)), all, self.k.l.glass);
             self.menu = Some(Menu { goo: Goo::new(a.from, panel, self.k.l.menu, a.glass), side: None, over: (None, 0.0), into: false, worn: a.worn, face: a.face, title: a.title, items: a.items, back: a.keyboard.then_some(a.worn), fresh: a.keyboard });
             ctx.request_repaint();
         }
