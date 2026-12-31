@@ -95,6 +95,22 @@ impl Marks {
     }
     /// how many answers can still be taken back
     pub fn votes(&self) -> usize { self.done.iter().filter(|d| matches!(d.1, Done::Vote(..))).count() }
+    /// Every answer about two songs that this installation ever gave, by the name it signs with. Thumbs are not among them.
+    pub fn given(store: &Store, device: &str) -> Vec<Record> {
+        store.rows("votes").iter().filter(|r| r.data.get("trackBId").and_then(Value::as_str).is_some_and(|b| !b.is_empty()))
+            .filter_map(|r| store.get("votes", &r.id).ok().flatten()).filter(|r| !r.deleted && r.device_id == device).collect()
+    }
+    /// Deletes all of those, here and, when it is sent, everywhere. Answers how many there were.
+    pub fn take_back_all(&mut self, store: &mut Store, made: &AtomicU64, device: &str) -> Result<usize, String> {
+        if !store.whole() { return Err(READING.into()); }
+        let all = Self::given(store, device);
+        let n = all.len();
+        let Some(first) = all.first().and_then(|r| r.data.get("trackAId")).and_then(Value::as_str).map(str::to_owned) else { return Ok(0) };
+        store.change(|_| Ok((all.into_iter().map(|r| Record { deleted: true, ..again(r, device) }).collect(), ()))).map_err(why)?;
+        self.done.retain(|d| !matches!(&d.1, Done::Vote(id, _) if store.get("votes", id).ok().flatten().is_none_or(|r| r.deleted)));
+        self.press(made, &first, 0, 0);
+        Ok(n)
+    }
     /// The answers that can still be taken back, the last first: the two songs, and which of them won.
     pub fn answers(&self, store: &Store) -> Vec<(String, String, Option<String>)> {
         self.done.iter().rev().filter_map(|(a, d)| match d { Done::Vote(id, b) => Some((a.clone(), b.clone(), store.get("votes", id).ok().flatten().and_then(|r| r.data.get("winnerId").and_then(Value::as_str).map(str::to_owned)))), _ => None }).collect()
@@ -191,6 +207,19 @@ mod tests {
         m.undo(&mut s, &n, "me").unwrap();
         assert_eq!(m.undo(&mut s, &n, "me").unwrap(), Some(Undone::Vote("a".into(), "b".into())));
         assert_eq!((s.rows("votes").len(), m.of("a")), (1, Mark::default()));
+    }
+    #[test] fn all_answers_of_this_installation_and_no_others_are_taken_back() {
+        let (mut s, mut m, n) = (songs(), Marks::default(), AtomicU64::new(0));
+        m.vote(&mut s, &n, "me", "a", "b", Some("a")).unwrap();
+        m.vote(&mut s, &n, "me", "a", "b", None).unwrap();
+        m.vote(&mut s, &n, "other", "a", "b", Some("b")).unwrap();
+        m.thumb(&mut s, &n, "me", "a", true).unwrap();
+        assert_eq!(Marks::given(&s, "me").len(), 2);
+        assert_eq!(m.take_back_all(&mut s, &n, "me").unwrap(), 2);
+        // the other device's answer and the thumb stay
+        assert_eq!((s.rows("votes").len(), m.votes(), Marks::given(&s, "other").len()), (2, 1, 1));
+        assert_eq!(m.take_back_all(&mut s, &n, "me").unwrap(), 0);
+        assert_eq!(out(&s).iter().filter(|r| r["deleted"] == true).count(), 2);
     }
     #[test] fn a_memory_changes_the_number_and_nothing_else() {
         let (mut s, mut m, n) = (songs(), Marks::default(), AtomicU64::new(0));

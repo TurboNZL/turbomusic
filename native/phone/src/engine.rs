@@ -355,6 +355,9 @@ impl Engine {
                 match self.marked(|m, s, made| if op == "thumb" { m.thumb(s, made, &self.0.device, id, more) } else { m.remember(s, made, &self.0.device, id, more) }) { Ok(()) => self.mark(l, id)?, Err(e) => json!({ "error": e }) }
             }
             // the last of them, taken back; a question is asked again
+            // every answer this installation ever gave: how many there are, or with "all" taken back
+            "answers" if q["all"] != true => json!({ "count": self.store(|s| Marks::given(s, &self.0.device).len()).unwrap_or(0) }),
+            "answers" => match self.marked(|m, s, made| m.take_back_all(s, made, &self.0.device)) { Ok(n) => json!({ "taken": n, "votes": lock(&self.0.marks).votes() }), Err(e) => json!({ "error": e }) },
             "unmark" => match self.marked(|m, s, made| if q["vote"] == true { m.undo_vote(s, made, &self.0.device) } else { m.undo(s, made, &self.0.device) }) {
                 Ok(u) => {
                     if let Some(Undone::Vote(a, b)) = &u { lock(&self.0.question).again(a, b); (self.0.say)(json!({ "t": "question" })); }
@@ -527,6 +530,11 @@ mod tests {
         let of = rank()[0]["picks"][0]["act"]["of"].clone();
         assert_eq!(e.ask("vote", &of)["votes"], 1);
         assert_eq!(rank()[1]["rows"][0]["id"], of["a"]);
+        e.ask("vote", &json!({ "a": of["a"], "b": of["b"], "winner": of["a"] }));
+        assert_eq!(e.ask("answers", &Value::Null)["count"], 2);
+        assert_eq!(e.ask("answers", &json!({ "all": true }))["taken"], 2);
+        assert_eq!((e.ask("answers", &Value::Null)["count"].as_u64(), rank().as_array().map(Vec::len)), (Some(0), Some(1)));
+        e.ask("vote", &json!({ "a": of["a"], "b": of["b"], "winner": of["a"] }));
         // the app knows its parts by these exact names and stops on any other
         assert_eq!(rank()[1]["part"], "Rows");
         assert_eq!(e.ask("unmark", &json!({ "vote": true }))["votes"], 0);

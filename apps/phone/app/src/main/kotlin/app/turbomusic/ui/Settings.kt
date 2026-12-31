@@ -136,6 +136,15 @@ private fun topics(store: Store, palettes: List<Palette>, context: Context): Lis
         if (sure) Confirm("Disconnect this phone? The songs kept on it are removed. Your library stays where it is.", "Disconnect", { sure = false }) { store.leave() }
     },
 
+    Topic("library", "Answers given in this app", "rank votes take back undo reset which is better rollback") {
+        var turn by remember { mutableIntStateOf(0) }
+        val n = answer("answers", JSONObject(), turn)?.it?.optInt("count") ?: 0
+        var sure by remember { mutableStateOf(false) }
+        Text(when (n) { 0 -> "None. Ratings stand as if this app had never asked."; 1 -> "1 answer to \"Which one is better?\""; else -> "$n answers to \"Which one is better?\"" }, style = MaterialTheme.typography.bodyMedium)
+        Small("Only what was answered in this installation. Thumbs, memories and what other devices or apps answered stay.")
+        if (n > 0) KButton("Take all of them back", bad = true) { sure = true }
+        if (sure) Confirm("Take back ${if (n == 1) "the 1 answer" else "all $n answers"} given in this app? The ratings are worked out again without them.", "Take back", { sure = false }) { store.takeBackAll { turn++ } }
+    },
     Topic("library", "Lists", "bitrate kbps vault unreleased hidden") {
         Toggle("Show the bitrate of songs", Prefs.bitrates) { Prefs.bitrates = it }
         Toggle("Leave songs from the vault out of lists", Prefs.hideVault) { Prefs.hideVault = it; store.prefs() }

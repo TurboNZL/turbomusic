@@ -179,6 +179,12 @@ class Store : ViewModel() {
     fun unvote() = tell("unmark") { b -> counted(b); b?.text("error")?.let { notice = it } }
     /** The last answer about two, also when a thumb was given since. */
     fun takeBack() = tell("unmark", json("vote" to true)) { b -> counted(b); b?.text("error")?.let { notice = it } }
+    /** Every ranking answer this installation ever gave, at home too once it is sent. */
+    fun takeBackAll(then: () -> Unit) = tell("answers", json("all" to true)) { a ->
+        counted(a)
+        notice = a?.text("error") ?: a?.optInt("taken")?.let { if (it == 1) "1 answer was taken back" else "$it answers were taken back" }
+        then()
+    }
     private fun counted(a: JSONObject?) { if (a?.has("votes") == true) votes = a.optInt("votes") }
     private fun saved(op: String, q: JSONObject, words: String?) = tell(op, q) { a ->
         val wrong = a?.text("error")
