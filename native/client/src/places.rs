@@ -9,7 +9,7 @@ pub struct Tab { pub id: &'static str, pub label: &'static str, pub icon: Icon, 
 const fn tab(id: &'static str, label: &'static str, icon: Icon, list: bool) -> Tab { Tab { id, label, icon, list } }
 /// In the order in which the dock's sheet offers them; the lists as the library's own row has them.
 pub const PLACES: &[Tab] = &[
-    tab("home", "Home", Icon::House, false), tab("library", "Library", Icon::Library, false),
+    tab("home", "Home", Icon::House, false), tab("library", "Library", Icon::Library, false), tab("rank", "Rank", Icon::ChartColumn, false),
     tab("albums", "Albums", Icon::Disc3, true), tab("artists", "Artists", Icon::User, true), tab("songs", "Tracks", Icon::Music, true),
     tab("singles", "Singles", Icon::Disc, true), tab("eras", "Eras", Icon::Clock, true), tab("playlists", "Playlists", Icon::ListMusic, true),
     tab("queue", "Queue", Icon::ListOrdered, false), tab("settings", "Settings", Icon::Settings, false),

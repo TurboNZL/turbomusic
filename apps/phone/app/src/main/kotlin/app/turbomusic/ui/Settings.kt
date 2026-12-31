@@ -87,6 +87,7 @@ private fun topics(store: Store, palettes: List<Palette>, context: Context): Lis
         }
     },
     Topic("look", "Dock", "pages order bottom bar tabs places navigation") { KButton("Choose its pages") { store.docking = true } },
+    Topic("look", "Thumb", "rank one hand handed left right") { Choices(listOf("right", "left", "none"), Prefs.thumb, { when (it) { "left" -> "Rank leans to your left thumb"; "right" -> "Rank leans to your right thumb"; else -> "Rank stands in the middle" } }) { Prefs.thumb = it } },
     Topic("look", "Touch", "vibration haptics tick feedback") { Toggle("Vibrate when something is pressed", Prefs.haptics) { Prefs.haptics = it } },
 
     Topic("playing", "When another list is played", "queue replace set aside new list") { Choices(listOf(false, true), Prefs.replaces, { if (it) "It takes the place of the one before" else "The one before plays after it" }) { Prefs.replaces = it } },

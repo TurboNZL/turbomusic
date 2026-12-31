@@ -51,7 +51,7 @@ pub fn icon(drawn: &str) -> Option<Icon> {
     Some(match *menus::Icon::ALL.iter().find(|i| ic::of(**i) == drawn)? {
         M::House => Icon::House, M::Library => Icon::Library, M::Disc3 => Icon::Disc3, M::Disc => Icon::Disc, M::User => Icon::User, M::Music => Icon::Music, M::Clock => Icon::Clock, M::ListMusic => Icon::ListMusic, M::ListOrdered => Icon::ListOrdered, M::Settings => Icon::Settings,
         M::Play => Icon::Play, M::Shuffle => Icon::Shuffle, M::ListEnd => Icon::ListEnd, M::ListStart => Icon::ListStart, M::ArrowDownToLine => Icon::ArrowDownToLine, M::Trash2 => Icon::Trash2, M::ThumbsUp => Icon::ThumbsUp, M::ThumbsDown => Icon::ThumbsDown,
-        M::Plus => Icon::Plus, M::Minus => Icon::Minus, M::Info => Icon::Info, M::ExternalLink => Icon::ExternalLink, M::X => Icon::X, M::Timer => Icon::Timer, M::Brain => Icon::Brain, M::RefreshCw => Icon::RefreshCw, M::Pause => Icon::Pause, M::SkipBack => Icon::SkipBack, M::SkipForward => Icon::SkipForward, M::MicVocal => Icon::MicVocal, M::Volume2 => Icon::Volume2,
+        M::Plus => Icon::Plus, M::Minus => Icon::Minus, M::Info => Icon::Info, M::ExternalLink => Icon::ExternalLink, M::X => Icon::X, M::Timer => Icon::Timer, M::Brain => Icon::Brain, M::RefreshCw => Icon::RefreshCw, M::Pause => Icon::Pause, M::SkipBack => Icon::SkipBack, M::SkipForward => Icon::SkipForward, M::MicVocal => Icon::MicVocal, M::Volume2 => Icon::Volume2, M::ChartColumn => Icon::ChartColumn,
     })
 }
 

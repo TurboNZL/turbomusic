@@ -13,6 +13,8 @@ use turbomusic_client::places;
 use turbomusic_client::player;
 use turbomusic_client::plays;
 use turbomusic_client::question::Question;
+/// The Rank page: the question and nothing else.
+const RANK: &[turbomusic_client::layout::Slot] = &[("page", &[turbomusic_client::menus::Feature::HomeQuestion])];
 use turbomusic_client::net::{Client, Server};
 use turbomusic_client::offline::Offline;
 use turbomusic_client::pages::{self, Out, Shown};
@@ -256,14 +258,17 @@ impl Engine {
             "search" => s.search(q),
             "suggest" => s.suggest(q["words"].as_str().unwrap_or(""), q["list"].as_str()),
             "info" => s.info(id, self.store(|k| k.played(id)).unwrap_or((0, None)))?,
-            "home" => {
+            // Rank asks what Home asks: the same two songs, until they are answered
+            "home" | "rank" => {
                 let plays = self.store(|k| k.plays(300)).unwrap_or_default();
-                let settled = l.here && !lock(&self.0.status).reading;
+                let mut settled = l.here && !lock(&self.0.status).reading;
                 let x = lock(&self.0.lineup);
                 let (past, now) = (self.0.past.read().unwrap_or_else(|e| e.into_inner()).clone(), ms() as f64);
                 // what was heard is known a moment after the library
+                // with nothing to ask yet, Rank would call the library empty
+                if op == "rank" { settled &= past.known; }
                 let pair = if past.known { lock(&self.0.question).pair(&s, |i| past.last(i, &plays).is_some(), &mut chance) } else { None };
-                json!({ "sections": home::home(&s, &home::Around { plays: &plays, here: x.current(), settled, past: &past, now, today: past::here(now), pair: pair.as_ref() }, PHONE.layout.home) })
+                json!({ "sections": home::home(&s, &home::Around { plays: &plays, here: x.current(), settled, past: &past, now, today: past::here(now), pair: pair.as_ref() }, if op == "rank" { RANK } else { PHONE.layout.home }) })
             }
             "lyrics" => {
                 let t = l.lib.track(id)?;
@@ -497,6 +502,16 @@ mod tests {
         assert_eq!((r["start"].as_bool(), r["window"]["from"].as_f64(), r["window"]["items"][r["window"]["at"].as_u64().unwrap() as usize]["title"].as_str()), (Some(true), Some(40.0), Some("Song 2")));
     }
     fn shelf(e: &Engine, id: &str) -> Value { e.ask("home", &Value::Null)["sections"].as_array().unwrap().iter().find(|s| s["id"] == id).cloned().unwrap_or_default() }
+    #[test] fn rank_asks_what_home_asks() {
+        let (url, _) = home();
+        let e = paired(&folder(), &url);
+        let rank = || e.ask("rank", &Value::Null)["sections"].clone();
+        until("a question", || rank()[0]["id"] == "HomeQuestion");
+        let now = rank();
+        assert_eq!((now.as_array().unwrap().len(), &now[0]), (1, &shelf(&e, "HomeQuestion")));
+        e.ask("another", &Value::Null);
+        assert_ne!(rank()[0]["rows"], now[0]["rows"]);
+    }
     #[test] fn likes_and_memories_are_saved_and_taken_back() {
         let (url, kept) = home();
         let e = paired(&folder(), &url);
@@ -535,7 +550,7 @@ mod tests {
     #[test] fn the_dock_and_the_menus() {
         let (url, _) = home();
         let e = paired(&folder(), &url);
-        assert_eq!(e.ask("places", &Value::Null)[4], json!({ "id": "songs", "label": "Tracks", "icon": "Music", "list": true }));
+        assert_eq!(e.ask("places", &Value::Null)[5], json!({ "id": "songs", "label": "Tracks", "icon": "Music", "list": true }));
         assert_eq!((e.ask("dock", &json!({ "set": ["home"] })), e.ask("dock", &json!({ "set": ["home", "library", "settings"], "do": "flip", "id": "eras" }))), (json!(["home", "library", "settings"]), json!(["home", "library", "eras", "settings"])));
         assert_eq!(e.ask("dock.choices", &json!({ "set": ["home", "library"] })).as_array().unwrap().iter().filter(|c| c["on"] == true).count(), 3);
         let m = e.ask("menu", &json!({ "kind": "song", "id": "t1", "plays": true, "memories": 1 }));

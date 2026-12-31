@@ -376,12 +376,13 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-77 features. Phone: 0 used, 30 built, 10 partly, 34 missing. Desktop: 5 used, 10 built, 17 partly, 42 missing. Described by the core: 4, partly: 4, drawn by hand in each app: 36.
+77 features. Phone: 0 used, 31 built, 11 partly, 32 missing. Desktop: 5 used, 10 built, 17 partly, 42 missing. Described by the core: 6, partly: 4, drawn by hand in each app: 36.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
 | Place in the dock: Home | yes | yes |
 | Place in the dock: Library | yes | yes |
+| Place in the dock: Rank | yes | missing |
 | Place in the dock: Albums | yes | yes |
 | Place in the dock: Artists | yes | missing |
 | Place in the dock: Tracks | yes | yes |
@@ -515,14 +516,14 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Something new, rediscover, on this day, the last 30 days | 3.3 | core | partly | partly | ☐ |
 | Recap announcements, dismissed on every device | 3.3 | — | missing | missing | ☐ |
 | **Ranking** | | | | | |
-| Head to head with previews, swipes and keys | 3.2 | — | missing | missing | ☐ |
+| Head to head with previews, swipes and keys | 3.2 | core | partly | missing | ☐ |
 | Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check | 3.2 | — | missing | missing | ☐ |
 | Choosing which part of the ranking to compare | 3.2 | — | missing | missing | ☐ |
 | Home page questions, stretched rating | 3.2 | core | partly | partly | ☐ |
 | Thumbs and memories: on the player bar, in its song menu, in the full-screen player | 3.2 | partly | built | **used** | ☐ |
 | Taking back the last thumb or memory (desktop: Ctrl+Z) | 3.2 | by hand | built | **used** | ☐ |
 | How votes become ratings: preference fit or Elo | 3.2 | — | missing | missing | ☐ |
-| One-handed Rank, only songs with audio | 3.2 | — | missing | missing | ☐ |
+| One-handed Rank, only songs with audio | 3.2 | core | built | missing | ☐ |
 | **Looking back** | | | | | |
 | Stats: Overview, Top, Activity, History, Library; stats for one item | 3.3 | — | missing | missing | ☐ |
 | Weekly and monthly recaps, Wrapped, share cards | 3.3 | — | missing | missing | ☐ |

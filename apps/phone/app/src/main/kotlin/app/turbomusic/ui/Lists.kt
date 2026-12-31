@@ -60,10 +60,10 @@ import turbonzl.kit.*
 fun ToTop(store: Store, top: suspend () -> Unit) { val first = remember { store.tops }; LaunchedEffect(store.tops) { if (store.tops != first) top() } }
 
 /** One part of a page, as the core describes it (`home.rs`). */
-private class Section(val id: String, val part: Part, val title: String, val icon: Icon?, val rows: List<Item>, val label: String, val text: String, val quiet: Boolean, val act: JSONObject?, val picks: List<Pressed>)
+internal class Section(val id: String, val part: Part, val title: String, val icon: Icon?, val rows: List<Item>, val label: String, val text: String, val quiet: Boolean, val act: JSONObject?, val picks: List<Pressed>)
 /** What can be pressed in it besides. With an icon it stands beside the title. */
-private class Pressed(val label: String, val icon: Icon?, val said: String, val deed: Deed, val of: JSONObject)
-private fun section(o: JSONObject) = Section(o.optString("id"), Part.valueOf(o.optString("part")), o.optString("title"), o.text("icon")?.let(Icon::valueOf), o.items("rows"), o.optString("label"), o.optString("text"), o.optBoolean("quiet"), o.optJSONObject("act")?.optJSONObject("of"),
+internal class Pressed(val label: String, val icon: Icon?, val said: String, val deed: Deed, val of: JSONObject)
+internal fun section(o: JSONObject) = Section(o.optString("id"), Part.valueOf(o.optString("part")), o.optString("title"), o.text("icon")?.let(Icon::valueOf), o.items("rows"), o.optString("label"), o.optString("text"), o.optBoolean("quiet"), o.optJSONObject("act")?.optJSONObject("of"),
     o.list("picks").each { val a = it.getJSONObject("act"); Pressed(it.optString("label"), it.text("icon")?.let(Icon::valueOf), it.optString("said"), Deed.valueOf(a.optString("act")), a.optJSONObject("of") ?: JSONObject()) })
 
 /** What is on it, in which order and with which words is the core's; this only draws it. */

@@ -9,7 +9,7 @@ use crate::menus::{Deed, Feature, Part, Shape};
 pub struct Painter { pub name: &'static str, pub places: &'static [&'static str], pub pages: &'static [&'static str], pub most: usize, pub does: fn(Deed) -> bool, /** what its menus can draw besides plain lines */ pub shapes: fn(Shape) -> bool, /** which parts of a page it can draw */ pub draws: fn(Part) -> bool, /** where each page has what it offers */ pub layout: Layout }
 
 pub const PHONE: Painter = Painter {
-    name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "queue", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
+    name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "queue", "rank", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
     does: |d| match d {
         Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen | Deed::Previous | Deed::Toggle | Deed::Next | Deed::Seek | Deed::Face => true,
         Deed::Web | Deed::Volume => false,
@@ -86,14 +86,14 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("Pick up where you left off, recently played, latest additions", By::Core, Built, Built),
     ("Something new, rediscover, on this day, the last 30 days", By::Core, Partly, Partly),
     ("Recap announcements, dismissed on every device", By::Nobody, Missing, Missing),
-    ("Head to head with previews, swipes and keys", By::Nobody, Missing, Missing),
+    ("Head to head with previews, swipes and keys", By::Core, Partly, Missing),
     ("Place a song, Albums, Best of three, Best of four, Odd one out, Is it a 10?, Gut check", By::Nobody, Missing, Missing),
     ("Choosing which part of the ranking to compare", By::Nobody, Missing, Missing),
     ("Home page questions, stretched rating", By::Core, Partly, Partly),
     ("Thumbs and memories: on the player bar, in its song menu, in the full-screen player", By::Partly, Built, Used),
     ("Taking back the last thumb or memory (desktop: Ctrl+Z)", By::Hand, Built, Used),
     ("How votes become ratings: preference fit or Elo", By::Nobody, Missing, Missing),
-    ("One-handed Rank, only songs with audio", By::Nobody, Missing, Missing),
+    ("One-handed Rank, only songs with audio", By::Core, Built, Missing),
     ("Stats: Overview, Top, Activity, History, Library; stats for one item", By::Nobody, Missing, Missing),
     ("Weekly and monthly recaps, Wrapped, share cards", By::Nobody, Missing, Missing),
     ("Discover: For you, Genres and decades, Unfinished albums, Artists like yours", By::Nobody, Missing, Missing),

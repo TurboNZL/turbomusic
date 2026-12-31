@@ -133,6 +133,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
                 kept.SaveableStateProvider("${entry.tab} ${entry.depth} ${entry.place.key} $results") {
                     if (results) Results(store, entry, room) else when (entry.place.kind) {
                         "home" -> Home(store, room)
+                        "rank" -> Rank(store, room)
                         "library" -> Library(store, entry, room)
                         "queue" -> QueuePage(store, room)
                         "settings" -> Settings(store, entry, palettes, room)

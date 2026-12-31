@@ -49,7 +49,9 @@ object Prefs {
     var hideVault by on(true)
 
     /** the pages in the dock, in order (see `DockPages.kt`) */
-    var dock by text("home library settings")
+    var dock by text("home library rank settings")
+    /** which thumb the Rank page is laid out for: "right", "left" or "none" */
+    var thumb by text("right")
     /** The feedback toolbar: its switch, where it sends, and the key to there. The app's own storage, which no backup copies. */
     var feedback by on(false)
     var feedbackRepo by text("TurboNZL/turbofeedback")

@@ -216,11 +216,27 @@ check("back closes the player", not on_screen("Place in the song"))
 tap("Search your music"); type_("harb"); shot("25-search"); back()
 shot("26-results")
 tap("Clear the search"); tap("Search your music"); type_("genre:in"); shot("27-suggestions"); tap("Indie", last=True, wait=3); back(); shot("28-filtered"); back()
+# Rank: the two songs Home asks about, laid on the sweep of a thumb
+def voted(): return sum(not r["deleted"] and bool(r["data"].get("winnerId")) for r in votes())
+def thumb(words):
+    tap("Settings", last=True, wait=3)
+    if not on_screen("Look"): tap("Settings", last=True, wait=3)
+    tap("Look", wait=3); down_to(words, 1900); tap(words, wait=2); shot("27-thumb-" + words.split()[-1]); back(); tap("Rank", last=True, wait=4)
+tap("Rank", last=True, wait=5); asked = two(); shot("27-rank-right"); check("Rank asks about two songs", len(asked) == 2 and on_screen("Skip"))
+before = voted(); at = find(" is better", exact=False); press(at); time.sleep(7)
+check("a press on a cover is a vote, and two others come", voted() == before + 1 and two() != asked)
+tap("Undo", wait=7); check("Undo takes it back and asks again", voted() == before and two() == asked)
+tap("Skip", wait=3); check("Skip on Rank brings two others", two() != asked)
+thumb("Rank leans to your left thumb"); shot("27-rank-left")
+thumb("Rank stands in the middle"); shot("27-rank-none")
+thumb("Rank leans to your right thumb")
+tap("Library", last=True, wait=3)
 # held, the dock chooses its pages
 hold(find("Home", last=True))
 if not on_screen("Move Library"): print("note the first hold did not open the dock", flush=True); hold(find("Home", last=True))
 shot("28-dock-pages"); check("holding the dock opens its pages", on_screen("Move Library"))
-tap("Albums", wait=3)
+# Rank makes room, so that the rows below are counted as before
+tap("Rank", wait=2); tap("Albums", wait=3)
 # up two rows and down again, a few times: the row has to go exactly as far as the finger
 def order(): return sorted(["Home", "Library", "Albums", "Settings"], key=lambda n: find("Move " + n)[1])
 right = 0
