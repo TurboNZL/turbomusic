@@ -271,6 +271,9 @@ tap("Settings", wait=2); shot("29-settings")
 for g in ["Look", "Playing", "On this device", "Your music's home", "Library", "About"]:
     tap(g, wait=3, last=False) if g != "Library" else press(find("What lists show")) or time.sleep(3)
     shot("30-" + g.lower().replace(" ", "-").replace("'", "")); back()
+# every answer given in this installation can be taken back at once
+press(find("What lists show")); time.sleep(3); down_to("Take all of them back", 1900); shot("30-answers"); tap("Take all of them back", wait=2); tap("Take back", wait=7)
+check("all answers are taken back at once", voted() == 0 and on_screen("None.", exact=False)); shot("30-answers-none"); back()
 pushed = json.load(urllib.request.urlopen("http://127.0.0.1:47813/pushed"))
 check("what was heard is in the history at home", any(r["table"] == "playbackLogs" and r["deviceId"] != "home" for r in pushed))
 own = [r for r in pushed if r["deviceId"] != "home"]
