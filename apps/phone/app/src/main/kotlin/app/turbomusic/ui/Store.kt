@@ -116,7 +116,7 @@ class Store : ViewModel() {
     /** what is said at the bottom for a moment, and how to undo it if it can be */
     var said by mutableStateOf<Said?>(null)
     /** the last thing saved was an answer, so there is one to take back */
-    var voted by mutableStateOf(false); private set
+    var votes by mutableIntStateOf(0); private set
     var notice: String?
         get() = said?.text
         set(v) { said = v?.let { Said(it) } }
@@ -176,10 +176,13 @@ class Store : ViewModel() {
     fun mark(op: String, id: String, more: Boolean) = saved(op, json("id" to id, "more" to more), null)
     /** An answer to which of two songs is better. */
     fun vote(of: JSONObject, said: String?) = saved("vote", of, said)
-    fun unvote() { voted = false; tell("unmark") { b -> b?.text("error")?.let { notice = it } } }
+    fun unvote() = tell("unmark") { b -> counted(b); b?.text("error")?.let { notice = it } }
+    /** The last answer about two, also when a thumb was given since. */
+    fun takeBack() = tell("unmark", json("vote" to true)) { b -> counted(b); b?.text("error")?.let { notice = it } }
+    private fun counted(a: JSONObject?) { if (a?.has("votes") == true) votes = a.optInt("votes") }
     private fun saved(op: String, q: JSONObject, words: String?) = tell(op, q) { a ->
         val wrong = a?.text("error")
-        if (wrong == null && a != null) voted = op == "vote"
+        counted(a)
         if (wrong != null) notice = wrong else if (a != null && words != null) said = Said(words) { said = null; unvote() }
     }
 

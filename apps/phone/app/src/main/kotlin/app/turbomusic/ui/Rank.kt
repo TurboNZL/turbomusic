@@ -42,9 +42,15 @@ private class At(val x: Float, val up: Float, val wide: Float, val turn: Float)
 @Composable
 fun Rank(store: Store, room: PaddingValues) {
     val a = answer("rank", JSONObject(), Triple(store.turn, Deck.now?.id, store.askTurn))?.it
-    val s = remember(a) { a?.list("sections")?.each(::section)?.firstOrNull() } ?: return
+    val all = remember(a) { a?.list("sections")?.each(::section).orEmpty() }
+    val s = all.firstOrNull() ?: return
+    /** what was answered just now */
+    val said = all.getOrNull(1)?.rows.orEmpty()
+    val context = LocalContext.current
     if (s.picks.isEmpty()) return Box(Modifier.fillMaxSize().padding(room)) { Blank((s.icon ?: Icon.Disc3).drawable, s.title) }
-    DisposableEffect(Unit) { onDispose { Taste.stop() } }
+    DisposableEffect(Unit) { onDispose { Taste.ready(context, emptyList()) } }
+    // both are on their way before either is pressed
+    LaunchedEffect(s.rows.map(Item::id)) { Taste.ready(context, s.rows.map(Item::id)) }
     LaunchedEffect(store.full) { if (store.full) Taste.stop() }
     val votes = s.picks.filter { !it.of.isNull("winner") }
     val skip = s.picks.firstOrNull { it.of.isNull("winner") }
@@ -63,41 +69,43 @@ fun Rank(store: Store, room: PaddingValues) {
             fun across(x: Float, wide: Float): Dp = when (thumb) { "left" -> (340f - x - wide) * k; "right" -> w.value - (340f - x) * k; else -> x * k }.dp
             val lean = if (thumb == "left") -1f else 1f
             fun Modifier.at(x: Float, up: Float, wide: Float) = align(Alignment.BottomStart).offset(across(x, wide), (-up * k).dp).size((wide * k).dp)
+            // the room above the cards shows the last answers, as many as fit
+            val fit = if (none) 0 else ((maxHeight.value - 385f * k) / 64f).toInt().coerceIn(0, 3)
+            Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 6.dp)) {
+                for (i in said.take(fit)) ListRow(store, i)
+            }
             // the next two come in where these were
             AnimatedContent(s.rows, Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, contentKey = { it.map(Item::id) }, label = "rank") { two ->
                 Box(Modifier.fillMaxSize()) {
                     for ((n, i) in two.withIndex()) {
                         val c = cards[n]
                         val b = votes.getOrNull(n) ?: continue
-                        Card(store, i, "${s.label} ${i.title}", b.said, (c.wide * k).dp, Modifier.at(c.x, c.up, c.wide).graphicsLayer { rotationZ = c.turn * lean }) { Taste.stop(); store.vote(b.of, null) }
+                        Card(store, i, "${s.label} ${i.title}", b, (c.wide * k).dp, Modifier.at(c.x, c.up, c.wide).graphicsLayer { rotationZ = c.turn * lean }) { Taste.stop(); store.vote(b.of, null) }
                     }
                 }
             }
             val (skipAt, undoAt) = when (thumb) { "none" -> At(266f, 8f, 64f, 0f) to At(10f, 8f, 64f, 0f); else -> At(234f, 37f, 64f, 0f) to At(272f, 123f, 48f, 0f) }
             skip?.let { b -> Round(b.label, b.said, true, Modifier.at(skipAt.x, skipAt.up, skipAt.wide)) { Taste.stop(); if (b.deed == Deed.Another) store.tell("another") } }
-            Round("Undo", "Take back the last answer", store.voted, Modifier.at(undoAt.x, undoAt.up, undoAt.wide)) { store.unvote() }
+            Round("Undo", "Take back the last answer", store.votes > 0, Modifier.at(undoAt.x, undoAt.up, undoAt.wide)) { store.takeBack() }
         }
     }
 }
 
-/** A cover to press for "this one", with its name on it and a key that lets a few seconds be heard. */
+/** A cover to press to hear it, as on Home, and under its name the answer "This one". */
 @Composable
-private fun Card(store: Store, i: Item, listen: String, pick: String, wide: Dp, modifier: Modifier, press: () -> Unit) {
+private fun Card(store: Store, i: Item, listen: String, pick: Pressed, wide: Dp, modifier: Modifier, choose: () -> Unit) {
     val context = LocalContext.current
     val source = remember { MutableInteractionSource() }
     val round = RoundedCornerShape(minOf(LocalLook.current.card, 26.dp))
     val on = Taste.on == i.id
-    Box(modifier.squeeze(source).clip(round).semantics { contentDescription = pick }.handy({ menuOf(store, i) }, i.title, source, press)) {
+    Box(modifier.squeeze(source).clip(round).semantics { contentDescription = listen; selected = on }.handy({ menuOf(store, i) }, i.title, source) { Taste.press(context, i.id) }) {
         Cover(i, wide, round = 0.dp)
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))).padding(start = 14.dp, end = 8.dp, top = 30.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
-                Text(i.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(i.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).semantics { contentDescription = listen; selected = on }.clickable { Taste.press(context, i.id) }, contentAlignment = Alignment.Center) {
-                if (on && Taste.loading) Loading(Modifier.size(26.dp)) else Glyph(if (on) R.drawable.ic_pause else R.drawable.ic_play, null, Modifier.size(20.dp), Color.White)
-            }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent))).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 26.dp)) {
+            Text(i.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(i.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        Box(Modifier.align(Alignment.Center)) { Heard(on) }
+        KButton(pick.label, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp).semantics { contentDescription = pick.said }) { choose() }
     }
 }
 

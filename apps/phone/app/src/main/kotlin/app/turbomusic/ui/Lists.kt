@@ -124,7 +124,9 @@ private fun Resume(i: Item, s: Section, modifier: Modifier) {
 @Composable
 private fun Duel(store: Store, s: Section, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
     val run = { b: Pressed -> when (b.deed) { Deed.Vote -> { Taste.stop(); store.vote(b.of, b.said) }; Deed.Another -> { Taste.stop(); store.tell("another") }; else -> {} } }
-    DisposableEffect(Unit) { onDispose { Taste.stop() } }
+    val context = LocalContext.current
+    DisposableEffect(Unit) { onDispose { Taste.ready(context, emptyList()) } }
+    LaunchedEffect(s.rows.map(Item::id)) { Taste.ready(context, s.rows.map(Item::id)) }
     LaunchedEffect(store.full) { if (store.full) Taste.stop() }
     Title(s.title, Modifier.fillMaxWidth())
     // the next two come in where these were, and nothing around them moves
@@ -144,25 +146,31 @@ private fun Listen(store: Store, i: Item, name: String, modifier: Modifier) {
     val context = LocalContext.current
     val source = remember { MutableInteractionSource() }
     val on = Taste.on == i.id
-    val dim by animateFloatAsState(if (on) 1f else 0f, tween(180), label = "heard")
     Column(modifier.squeeze(source).semantics { contentDescription = name; selected = on }.handy({ menuOf(store, i) }, i.title, source) { Taste.press(context, i.id) }) {
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
             Cover(i, maxWidth, round = minOf(LocalLook.current.card, 14.dp))
-            if (dim > 0f) Box(Modifier.size(64.dp).graphicsLayer { alpha = dim }.background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-                if (Taste.loading) Loading(Modifier.size(34.dp)) else {
-                    var share by remember { mutableFloatStateOf(0f) }
-                    LaunchedEffect(on) { while (on) withFrameNanos { share = Taste.share } }
-                    Canvas(Modifier.fillMaxSize().padding(5.dp)) {
-                        val line = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
-                        drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, style = line)
-                        drawArc(Color.White, -90f, 360f * share, false, style = line)
-                    }
-                    Glyph(R.drawable.ic_pause, null, Modifier.size(22.dp), Color.White)
-                }
-            }
+            Heard(on)
         }
         Text(i.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(i.artist, style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Over a cover whose song is being heard: how much of it has been, and that a press stops it. */
+@Composable
+internal fun Heard(on: Boolean) {
+    val dim by animateFloatAsState(if (on) 1f else 0f, tween(180), label = "heard")
+    if (dim > 0f) Box(Modifier.size(64.dp).graphicsLayer { alpha = dim }.background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+        if (Taste.loading) Loading(Modifier.size(34.dp)) else {
+            var share by remember { mutableFloatStateOf(0f) }
+            LaunchedEffect(on) { while (on) withFrameNanos { share = Taste.share } }
+            Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+                val line = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, style = line)
+                drawArc(Color.White, -90f, 360f * share, false, style = line)
+            }
+            Glyph(R.drawable.ic_pause, null, Modifier.size(22.dp), Color.White)
+        }
     }
 }
 

@@ -147,7 +147,7 @@ impl Engine {
     fn sound(&self, l: &Loaded, id: &str) -> Option<Value> {
         let t = l.lib.track(id)?;
         let file = t.file.as_deref()?;
-        Some(json!({ "id": t.id, "title": t.title, "artist": t.artist_name, "album": t.album_title, "cover": t.cover, "file": file }))
+        Some(json!({ "id": t.id, "title": t.title, "artist": t.artist_name, "album": t.album_title, "cover": t.cover, "file": file, "seconds": seconds(t) }))
     }
     /// A play goes to the history like the other apps write it: a record that is only ever added, so it can never undo a change made elsewhere.
     fn played(&self, id: &str, heard: f64, length: f64, skip: bool, source: &Source) {
@@ -268,7 +268,19 @@ impl Engine {
                 // with nothing to ask yet, Rank would call the library empty
                 if op == "rank" { settled &= past.known; }
                 let pair = if past.known { lock(&self.0.question).pair(&s, |i| past.last(i, &plays).is_some(), &mut chance) } else { None };
-                json!({ "sections": home::home(&s, &home::Around { plays: &plays, here: x.current(), settled, past: &past, now, today: past::here(now), pair: pair.as_ref() }, if op == "rank" { RANK } else { PHONE.layout.home }) })
+                let mut sections = json!(home::home(&s, &home::Around { plays: &plays, here: x.current(), settled, past: &past, now, today: past::here(now), pair: pair.as_ref() }, if op == "rank" { RANK } else { PHONE.layout.home }));
+                if op == "rank" {
+                    // what was answered just now, above the question
+                    let said = self.store(|k| lock(&self.0.marks).answers(k)).unwrap_or_default();
+                    let rows: Vec<Value> = said.iter().take(3).filter_map(|(a, b, winner)| {
+                        let (won, lost) = if winner.as_deref() == Some(b.as_str()) { (b, a) } else { (a, b) };
+                        let mut row = s.song(l.lib.track(won)?);
+                        row["sub"] = json!(format!("over {}", l.lib.track(lost)?.title));
+                        Some(row)
+                    }).collect();
+                    if let (false, Some(list)) = (rows.is_empty(), sections.as_array_mut()) { list.push(json!({ "id": "HomeQuestion", "part": "rows", "title": "Your last answers", "rows": rows })); }
+                }
+                json!({ "sections": sections })
             }
             "lyrics" => {
                 let t = l.lib.track(id)?;
@@ -343,10 +355,10 @@ impl Engine {
                 match self.marked(|m, s, made| if op == "thumb" { m.thumb(s, made, &self.0.device, id, more) } else { m.remember(s, made, &self.0.device, id, more) }) { Ok(()) => self.mark(l, id)?, Err(e) => json!({ "error": e }) }
             }
             // the last of them, taken back; a question is asked again
-            "unmark" => match self.marked(|m, s, made| m.undo(s, made, &self.0.device)) {
+            "unmark" => match self.marked(|m, s, made| if q["vote"] == true { m.undo_vote(s, made, &self.0.device) } else { m.undo(s, made, &self.0.device) }) {
                 Ok(u) => {
                     if let Some(Undone::Vote(a, b)) = &u { lock(&self.0.question).again(a, b); (self.0.say)(json!({ "t": "question" })); }
-                    json!({ "id": u.map(|u| match u { Undone::Mark(id) | Undone::Vote(id, _) => id }) })
+                    json!({ "id": u.map(|u| match u { Undone::Mark(id) | Undone::Vote(id, _) => id }), "votes": lock(&self.0.marks).votes() })
                 }
                 Err(e) => json!({ "error": e }),
             },
@@ -354,7 +366,7 @@ impl Engine {
             "vote" => {
                 let (a, b) = (q["a"].as_str()?, q["b"].as_str()?);
                 (l.lib.track(a)?, l.lib.track(b)?);
-                match self.marked(|m, s, made| m.vote(s, made, &self.0.device, a, b, q["winner"].as_str())) { Ok(()) => { lock(&self.0.question).next(); (self.0.say)(json!({ "t": "question" })); json!({ "ok": true }) } Err(e) => json!({ "error": e }) }
+                match self.marked(|m, s, made| m.vote(s, made, &self.0.device, a, b, q["winner"].as_str())) { Ok(()) => { lock(&self.0.question).next(); (self.0.say)(json!({ "t": "question" })); json!({ "ok": true, "votes": lock(&self.0.marks).votes() }) } Err(e) => json!({ "error": e }) }
             }
             "another" => { lock(&self.0.question).next(); (self.0.say)(json!({ "t": "question" })); json!({ "ok": true }) }
 
@@ -511,6 +523,12 @@ mod tests {
         assert_eq!((now.as_array().unwrap().len(), &now[0]), (1, &shelf(&e, "HomeQuestion")));
         e.ask("another", &Value::Null);
         assert_ne!(rank()[0]["rows"], now[0]["rows"]);
+        // an answer stands above the next question until it is taken back
+        let of = rank()[0]["picks"][0]["act"]["of"].clone();
+        assert_eq!(e.ask("vote", &of)["votes"], 1);
+        assert_eq!(rank()[1]["rows"][0]["id"], of["a"]);
+        assert_eq!(e.ask("unmark", &json!({ "vote": true }))["votes"], 0);
+        assert_eq!(rank().as_array().unwrap().len(), 1);
     }
     #[test] fn likes_and_memories_are_saved_and_taken_back() {
         let (url, kept) = home();

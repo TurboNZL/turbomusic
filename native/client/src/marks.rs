@@ -85,7 +85,22 @@ impl Marks {
     }
     /// Takes back the last of them given here, one at a time. A vote is deleted, as the web app's Rank page does it.
     pub fn undo(&mut self, store: &mut Store, made: &AtomicU64, device: &str) -> Result<Option<Undone>, String> {
-        let Some((track, d)) = self.done.pop() else { return Ok(None) };
+        let n = self.done.len();
+        self.take(store, made, device, n.checked_sub(1))
+    }
+    /// The last answer about two, whatever was given to a song since.
+    pub fn undo_vote(&mut self, store: &mut Store, made: &AtomicU64, device: &str) -> Result<Option<Undone>, String> {
+        let at = self.done.iter().rposition(|d| matches!(d.1, Done::Vote(..)));
+        self.take(store, made, device, at)
+    }
+    /// how many answers can still be taken back
+    pub fn votes(&self) -> usize { self.done.iter().filter(|d| matches!(d.1, Done::Vote(..))).count() }
+    /// The answers that can still be taken back, the last first: the two songs, and which of them won.
+    pub fn answers(&self, store: &Store) -> Vec<(String, String, Option<String>)> {
+        self.done.iter().rev().filter_map(|(a, d)| match d { Done::Vote(id, b) => Some((a.clone(), b.clone(), store.get("votes", id).ok().flatten().and_then(|r| r.data.get("winnerId").and_then(Value::as_str).map(str::to_owned)))), _ => None }).collect()
+    }
+    fn take(&mut self, store: &mut Store, made: &AtomicU64, device: &str, at: Option<usize>) -> Result<Option<Undone>, String> {
+        let Some((track, d)) = at.map(|i| self.done.remove(i)) else { return Ok(None) };
         let r = match &d {
             Done::Thumb(vote) | Done::Vote(vote, _) => store.change(|s| Ok((gone(s, "votes", vote, true, device)?.into_iter().collect(), true))),
             Done::More(_) | Done::Less(_) if !store.whole() => { self.done.push((track, d)); return Err(READING.into()); }
@@ -168,6 +183,12 @@ mod tests {
         assert_eq!(data(1), json!({ "trackAId": "a", "trackBId": "b", "winnerId": null, "isEqual": true, "timestamp": null }));
         // no thumb lights up, and the library is worked out again
         assert_eq!((m.of("a"), n.load(SeqCst)), (Mark::default(), 2));
+        // the answer is found under a thumb given since
+        m.vote(&mut s, &n, "me", "b", "a", Some("a")).unwrap();
+        m.thumb(&mut s, &n, "me", "a", true).unwrap();
+        assert_eq!((m.votes(), m.answers(&s)[0].2.as_deref()), (3, Some("a")));
+        assert_eq!(m.undo_vote(&mut s, &n, "me").unwrap(), Some(Undone::Vote("b".into(), "a".into())));
+        m.undo(&mut s, &n, "me").unwrap();
         assert_eq!(m.undo(&mut s, &n, "me").unwrap(), Some(Undone::Vote("a".into(), "b".into())));
         assert_eq!((s.rows("votes").len(), m.of("a")), (1, Mark::default()));
     }
