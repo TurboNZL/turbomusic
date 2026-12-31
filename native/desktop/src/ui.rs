@@ -129,7 +129,7 @@ fn list_of(app: &App, s: &Section) -> Option<(Vec<String>, Source)> { let of = &
 pub struct View {
     k: Kit, dressed: String, pub palettes: Vec<(String, Palette)>,
     words: String, album: Option<String>, since: f64, list: (Vec<String>, Arc<Vec<String>>), made_for: (u64, String, String, bool), of: u64, fresh_page: bool,
-    pub toolbar: crate::feedback::Toolbar, pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** the covers it shows */ photos: Photos, /** the page of songs, or of one album, as it was last described */ listed: Listed, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
+    pub toolbar: crate::feedback::Toolbar, pub page: Page, /** draws the shared pages inside this window */ painter: Painter, /** the covers it shows */ photos: Photos, /** the page of songs, or of one album, as it was last described */ listed: Listed, /** how often Settings was opened afresh: a new visit starts at the top */ visits: u64, dock: Dock, /** where the open album was opened from */ from: Page, songs: Arc<Vec<String>>, songs_for: (u64, String, String, bool), fresh_songs: bool, fresh_queue: bool, fresh_settings: bool, fresh_home: bool, /** the note on Home shows all of its text */ note_open: bool, /** how far down Home is, and how high its card was */ home_at: (f32, f32), /** the card for going on, as it was last */ card: Option<Section>, /** nothing plays */ quiet: bool, /** the two songs that are asked about, those before them, and when they changed */ duel: (Vec<serde_json::Value>, Vec<serde_json::Value>, f64), /** Home was waiting for what it shows */ held: bool, /** what Home shows, and what it was worked out for */ home: (Option<(u64, u64, u64, Option<String>, bool, u64)>, Arc<Vec<Section>>), full: full::Full,
     /// how the grid lay last: how far down, the first album seen, how many in a row, how high a row; and that album when the list changed under it
     lay: (f32, usize, usize, f32), hold: Option<String>, pub wheel: Wheel, down: bool, noted: (bool, bool), copied: f64,
     menu: Option<Menu>, ask: Option<Ask>, sheet: Option<Sheet>, code_error: bool,
@@ -266,7 +266,7 @@ impl View {
         k.dress(ctx);
         ctx.set_zoom_factor(app.set.zoom);
         let photos = Photos::default();
-        View { toolbar: Default::default(), painter: Painter::inside(Kit::new(&app.set.palette), shared::kitchen(&photos, HEAD - 10.0)), photos, listed: Listed::default(), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
+        View { toolbar: Default::default(), painter: Painter::inside(Kit::new(&app.set.palette), shared::kitchen(&photos, HEAD - 10.0)), photos, listed: Listed::default(), visits: 0, k, note_open: false, home_at: (0.0, 0.0), card: None, quiet: true, duel: (Vec::new(), Vec::new(), -9.0), dressed: app.set.palette.clone(), palettes: Palette::all().into_iter().filter(|p| p.1.dark).collect(), words: String::new(), album: None, since: 0.0, list: Default::default(), made_for: (u64::MAX, String::new(), String::new(), false), of: 0, fresh_page: true, page: if places(&app.set.dock).first() == Some(&"home") { Page::Home } else { Page::Albums }, dock: Dock::default(), from: Page::Albums, songs: Default::default(), songs_for: (u64::MAX, String::new(), String::new(), false), fresh_songs: true, fresh_queue: true, fresh_settings: true, fresh_home: true, held: true, home: Default::default(), full: Default::default(), lay: (0.0, 0, 1, 1.0), hold: None, wheel: Wheel::default(), down: true, noted: (false, false), copied: -9.0, menu: None, ask: None, sheet: None, code_error: false, scrub: None, drag: None, drags: 0, shown: Sheet::Sound, on_sheet: false, via: "library", up: 0.0, folded: Default::default(), mover: None }
     }
     /// what is open, for tries by script
     pub fn open(&self) -> String { format!("page {:?}{}, open: {}", self.page, if self.album.is_some() && self.page == Page::Albums { " (one album)" } else { "" }, [(self.sheet == Some(Sheet::Sound), "sound"), (self.sheet == Some(Sheet::Queue), "queue"), (self.sheet == Some(Sheet::Dock), "pages"), (self.menu.as_ref().is_some_and(|m| !m.goo.closing()), "menu"), (self.full.open, "player")].iter().filter(|x| x.0).map(|x| x.1).collect::<Vec<_>>().join(" + ")) }
@@ -463,12 +463,13 @@ impl View {
     /// A cover with its name, on a card: the same wherever a thing is shown as a picture. `place`: where, since a thing can be on one page twice. `g`: how far it has come in.
     fn tile(&mut self, ui: &mut Ui, app: &mut App, place: &str, t: &Thing, home: Rect, g: f32, bare: bool) -> Response {
         let k = self.k.clone();
-        part(ui, home, ("tile", place, t.id), |ui| {
+        let r = Rect::from_center_size(home.center() + vec2(0.0, (1.0 - g) * 34.0), home.size() * (0.92 + 0.08 * g));
+        part(ui, r, ("tile", place, t.id), |ui| {
             ui.multiply_opacity((g * 1.4).min(1.0));
             let song = t.kind == "song";
             let q = kit::press(ui, home, Id::unique((t.kind, place, t.id)), &format!("{}{}, {}", if song { "Play " } else { "" }, t.title, t.sub));
             let s = kit::squeeze(ui, &q, 0.96);
-            let r = Rect::from_center_size(home.center(), home.size() * s);
+            let r = Rect::from_center_size(r.center(), r.size() * s);
             // in a shelf the cover is all there is; in a grid each stands on its card
             let (edge, inset, round) = if bare { (0.0, 0.0, k.l.card.min(14.0)) } else { (8.0, 14.0, k.l.card - 8.0) };
             if !bare { kit::card(ui.painter(), &k, r, k.l.card); }
@@ -498,9 +499,12 @@ impl View {
     /// Home: the sections the core has for it, each in the part of the page that the layout gives it.
     fn home_page(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
         let made = (app.version, app.pasts, app.which(), app.line.state.current_id.clone(), app.playing(), app.asked());
-        if self.home.0.as_ref() != Some(&made) { self.home = (Some(made), if app.ready { Arc::new(app.home()) } else { Arc::default() }); }
+        // what was heard comes a moment after the library, and much of Home hangs on it: drawn before, it would move when that came
+        let all_here = app.ready && app.heard_known();
+        if self.home.0.as_ref() != Some(&made) || self.held == all_here { self.home = (Some(made), if all_here { Arc::new(app.home()) } else { Arc::default() }); }
+        if std::mem::replace(&mut self.held, !all_here) && all_here { self.since = now; }
         let list = self.home.1.clone();
-        if !app.ready { let say = if app.status.is_empty() { "Opening your library…".into() } else { app.status.clone() }; return self.nothing(ui, all, &say); }
+        if !all_here { let say = if app.status.is_empty() { "Opening your library…".into() } else { app.status.clone() }; return self.nothing(ui, all, &say); }
         if let [s] = &list[..] && s.part == Piece::Blank { return self.nothing(ui, all, &s.title); }
         let ctx = ui.ctx().clone();
         // the card folds away when something plays, also when the page no longer has it
@@ -583,6 +587,7 @@ impl View {
                 if seen < 0.01 { continue; }
                 part(ui, own, ("home", s.id.name()), |ui| {
                     ui.multiply_opacity((g * 1.4).min(1.0) * seen * seen);
+                    let own = own.translate(vec2(0.0, (1.0 - g) * 34.0));
                     match s.part {
                         Piece::Resume => self.resume(ui, app, s, Rect::from_min_size(own.min, vec2(own.width(), hero)), big),
                         Piece::Duel => self.duel(ui, app, s, own, now),

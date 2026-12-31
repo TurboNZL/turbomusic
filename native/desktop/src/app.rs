@@ -352,6 +352,8 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     }
     /// The core's words for things: what stands under an album or a song.
     pub fn tells(&self) -> Shown<'_> { Shown { lib: &self.lib, out: &self.out, kept: &|_| false } }
+    /// Whether what was heard has been read. A library with nothing in it has nothing to read.
+    pub fn heard_known(&self) -> bool { self.past.known || self.lib.albums.is_empty() }
     /// What Home shows, as the core has it.
     pub fn home(&mut self) -> Vec<Section> {
         let plays = self.store.as_ref().map(|s| s.plays(300)).or_else(|| Store::open(&self.file).ok().map(|s| s.plays(300))).unwrap_or_default();
