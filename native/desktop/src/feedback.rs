@@ -9,7 +9,7 @@ use turbo_feedback::Feedback;
 pub struct Toolbar { fb: Option<Box<Feedback>>, sending: Option<Receiver<Result<(), String>>>, logged: bool }
 
 impl Toolbar {
-    pub fn draw(&mut self, ctx: &egui::Context, k: &Kit, app: &App, page: &str) {
+    pub fn draw(&mut self, ctx: &egui::Context, k: &Kit, app: &mut App, page: &str) {
         if !app.set.feedback { self.fb = None; self.sending = None; self.logged = false; return; }
         let keep = app.keep;
         let fb = self.fb.get_or_insert_with(|| Box::new(Feedback::new("TurboMusic", keep.then(|| folder("XDG_CONFIG_HOME", ".config").join("feedback.json")))));
@@ -23,6 +23,8 @@ impl Toolbar {
             }
         }
         fb.draw(ctx, k, page);
+        // thrown away with the toolbar's own button: its switch goes off with it
+        if fb.closed() { app.set.feedback = false; (self.fb, self.sending, self.logged) = (None, None, false); ctx.request_repaint(); return; }
         if let Some(out) = fb.take_outbox() {
             let (tell, hear) = channel();
             let (repo, token, ctx) = (app.set.feedback_repo.clone(), app.set.feedback_token.clone(), ctx.clone());
