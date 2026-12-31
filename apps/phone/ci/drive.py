@@ -176,6 +176,10 @@ check("the handle moves a song and opens nothing", not on_screen("Remove from th
 back()
 # the album's own head, clear of the search bar
 for _ in range(2): swipe((540, 700), (540, 1700), 400)
+# (a slow emulator can take a swipe's start for a held finger, which opens the row's menu)
+if on_screen("Keep offline"):
+    print("note a swipe opened a row's menu", flush=True); back()
+    for _ in range(2): swipe((540, 700), (540, 1700), 400)
 tap("Maren Holt", wait=3); shot("16-artist"); swipe((540, 1700), (540, 500)); shot("17-artist-below")
 for _ in range(4):
     if on_screen("Neon Season"): break
