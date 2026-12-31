@@ -182,6 +182,11 @@ for _ in range(4):
     swipe((540, 1500), (540, 1000), 900)
 # the songs clear of the player bar, and a queue that does not move on by itself meanwhile
 swipe((540, 1500), (540, 900), 900); adb("shell", "cmd", "media_session", "dispatch", "pause"); time.sleep(2)
+# a swipe does not always arrive on the slow emulator: on until the last of the three is above the bar
+for _ in range(5):
+    at = next((middle(n) for n in nodes() if "Signal Rooms" in says(n)), None)
+    if at and at[1] < 1900: break
+    swipe((540, 1500), (540, 1100), 900)
 hold(find("Neon Season", exact=False)); tap("Play next")
 hold(find("Quiet Summers")); tap("Play next")
 hold(find("Signal Rooms")); tap("Play last")
