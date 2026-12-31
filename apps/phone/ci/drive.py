@@ -190,7 +190,12 @@ for _ in range(5):
 hold(find("Neon Season", exact=False)); tap("Play next")
 hold(find("Quiet Summers")); tap("Play next")
 hold(find("Signal Rooms")); tap("Play last")
-tap("Queue", wait=3); shot("17-queue-lineups")
+tap("Queue", wait=3)
+# (the queue can still be on its way up)
+for _ in range(3):
+    if on_screen("LINEUP · FROM ARTIST:", exact=False): break
+    time.sleep(2)
+shot("17-queue-lineups")
 check("songs put at the front of the queue are one lineup from the artist", on_screen("LINEUP · FROM ARTIST:", exact=False))
 first = rows()[0]; check(f"and stand at its top, in sight: {first}", "Neon Season" in first or "Quiet Summers" in first)
 tap("LINEUP · FROM ALBUM:", exact=False); shot("17-queue-folded"); tap("LINEUP · FROM ALBUM:", exact=False); back()
@@ -222,7 +227,8 @@ tap("Search your music"); type_("harb"); shot("25-search"); back()
 shot("26-results")
 tap("Clear the search"); tap("Search your music"); type_("genre:in"); shot("27-suggestions"); tap("Indie", last=True, wait=3); back(); shot("28-filtered"); back()
 # Rank: the two songs Home asks about, laid on the sweep of a thumb
-def voted(): return sum(not r["deleted"] and bool(r["data"].get("winnerId")) for r in votes())
+# (/pushed holds every version of a record: the last one of each counts)
+def voted(): return sum(not r["deleted"] and bool(r["data"].get("winnerId")) for r in {r["id"]: r for r in votes()}.values())
 def thumb(words):
     tap("Settings", last=True, wait=3)
     if not on_screen("Look"): tap("Settings", last=True, wait=3)
