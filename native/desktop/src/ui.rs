@@ -22,14 +22,14 @@ use egui::{Align2, Color32, Context, CornerRadius, Id, Order, Pos2, Rect, Respon
 use std::sync::Arc;
 use turbomusic_client::net::Server;
 use turbomusic_client::home::Section;
-use turbomusic_client::menus::{self, Asked, Deed, Marks, MenuItem, Part as Piece, Shape};
+use turbomusic_client::menus::{self, Asked, Deed, Icon, Marks, MenuItem, Part as Piece, Shape};
 use turbomusic_client::parity::DESKTOP;
 use turbomusic_client::places::{self as chosen, place};
 use turbomusic_client::{pages, times};
 use turbomusic_core::queue::Source;
 
 #[derive(Clone)]
-pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool, /** mixed first */ bool), /** the switch in a list's menu */ Shuffle, Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), /** a song, from there on, */ Resume(String, f64) }
+pub enum Act { Open(String), Album(String, bool), Song(Arc<Vec<String>>, String, Source), /** the web app, at this page */ Web(String), /** the songs, what they come from, and whether at the front */ Queue(Vec<String>, Option<String>, bool, /** mixed first */ bool), /** the switch in a list's menu */ Shuffle, Thumb(String, bool), Remember(String, i32), Order(&'static str, /** whether it starts with the highest */ bool), Flip(bool), Preset(usize), Drop(Part, usize), /** a song, from there on, */ Resume(String, f64), /** what to do with another device */ Device(Deed, String) }
 /// What a line of a menu is besides a plain one. The switch and the counter leave the menu open, and it is asked for again after them.
 #[derive(Clone)]
 enum Look { Row, Switch(Arc<Topic>), Counter(Arc<Topic>, i64), Group(Vec<Item>) }
@@ -73,6 +73,8 @@ impl Topic {
             Deed::Keep | Deed::Drop | Deed::Info | Deed::Timing => return None,
             // only ever pressed on Home
             Deed::Vote | Deed::Another | Deed::Listen => return None,
+            // only in the menu of devices, which is made from the client's own description
+            Deed::PlayHere | Deed::SendThere | Deed::PlayBoth | Deed::Control | Deed::Disconnect | Deed::PauseThere => return None,
             // the player's own
             Deed::Previous | Deed::Toggle | Deed::Next | Deed::Seek | Deed::Volume | Deed::Face => return None,
         };
@@ -84,6 +86,17 @@ impl Topic {
         };
         Some(Item { label: m.label, icon: Some(ic::of(m.icon)), on: m.on, act, look })
     }
+}
+
+/// The menu of the other devices, from the client's description of them.
+fn devices_of(app: &App) -> Vec<Item> {
+    use turbomusic_client::{connect, player::Key};
+    let d = connect::devices(&app.lib, &app.connect);
+    let line = |k: &Key| item(&k.label, ic::of(k.icon), Act::Device(k.act.act, k.act.of["device"].as_str().unwrap_or("").to_owned()));
+    // the controlled one has its keys at the top, not in a group as well
+    let mut items: Vec<Item> = d.pause.iter().chain(&d.here).map(line).collect();
+    items.extend(d.rows.iter().filter(|r| !r.remote).map(|r| Item { label: r.name.clone(), icon: Some(ic::of(if r.playing { Icon::Volume2 } else { Icon::Smartphone })), on: false, act: Act::Device(Deed::Control, r.id.clone()), look: Look::Group(r.keys.iter().map(line).collect()) }));
+    items
 }
 
 /// What the lines of a menu were asked for in this picture.
@@ -232,7 +245,8 @@ fn rows(ui: &mut Ui, k: &Kit, items: &[Item], name: &'static str, left: f32, y: 
             }
             if q.clicked() {
                 // a finger cannot rest on a line: for it a press opens the group, for a mouse and the keyboard it does the first thing in it
-                if group && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Touch { .. }))) { told.open = Some((i, false)); } else { told.act = Some((it.act.clone(), it.again())); }
+                // a device's line has no deed of its own: a click shows what there is to do
+                if group && (matches!(it.act, Act::Device(..)) || ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Touch { .. })))) { told.open = Some((i, false)); } else { told.act = Some((it.act.clone(), it.again())); }
             }
         });
     }
@@ -328,6 +342,7 @@ impl View {
             ctx.data_mut(|d| d.insert_temp(Id::unique("dim"), glass.dim));
             self.top(&ctx, app, &mut glass, all);
             self.bar(&ctx, app, &mut glass, all, &heard, now);
+            self.elsewhere(&ctx, app, &mut glass, all);
             self.docked(&ctx, app, &mut glass, all);
             self.sheets(&ctx, app, &mut glass, all);
             glass.dim = 1.0;
@@ -402,6 +417,7 @@ impl View {
             Act::Album(id, mixed) => app.play_album(&id, None, mixed),
             Act::Song(list, id, source) => app.play_list(&list, Some(&id), source, false),
             Act::Queue(ids, from, first, mixed) => app.enqueue(&ids, from.as_deref(), first, mixed),
+            Act::Device(deed, id) => app.on_device(deed, &id),
             Act::Shuffle => app.set.shuffle = !app.set.shuffle,
             Act::Thumb(id, up) => app.thumb(&id, up),
             Act::Remember(id, by) => app.remember(&id, by),
@@ -496,7 +512,7 @@ impl View {
 
     /// Home: the sections the core has for it, each in the part of the page that the layout gives it.
     fn home_page(&mut self, ui: &mut Ui, app: &mut App, all: Rect, now: f64) {
-        let made = (app.version, app.pasts, app.which(), app.line.state.current_id.clone(), app.playing(), app.asked());
+        let made = (app.version, app.pasts, app.which(), app.shown_id(), app.playing(), app.asked());
         // what was heard comes a moment after the library, and much of Home hangs on it: drawn before, it would move when that came
         let all_here = app.ready && app.heard_known();
         if self.home.0.as_ref() != Some(&made) || self.held == all_here { self.home = (Some(made), if all_here { Arc::new(app.home()) } else { Arc::default() }); }
@@ -906,7 +922,7 @@ impl View {
     fn album_menu(&self, app: &App, id: &str) -> Vec<Item> { menu_of(app, Asked { kind: "album", id, page: ("album", id), buttons: true, ..Default::default() }, None, None) }
     fn describe(&mut self, app: &App, listing: &Listing) {
         let of = (app.version, app.marked, if listing.album.is_empty() { self.words.clone() } else { listing.album.clone() }, app.set.song_sort.clone(), app.set.song_down, self.visits);
-        let on = (app.line.state.current_id.clone(), app.playing(), self.listed.asked.clone(), app.set.shuffle);
+        let on = (app.shown_id(), app.playing(), self.listed.asked.clone(), app.set.shuffle);
         if self.listed.window.is_some() && self.listed.of == of && self.listed.on == on { return; }
         let lib = app.lib.clone();
         let album = lib.album(&listing.album);
@@ -947,7 +963,7 @@ impl View {
         for s in sent {
             ctx.request_repaint();
             match songs::heard(&s.act, &s.of) {
-                Some(songs::Deed::Play(id)) => if app.line.state.current_id.as_deref() == Some(id.as_str()) { app.toggle(); } else { app.play_list(&listing.ids, Some(&id), listing.source.clone(), false); },
+                Some(songs::Deed::Play(id)) => if app.shown_id().as_deref() == Some(id.as_str()) { app.toggle(); } else { app.play_list(&listing.ids, Some(&id), listing.source.clone(), false); },
                 Some(songs::Deed::Menu(id)) => self.listed.asked = Some(id),
                 Some(songs::Deed::Choose { id, path, by }) => { let items = self.song_menu(app, listing, &id); self.chose(ctx, app, items, id, path, by); }
                 None => match album::heard(&s.act, &s.of) {
@@ -980,7 +996,7 @@ impl View {
             let Some(t) = lib.track(id) else { continue };
             if !seen.intersects(row) { continue; }
             let has = app.can_play(id);
-            let now = app.line.state.current_id.as_deref() == Some(id);
+            let now = app.shown_id().as_deref() == Some(id);
             let q = kit::named(ui, row, Id::unique(("song", covers, rows.map(|_| &source.id), i, id)), &format!("{}{}, {}{}", if covers { String::new() } else { format!("{}. ", i + 1) }, t.title, t.artist_name, if has { "" } else { ", no sound file" }), Some(now), Sense::click());
             if q.gained_focus() { ui.scroll_to_rect(row.expand(90.0), None); }
             kit::glow(ui, &k, &q, row, k.l.card - 6.0);
@@ -1081,7 +1097,7 @@ impl View {
     /// The keyboard opens it too. Answers how far the slider has come out to its left.
     fn volume(&self, ui: &mut Ui, app: &mut App, k: &Kit, glass: &mut Glass, at: Pos2, size: f32) -> f32 {
         #[derive(Clone, Copy)] struct Hold { x: f32, from: f32, moved: bool }
-        let v = app.set.volume;
+        let v = app.loudness();
         let id = ui.scope_id().with("volume");
         let (hold_id, slider) = (id.with("hold"), id.with("slider"));
         let label = if v > 0.0 { "Mute" } else { "Unmute" };
@@ -1106,7 +1122,7 @@ impl View {
         let s = kit::squeeze(ui, &q, if pulled { 1.0 } else { 0.88 });
         let round = Rect::from_center_size(at, Vec2::splat(size * s));
         kit::glow(ui, k, &q, round, size / 2.0 * s);
-        let now = app.set.volume;
+        let now = app.loudness();
         let icon = if now == 0.0 { ic::MUTED } else if now < 0.5 { ic::QUIET } else { ic::VOLUME };
         ic::draw(ui.painter(), icon, Rect::from_center_size(at, Vec2::splat(size * 0.46 * s)), if pulled || q.hovered() { k.p.fg } else { blend(k.p.muted, k.p.fg, 0.35) });
         kit::ring(ui, k, &q, round, size / 2.0);
@@ -1130,6 +1146,20 @@ impl View {
         let got = layer(ctx, "dock", Order::Middle, r, |ui| self.dock.draw(ui, &k, glass, r, at, &tabs));
         if let Some(i) = got { self.go(ctx, app, dock[i]); }
         if std::mem::take(&mut self.dock.asked) { self.flip(ctx, Sheet::Dock); }
+    }
+    /// With nothing chosen here there is no player bar, so the way to another device's song is a button of its own.
+    fn elsewhere(&mut self, ctx: &Context, app: &mut App, glass: &mut Glass, all: Rect) {
+        if app.current().is_some() || app.connect.others().next().is_none() { return; }
+        let k = self.k.clone();
+        const SIDE: f32 = 52.0;
+        let half = (all.width() - EDGE * 2.0).min(130.0 * places(&app.set.dock).len() as f32) / 2.0;
+        let mut at = pos2(all.right() - EDGE - SIDE / 2.0, all.bottom() - EDGE - dock::HIGH / 2.0);
+        // in a narrow window it goes over the dock
+        if at.x - SIDE / 2.0 < all.center().x + half + 8.0 { at.y -= (dock::HIGH + SIDE) / 2.0 + 8.0; }
+        let r = Rect::from_center_size(at, Vec2::splat(SIDE));
+        glass.bar(&k, r, SIDE / 2.0);
+        let got = layer(ctx, "elsewhere", Order::Middle, r, |ui| kit::key(ui, &k, at, 42.0, ic::of(Icon::Cast), "Play on a device", false, true));
+        if got.clicked() { self.ask = Some(Ask { from: got.rect, worn: got.id, face: None, glass: false, title: "Play on a device".into(), items: devices_of(app), keyboard: got.has_focus(), sheet: false }); }
     }
     /// Which pages are in the dock, and their order.
     fn dock_sheet(&mut self, ui: &mut Ui, app: &mut App, at: Pos2, wide: f32) {
@@ -1200,7 +1230,7 @@ impl View {
     }
     fn mute(ctx: &Context, app: &mut App) {
         let was = Id::unique("loud before");
-        let v = app.set.volume;
+        let v = app.loudness();
         if v > 0.0 { ctx.data_mut(|d| d.insert_temp(was, v)); app.volume(0.0); } else { let b = ctx.data(|d| d.get_temp(was)).unwrap_or(0.7); app.volume(b); }
     }
 
@@ -1230,10 +1260,17 @@ impl View {
             let q = kit::press(ui, area, ui.scope_id().with("now"), &format!("Now playing: {}, {}. Open the player", t.title, t.artist_name));
             let x = pic.right() + 13.0;
             kit::text(ui.painter(), pos2(x, y - 10.0), Align2::LEFT_CENTER, &t.title, 15.0, 600.0, k.p.fg, area.right() - x);
-            kit::text(ui.painter(), pos2(x, y + 11.0), Align2::LEFT_CENTER, &t.artist_name, 13.0, 400.0, k.p.muted, area.right() - x);
+            let on = turbomusic_client::connect::playing_on(&app.connect);
+            kit::text(ui.painter(), pos2(x, y + 11.0), Align2::LEFT_CENTER, on.as_deref().unwrap_or(&t.artist_name), 13.0, if on.is_some() { 600.0 } else { 400.0 }, if on.is_some() { k.p.accent } else { k.p.muted }, area.right() - x);
             kit::ring(ui, &k, &q, area, 16.0);
             if q.clicked() { self.clear(ctx); self.full.show(q.has_focus().then_some(q.id)); ctx.request_repaint(); }
             self.context(ui, &q, &t.title, || menu_of(app, Asked { kind: "song", id: &t.id, buttons: true, marks: if block { Marks::None } else { Marks::All }, ..Default::default() }, None, None));
+            // over the press on the cover and title, so that the line has its own
+            if let Some(on) = &on {
+                let l = kit::press(ui, Rect::from_min_max(pos2(x, y + 1.0), pos2(area.right(), pic.bottom())), ui.scope_id().with("where"), &format!("{on}. Play on a device"));
+                kit::ring(ui, &k, &l, l.rect, 8.0);
+                if l.clicked() { self.ask = Some(Ask { from: l.rect, worn: l.id, face: None, glass: false, title: "Play on a device".into(), items: devices_of(app), keyboard: l.has_focus(), sheet: false }); }
+            }
             if block { self.rate(ui, app, &k, &t.id, pos2(r.left() + side + 12.0 + BLOCK / 2.0, y), 1.0, false); }
             // the right end
             let mut x = r.right() - 12.0 - 21.0;
@@ -1241,7 +1278,7 @@ impl View {
             x -= 44.0;
             if kit::key(ui, &k, pos2(x, y), 42.0, ic::QUEUE, "Queue", self.sheet == Some(Sheet::Queue), true).clicked() { self.flip(ctx, Sheet::Queue); }
             let line = if r.width() > 860.0 { 104.0 } else { 70.0 };
-            let v = app.set.volume;
+            let v = app.loudness();
             let end = x - 21.0 - 12.0;
             if let Some(s) = kit::slider(ui, &k, glass, Rect::from_min_max(pos2(end - line, y - 14.0), pos2(end, y + 14.0)), Id::unique("bar volume"), v, "Volume", &|v| format!("{:.0}%", v * 100.0), 0.05, false) { app.volume(s.value); }
             x = end - line - 12.0 - 18.0;
@@ -1258,13 +1295,13 @@ impl View {
             if kit::key(ui, &k, pos2(mid, up), 44.0, ic::of(toggle.icon), &toggle.label, true, false).clicked() { app.press(toggle); }
             if told_key(ui, &k, pos2(mid + 52.0, up), 40.0, &keys.next).clicked() { app.press(&keys.next); }
             let y = r.bottom() - 18.0;
-            let long = if app.over { 0.0 } else { h.length };
+            let long = if app.stopped() { 0.0 } else { h.length };
             // a moment after letting go the player still says the old place
             if self.scrub.is_some_and(|s| s.1 > 0.0 && (now - s.1 > 0.6 || (h.pos / long.max(0.1) - s.0 as f64).abs() < 0.01)) { self.scrub = None; }
             let at = self.scrub.map_or(if long > 0.0 { (h.pos / long) as f32 } else { 0.0 }, |s| s.0).clamp(0.0, 1.0);
             let t = Rect::from_min_max(pos2(mid - half + 54.0, y - 14.0), pos2(mid + half - 54.0, y + 14.0));
             kit::text(ui.painter(), pos2(t.left() - 18.0, y), Align2::RIGHT_CENTER, &clock(at as f64 * long), 12.0, 500.0, k.p.muted, 50.0);
-            kit::text(ui.painter(), pos2(t.right() + 18.0, y), Align2::LEFT_CENTER, &if h.loading && !app.over { "…".into() } else { clock(long) }, 12.0, 500.0, k.p.muted, 50.0);
+            kit::text(ui.painter(), pos2(t.right() + 18.0, y), Align2::LEFT_CENTER, &if h.loading && !app.stopped() { "…".into() } else { clock(long) }, 12.0, 500.0, k.p.muted, 50.0);
             ui.add_enabled_ui(long > 0.0, |ui| {
                 if let Some(s) = kit::slider(ui, &k, glass, t, Id::unique("seek"), at, d.seek.label, &|v| format!("{} of {}", clock(v as f64 * long), clock(long)), if long > 0.0 { (5.0 / long) as f32 } else { 0.05 }, false) {
                     if s.done { app.seek(s.value as f64 * long); self.scrub = Some((s.value, now)); } else { self.scrub = Some((s.value, 0.0)); }
@@ -1307,7 +1344,7 @@ impl View {
         let wide = 388f32.min(all.width() - EDGE * 2.0);
         let top = all.top() + EDGE + TOP + 8.0;
         let foot = all.bottom() - self.low() - 8.0;
-        let high = match what { Sheet::Sound => 268f32, Sheet::Queue => 560.0, Sheet::Dock => 74.0 + DESKTOP.places.len() as f32 * 50.0 }.min(foot - top);
+        let high = match what { Sheet::Sound => 324f32, Sheet::Queue => 560.0, Sheet::Dock => 74.0 + DESKTOP.places.len() as f32 * 50.0 }.min(foot - top);
         // the pages of the dock are chosen over the dock, the rest over the end of the player bar
         let x = if what == Sheet::Dock { all.center().x - wide / 2.0 } else { all.right() - EDGE - wide };
         let home = Rect::from_min_size(pos2(x, foot - high), vec2(wide, high));
@@ -1330,7 +1367,7 @@ impl View {
             } else {
                 // on a small window the rest is scrolled to
                 let body = Rect::from_min_max(pos2(r.left(), r.top() + 58.0), pos2(r.right(), r.bottom() - 6.0));
-                let need = 204.0;
+                let need = 260.0;
                 part(ui, body, "body", |ui| { ui.set_clip_rect(body); ScrollArea::vertical().id_salt("sheet").auto_shrink(false).show(ui, |ui| {
                     let (b, _) = ui.allocate_exact_size(vec2(body.width(), need), Sense::hover());
                     let r = Rect::from_min_size(b.min - vec2(0.0, 58.0), r.size());
@@ -1494,7 +1531,15 @@ impl View {
         if q.clicked() { self.ask = Some(Ask { from: q.rect, worn: q.id, face: None, glass: false, title: "Equaliser".into(), items: sound::PRESETS.iter().enumerate().map(|(i, p)| choice(p.label, set.on && now == Some(i), Act::Preset(i))).collect(), keyboard: q.has_focus(), sheet: true }); }
         let (more, _) = kit::button(ui, &k, pos2(r.left() + 20.0, r.top() + 120.0), "All sound settings", None, false);
         if more.clicked() { self.ask = None; self.shaping = true; }
-        let y = r.top() + 184.0;
+        // there is no other device without a server
+        if !app.connect.me.is_empty() {
+            let (other, _) = kit::button(ui, &k, pos2(r.left() + 20.0, r.top() + 176.0), "Play on a device", Some(ic::of(Icon::Cast)), false);
+            if other.clicked() {
+                let items = devices_of(app);
+                if items.is_empty() { app.say(turbomusic_client::connect::EMPTY); } else { self.ask = Some(Ask { from: other.rect, worn: other.id, face: None, glass: false, title: "Play on a device".into(), items, keyboard: other.has_focus(), sheet: true }); }
+            }
+        }
+        let y = r.top() + 240.0;
         kit::text(ui.painter(), pos2(r.left() + 24.0, y), Align2::LEFT_CENTER, "Crossfade", 15.0, 600.0, k.p.fg, 200.0);
         let sec = app.set.crossfade;
         let says = |v: f32| { let s = (v * 24.0).round() / 2.0; if s == 0.0 { "Off, songs follow without a gap".to_string() } else { format!("{s} s") } };

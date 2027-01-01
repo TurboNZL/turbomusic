@@ -55,6 +55,7 @@ val Icon.drawable: Int get() = when (this) {
     Icon.ThumbsUp -> R.drawable.ic_thumbs_up; Icon.ThumbsDown -> R.drawable.ic_thumbs_down; Icon.Plus -> R.drawable.ic_plus; Icon.Minus -> R.drawable.ic_minus; Icon.Info -> R.drawable.ic_info
     Icon.ExternalLink -> R.drawable.ic_external_link; Icon.X -> R.drawable.ic_x; Icon.Timer -> R.drawable.ic_timer; Icon.Brain -> R.drawable.ic_brain; Icon.RefreshCw -> R.drawable.ic_refresh_cw
     Icon.Pause -> R.drawable.ic_pause; Icon.SkipBack -> R.drawable.ic_skip_back; Icon.SkipForward -> R.drawable.ic_skip_forward; Icon.MicVocal -> R.drawable.ic_mic_vocal; Icon.Volume2 -> R.drawable.ic_volume_2; Icon.ChartColumn -> R.drawable.ic_chart_column
+    Icon.Cast -> R.drawable.ic_cast; Icon.Copy -> R.drawable.ic_copy; Icon.Smartphone -> R.drawable.ic_smartphone
 }
 
 /** Which marks have no buttons in sight and so are in the menu. */
@@ -90,6 +91,8 @@ fun menuOf(store: Store, i: Item, from: JSONObject? = null, queued: JSONObject? 
             Deed.Resume, Deed.Vote, Deed.Another, Deed.Listen -> {}
             // only in the player, which does it itself
             Deed.Previous, Deed.Toggle, Deed.Next, Deed.Seek, Deed.Volume, Deed.Face -> {}
+            // only in "Play on a device", which does them itself
+            Deed.PlayHere, Deed.SendThere, Deed.PlayBoth, Deed.Control, Deed.Disconnect, Deed.PauseThere -> {}
         } }
     }.orEmpty()
 }

@@ -159,11 +159,11 @@ Mostly drawing, because the core and the screens exist by now. Extra work: windo
 - **What comes along:** server, token, Cloudflare Access, colour, size, volume, crossfade, equaliser. Songs kept offline do not: the app says so on its first start. The old folder is never touched.
 - **The switch:** the owner said yes on 2026-12-27, for the .deb installs. `build.yml` builds the native app with every release (`turbomusic-native-<version>.deb`, list `native-deb-linux.yml` on the `updates` release), and the Electron app of that release offers it to the installs that may move. v2026.12.167 looked at `native-linux.yml`, AppImages too: that file is never published, so 167 first takes one more Electron update. To stop the moving, take `native-deb-linux.yml` off the `updates` release and the native job out of `build.yml`; the way back for one computer is installing an Electron .deb.
 - **Not explained:** the AppImage did not start by itself after the move once, in a run on 2026-12-26; the file had been replaced properly. It started every time in the 22 tries after that (the test had by then been changed to close Electron the way a person does). The cause was never found. The test keeps the app's messages (`TM_LOG`) and `TM_TRIES` says how often it tries. Until it is explained or shown to be rare, AppImage installs can be left on Electron.
-- **Plays (owner, 2026-12-26: "desktop app should save plays"):** the rules of the web app, in `native/client/src/plays.rs`, used by the phone too: one record for each time a song is left after a second or more, none for going back to the song before. While the server is away they wait on the computer. A song that was on when the app was closed or broke off is written at the next start. The desktop app has no Play on a device yet; when it gets it, handing a song over must not count it here and there.
+- **Plays (owner, 2026-12-26: "desktop app should save plays"):** the rules of the web app, in `native/client/src/plays.rs`, used by the phone too: one record for each time a song is left after a second or more, none for going back to the song before. While the server is away they wait on the computer. A song that was on when the app was closed or broke off is written at the next start. Play on a device is on the desktop (`client/src/connect.rs`, not yet on the phone): a song that is handed over is counted where it goes on, not here as well.
 - **Checked again as released (2026-12-27, turboui run 52106901491):** both apps under one number, the native app offered to the .deb only, its own update, the way back, and that an AppImage stays and still finds Electron's next update.
 - **Checked (2026-12-26, a fresh Ubuntu 24.04 machine without a graphics card, `native/desktop/ci/move.mjs`):** from the released v2026.12.166 as .deb, and as AppImage from a newer Electron build: the move, an own update, the way back, and that installs with a server inside or without any server stay. **Not checked:** a real desktop session with its password question, Wayland, a real graphics card, and an app that may not ask for more rights (NoNewPrivs).
 - **Way back:** the last Electron release stays downloadable and opens with everything it had.
-- **Not in it yet:** artists, eras, playlists and singles pages, Home, Rank, Stats, recaps, Discover, notes, editing, imports, offline songs, Play on a device, Discord, light mode and the other styles. Editing opens in the web app.
+- **Not in it yet:** artists, eras, playlists and singles pages, Home, Rank, Stats, recaps, Discover, notes, editing, imports, offline songs, Discord, light mode and the other styles. Editing opens in the web app.
 
 **Shared screens (2026-12-29).** A page is described once in `native/pages` with the engine's `screens` module and drawn by its painter (`native/egui-kit`, `native/egui-paint`, copies that are not edited here; `scripts/screens-gate.mjs` checks). The desktop's Settings was the first, then Tracks and the page of one album (a row's menu is described only when it is asked for). `native/try` draws it on its own, in a window or a browser.
 
@@ -376,7 +376,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-77 features. Phone: 0 used, 31 built, 11 partly, 32 missing. Desktop: 5 used, 10 built, 17 partly, 42 missing. Described by the core: 6, partly: 4, drawn by hand in each app: 36.
+77 features. Phone: 0 used, 31 built, 11 partly, 32 missing. Desktop: 5 used, 11 built, 17 partly, 41 missing. Described by the core: 6, partly: 4, drawn by hand in each app: 37.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
@@ -420,6 +420,12 @@ From the pages, settings and server routes in the code. **The build writes the c
 | What can be done: Seek | yes | yes |
 | What can be done: Volume | missing | yes |
 | What can be done: Face | yes | yes |
+| What can be done: PlayHere | missing | yes |
+| What can be done: SendThere | missing | yes |
+| What can be done: PlayBoth | missing | yes |
+| What can be done: Control | missing | yes |
+| What can be done: Disconnect | missing | yes |
+| What can be done: PauseThere | missing | yes |
 | In a menu: switch | missing | yes |
 | In a menu: counter | missing | yes |
 | In a menu: group | missing | yes |
@@ -462,7 +468,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Player: album | name | controls |
 | Player: artist | name | missing |
 | Player: lyrics timing | menu | missing |
-| Player: device | missing | missing |
+| Player: device | missing | sound sheet of the player bar |
 | Player: crossfade | missing | sound sheet of the player bar |
 | Player: equaliser | missing | sound sheet of the player bar |
 
@@ -508,7 +514,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Playing from search: only that song, or all results | 3.1 | by hand | built | partly | ☐ |
 | A new list replaces the waiting one or sets it aside | 3.1 | by hand | built | partly | ☐ |
 | Offline copies and storage limit | 3.1 | by hand | built | missing | ☐ |
-| Play on a device: pull, push, both, remote control | 3.3 | — | missing | missing | ☐ |
+| Play on a device: pull, push, both, remote control | 3.3 | by hand | missing | built | ☐ |
 | Spotify devices and Soloist | plugin | — | missing | missing | ☐ |
 | **Home** | | | | | |
 | Plays go into the listening history, also after being offline or a crash | 3.1 | by hand | built | **used** | ☐ |

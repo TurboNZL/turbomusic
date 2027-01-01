@@ -11,11 +11,11 @@ use turbomusic_core::library::Library;
 macro_rules! names { ($($(#[$m:meta])* $n:ident { $($v:ident)* })*) => { $($(#[$m])* #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)] pub enum $n { $($v),* } impl $n { pub const ALL: &'static [$n] = &[$($n::$v),*]; pub fn name(self) -> &'static str { match self { $($n::$v => stringify!($v)),* } } })* } }
 names! {
     /// Lucide's names.
-    Icon { House Library Disc3 Disc User Music Clock ListMusic ListOrdered Settings Play Shuffle ListEnd ListStart ArrowDownToLine Trash2 ThumbsUp ThumbsDown Plus Minus Info ExternalLink X Timer Brain RefreshCw Pause SkipBack SkipForward MicVocal Volume2 ChartColumn }
+    Icon { House Library Disc3 Disc User Music Clock ListMusic ListOrdered Settings Play Shuffle ListEnd ListStart ArrowDownToLine Trash2 ThumbsUp ThumbsDown Plus Minus Info ExternalLink X Timer Brain RefreshCw Pause SkipBack SkipForward MicVocal Volume2 ChartColumn Cast Copy Smartphone }
     /// `of` says to what. `Go`: `kind` and `id` of a page. `Web`: `path` of a page in the web app. `Resume`: the song `id` from `at` seconds on. `Play` of `kind` list: its `ids` under its `name`, from `first` on.
     /// `Vote`: of the songs `a` and `b`, `winner` is the better one, or neither is. `Another`: two other songs. `Listen`: a few seconds of the song `first`, and once more to stop them.
     /// The player's own come with a value: `Seek` in seconds, `Volume` from 0 to 1, `Face` with what stands in the cover's place, nothing for the cover.
-    Deed { Play Shuffle PlayLast PlayNext Keep Drop ThumbUp ThumbDown Remember Forget Go Info Web Unqueue Timing Resume Vote Another Listen Previous Toggle Next Seek Volume Face }
+    Deed { Play Shuffle PlayLast PlayNext Keep Drop ThumbUp ThumbDown Remember Forget Go Info Web Unqueue Timing Resume Vote Another Listen Previous Toggle Next Seek Volume Face PlayHere SendThere PlayBoth Control Disconnect PauseThere }
     /// What a line of a menu can be besides a plain one. `Switch`: it turns something on or off and the menu stays; `Counter`: a number with less and more beside it;
     /// `Group`: more lines in a menu beside it, and pressing the line itself does the first of them.
     Shape { Switch Counter Group }

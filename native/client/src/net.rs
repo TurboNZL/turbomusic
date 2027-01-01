@@ -75,6 +75,20 @@ impl Client {
         let v: Value = serde_json::from_reader(a.body_mut().as_reader().take(1 << 20)).map_err(|_| "the server's answer cannot be read".to_string())?;
         if v["cursor"].is_u64() { Ok(()) } else { Err("the server did not take the changes".into()) }
     }
+    /// Says this device is there, and brings what the others do (connect.rs). It ends when the connection does.
+    pub fn connect_stream(&self, device: &str, name: &str, kind: &str) -> Result<impl Read + use<>, String> {
+        let r = self.get(&format!("/api/connect/stream?device={}&name={}&kind={}", encoded(device), encoded(name), encoded(kind)), None)?;
+        if !r.headers().get("content-type").is_some_and(|t| t.to_str().is_ok_and(|t| t.starts_with("text/event-stream"))) { return Err("the server's answer cannot be read".into()); }
+        Ok(r.into_body().into_reader())
+    }
+    fn post(&self, path: &str, body: &Value) -> Result<(), String> {
+        let mut r = self.agent.post(format!("{}{path}", self.server.url)).header("Content-Type", "application/json");
+        for (k, v) in self.server.headers() { r = r.header(k, v); }
+        r.send(body.to_string()).map(|_| ()).map_err(why)
+    }
+    /// What this device is doing. `state`: null while it plays nothing.
+    pub fn connect_state(&self, device: &str, name: &str, state: &Value) -> Result<(), String> { self.post("/api/connect/state", &json!({ "device": device, "name": name, "state": state })) }
+    pub fn connect_command(&self, from: &str, to: &str, command: &crate::connect::Command) -> Result<(), String> { self.post("/api/connect/command", &json!({ "from": from, "to": to, "command": command })) }
     /// A page of records after `since`.
     pub fn pull(&self, since: u64, most: usize) -> Result<Value, String> {
         let mut r = self.get(&format!("/api/sync/pull?since={since}&limit={most}"), None)?;

@@ -42,7 +42,7 @@ pub struct Faces { pub options: Vec<Face>, pub act: Act }
 pub struct Player { pub song: Song, pub seek: Seek, pub transport: Transport, pub thumbs: Thumbs, #[serde(skip_serializing_if = "Option::is_none")] pub volume: Option<Volume>, pub faces: Faces }
 
 fn act(act: Deed, of: Value) -> Act { Act { act, of } }
-fn key(icon: Icon, label: &str, deed: Deed, of: Value) -> Key { Key { icon, label: label.into(), act: act(deed, of), enabled: true, on: false } }
+pub(crate) fn key(icon: Icon, label: &str, deed: Deed, of: Value) -> Key { Key { icon, label: label.into(), act: act(deed, of), enabled: true, on: false } }
 
 /// The same three keys in the player and in the bar.
 pub fn transport() -> Transport {

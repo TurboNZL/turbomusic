@@ -174,11 +174,11 @@ impl View {
             ui.interact(title, Id::unique("song here"), Sense::hover()).widget_info(|| egui::WidgetInfo::labeled(Role::Label, true, format!("{}, {}{}{note}", t.title, t.artist_name, if note.is_empty() { "" } else { ". " })));
             let p = ui.painter();
             kit::text(p, pos2(title.left(), title.top() + 11.0 * big), Align2::LEFT_CENTER, &t.title, 17.0 * big, 650.0, k.p.fg, title.width());
-            let from = t.album_title.as_deref().filter(|a| *a != t.title).map_or(t.artist_name.clone(), |a| format!("{} — {a}", t.artist_name));
+            let from = turbomusic_client::connect::playing_on(&app.connect).unwrap_or_else(|| t.album_title.as_deref().filter(|a| *a != t.title).map_or(t.artist_name.clone(), |a| format!("{} — {a}", t.artist_name)));
             kit::text(p, pos2(title.left(), title.top() + 33.0 * big), Align2::LEFT_CENTER, &from, 14.5 * big, 450.0, k.p.muted, title.width());
             if !note.is_empty() { kit::text(p, pos2(all.center().x, all.bottom() - EDGE - 22.0), Align2::CENTER_CENTER, note, 13.5, 500.0, k.p.muted, w - 240.0); }
 
-            let song = if app.over { 0.0 } else { h.length };
+            let song = if app.stopped() { 0.0 } else { h.length };
             if self.scrub.is_some_and(|s| s.1 > 0.0 && (now - s.1 > 0.6 || (h.pos / song.max(0.1) - s.0 as f64).abs() < 0.01)) { self.scrub = None; }
             let at = self.scrub.map_or(if song > 0.0 { (h.pos / song) as f32 } else { 0.0 }, |s| s.0).clamp(0.0, 1.0);
             let bar = Rect::from_center_size(line, vec2(long, 22.0));
@@ -189,12 +189,12 @@ impl View {
             });
             let p = ui.painter();
             kit::text(p, pos2(bar.left(), line.y + 17.0 * big), Align2::LEFT_CENTER, &clock(at as f64 * song), 12.0 * big, 500.0, k.p.muted, 90.0);
-            kit::text(p, pos2(bar.right(), line.y + 17.0 * big), Align2::RIGHT_CENTER, &if h.loading && !app.over { "…".into() } else { format!("−{}", clock((1.0 - at as f64) * song)) }, 12.0 * big, 500.0, k.p.muted, 90.0);
+            kit::text(p, pos2(bar.right(), line.y + 17.0 * big), Align2::RIGHT_CENTER, &if h.loading && !app.stopped() { "…".into() } else { format!("−{}", clock((1.0 - at as f64) * song)) }, 12.0 * big, 500.0, k.p.muted, 90.0);
 
             let y = line.y + 56.0 * big;
             let bare = |ui: &Ui, x: f32, size: f32, icon: &'static str, label: &str, strong: bool| { let mut k = k.clone(); if strong { k.p.muted = k.p.fg; } kit::key(ui, &k, pos2(line.x + x, y), size * big, icon, label, false, true) };
             let end = (long / 2.0 - 18.0).min(150.0 * big);
-            if app.line.state.active.len() > 1 && bare(ui, -end, 42.0, ic::SHUFFLE, "Shuffle the rest of this lineup", false).clicked() { let n = app.line.state.active.len(); app.mix(Part::List, 0, n); self.drags += 1; }
+            if app.rest() > 1 && bare(ui, -end, 42.0, ic::SHUFFLE, "Shuffle the rest of this lineup", false).clicked() { let n = app.rest(); app.mix(Part::List, 0, n); self.drags += 1; }
             let keys = &d.transport;
             for (x, size, key) in [(-66.0 * big, 52.0, &keys.back), (0.0, 64.0, if app.playing() { &keys.toggle.pause } else { &keys.toggle.play }), (66.0 * big, 52.0, &keys.next)] {
                 if bare(ui, x, size, ic::of(key.icon), &key.label, true).clicked() { app.press(key); }
@@ -244,7 +244,7 @@ impl View {
         // where a line stands when it is sung
         let (hold, fade) = if two { (r.top() + r.height() * 0.33, [r.top() + 40.0, r.top() + 120.0, r.bottom() - 130.0, r.bottom() - 56.0]) } else { (r.top() + r.height() * 0.25, [r.top() + 4.0, r.top() + 34.0, r.bottom() - 60.0, r.bottom() - 6.0]) };
         let hold = if lines.is_some() { hold } else { fade[1] + 6.0 };
-        let at = lines.and_then(|l| lyrics::now(l, if app.over { 0.0 } else { h.pos } + lyrics::EARLY));
+        let at = lines.and_then(|l| lyrics::now(l, if app.stopped() { 0.0 } else { h.pos } + lyrics::EARLY));
         // the next line lights up on time, not at the next of the four pictures a second
         if let (Some(l), true) = (lines, app.playing()) && let Some(n) = l.get(at.map_or(0, |i| i + 1)) { ctx.request_repaint_after_secs(((n.at - lyrics::EARLY - h.pos).max(0.0) + 0.004) as f32); }
 

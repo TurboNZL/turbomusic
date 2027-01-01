@@ -1,5 +1,6 @@
 //! What every native TurboMusic app does besides drawing. The rules are in `turbomusic-core`; this crate holds what they need around them: a place to
 //! keep the library, the connection to its home, the queue as it plays, lyrics, offline copies, and what each page shows. It came out of the egui trial.
+pub mod connect;
 pub mod follow;
 pub mod home;
 pub mod layout;

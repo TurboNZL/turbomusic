@@ -24,20 +24,20 @@ impl Media {
         // the panel counts by itself: it only has to hear of jumps
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
         let base = if app.playing() { ((now - h.pos) / 1.5).round() as i64 } else { (h.pos * 2.0) as i64 };
-        let told = (t.id.clone(), app.playing(), app.over, long, base);
+        let told = (t.id.clone(), app.playing(), app.stopped(), long, base);
         let same = self.told.as_ref().is_some_and(|o| (&o.0, o.1, o.2, o.3) == (&told.0, told.1, told.2, told.3) && (o.4 - told.4).abs() <= 1);
         if !same {
             let at = Some(MediaPosition(Duration::from_secs_f64(h.pos.max(0.0))));
-            let _ = self.controls.set_playback(if app.over { MediaPlayback::Stopped } else if app.playing() { MediaPlayback::Playing { progress: at } } else { MediaPlayback::Paused { progress: at } });
+            let _ = self.controls.set_playback(if app.stopped() { MediaPlayback::Stopped } else if app.playing() { MediaPlayback::Playing { progress: at } } else { MediaPlayback::Paused { progress: at } });
             self.told = Some(told);
         }
         #[cfg(target_os = "linux")]
-        if self.volume != app.set.volume { self.volume = app.set.volume; let _ = self.controls.set_volume(self.volume as f64); }
+        if self.volume != app.loudness() { self.volume = app.loudness(); let _ = self.controls.set_volume(self.volume as f64); }
     }
 }
 /// Answers true when the window should come to the front, None when the app should close.
 pub fn obey(app: &mut App, e: Ev) -> Option<bool> {
-    let by = |app: &mut App, d: SeekDirection, s: f64| { let p = app.player.heard().pos; app.seek(if d == SeekDirection::Forward { p + s } else { p - s }); };
+    let by = |app: &mut App, d: SeekDirection, s: f64| { let p = app.position(); app.seek(if d == SeekDirection::Forward { p + s } else { p - s }); };
     match e {
         Ev::Play => if !app.playing() { app.toggle() },
         Ev::Pause | Ev::Stop => if app.playing() { app.toggle() },

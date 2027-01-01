@@ -9,6 +9,7 @@ use crate::{demo, NAME};
 use turbomusic_client::follow::{self, News, Reins};
 use turbomusic_client::lyrics::{self, Book, Words};
 use turbomusic_client::menus::Deed;
+use turbomusic_client::connect::{Command, Connect, Snapshot, Then};
 use turbomusic_client::player as described;
 use turbomusic_client::marks::{self, Mark, Marks, Undone};
 use turbomusic_client::question::Question;
@@ -95,6 +96,8 @@ pub struct App {
     pub player: Player, playing: u64, next: Option<Next>, /** the player could not get `next`: it is tried again when its turn comes */ later: bool, keys: u64, began: bool, pub over: bool, /** how far the song that plays has come; it goes on there after the server was away */ at: f64,
     /** this time the song is played, for the history */ play: Option<Play>, /** when it was last noted, and whether it was paused then */ noted: (f64, bool), /** plays the disk would not take yet */ unwritten: Vec<Record>,
     pub covers: Covers, pub updates: Updates, told: bool, client: Option<Client>,
+    /// the other devices that use this server
+    pub connect: Connect, turned: u64,
     of: u64, tx: Sender<(u64, News)>, rx: Receiver<(u64, News)>, wake: Wake,
     book: Book, dice: u64,
     /// goes up whenever the library changes
@@ -121,7 +124,7 @@ impl App {
         player.sound(set.sound);
         let covers = Covers::new(ctx, folder("XDG_CACHE_HOME", ".cache").join("covers"));
         let dice = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
-        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, marked: 0, past: Past::default(), pasts: 0, question: Question::default(), taste: None, play: None, noted: (0.0, false), unwritten: Vec::new() };
+        let mut me = App { lib: Arc::new(Library::build(Tables::default())), out: Out::default(), rules: Vec::new(), ready: false, status: String::new(), reading: false, notice: None, saved: set.clone(), set, dirty_since: None, keep, line: Lineup::default(), seen: None, marks: Marks::default(), link: Arc::default(), store: None, file: PathBuf::new(), keeps, device, waiting: 0, player, playing: 0, next: None, later: false, keys: 0, began: false, over: true, at: 0.0, covers, updates, told: false, client: None, connect: Connect::default(), turned: 0, of: 0, tx, rx, book: Book::new(wake.clone()), wake, dice, version: 0, marked: 0, past: Past::default(), pasts: 0, question: Question::default(), taste: None, play: None, noted: (0.0, false), unwritten: Vec::new() };
         me.connect(me.set.server.clone());
         // what was taken over is ours from now on
         if keep && !Settings::file().exists() { me.set.write(); }
@@ -143,6 +146,8 @@ impl App {
         self.question = Question::default();
         self.hush();
         self.client = server.clone().map(Client::new);
+        self.connect = match &self.client { Some(c) if self.keep => Connect::start(c.clone(), &self.device, &computer(), "electron", self.wake.clone()), _ => Connect::default() };
+        self.turned = 0;
         self.covers.client(self.client.clone());
         self.book.clear();
         (self.status, self.reading) = (String::new(), false);
@@ -308,7 +313,8 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         if self.notice.as_ref().is_some_and(|n| now - n.1 > 6.0) { self.notice = None; }
         if let (false, update::State::Ready(v)) = (self.told, self.updates.state()) { self.told = true; self.say(format!("TurboMusic {v} is ready: see Settings")); }
         self.keep_settings(now);
-        h
+        self.devices();
+        match self.connect.there(wall()) { Some(s) => Heard { key: u64::MAX, pos: s.position, length: s.duration, loading: false }, None => self.player.heard() }
     }
     /// Settings are written a moment after the last change, not at every step of a slider.
     fn keep_settings(&mut self, now: f64) {
@@ -325,24 +331,104 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         match ok { Ok(mut c) => { let _ = std::thread::Builder::new().name("browser".into()).spawn(move || c.wait()); } Err(_) => self.say("There is no browser to open it with") }
     }
     pub fn title(&self) -> String { self.current().map_or(String::new(), |t| t.title.clone()) }
-    pub fn current(&self) -> Option<&turbomusic_core::library::Track> { self.lib.track(self.line.state.current_id.as_deref()?) }
+    pub fn current(&self) -> Option<&turbomusic_core::library::Track> { self.lib.track(&self.shown_id()?) }
     /// The words of the song that plays, asked for when they are not here. None: on their way.
     pub fn words(&mut self, now: f64, h: &Heard) -> Option<Arc<Words>> {
         let lib = self.lib.clone();
-        let t = lib.track(self.line.state.current_id.as_deref()?)?;
+        let t = lib.track(&self.shown_id()?)?;
         if self.client.is_none() { let w = demo::words(&t.id); if self.book.get(&t.id, now, || None).is_none() { self.book.put(&t.id, w, now); } }
         let client = self.client.clone();
         // the length helps to find the right recording: it is known a moment after the song starts
-        let known = self.over || h.length > 0.0 && h.key == self.playing;
-        self.book.get(&t.id, now, || known.then_some(client).flatten().map(|c| (c, lyrics::Song { id: t.id.clone(), artist: t.leads.first().map_or(t.artist_name.clone(), |l| l.name.clone()), title: t.title.clone(), album: t.album_title.clone(), seconds: if self.over { 0.0 } else { h.length } })))
+        let stopped = self.stopped();
+        let known = stopped || h.length > 0.0 && (h.key == self.playing || self.connect.remote.is_some());
+        self.book.get(&t.id, now, || known.then_some(client).flatten().map(|c| (c, lyrics::Song { id: t.id.clone(), artist: t.leads.first().map_or(t.artist_name.clone(), |l| l.name.clone()), title: t.title.clone(), album: t.album_title.clone(), seconds: if stopped { 0.0 } else { h.length } })))
     }
-    pub fn playing(&self) -> bool { !self.over && !self.player.paused() }
+    pub fn playing(&self) -> bool { if self.connect.remote.is_some() { self.connect.there(wall()).is_some_and(|s| s.playing) } else { self.plays_here() } }
+    fn plays_here(&self) -> bool { !self.over && !self.player.paused() }
+    /// Nothing is on: there is no place in a song to show.
+    pub fn stopped(&self) -> bool { self.connect.remote.is_none() && self.over }
+    /// The song the player shows: the one on here, or on the device this one is the remote of.
+    pub fn shown_id(&self) -> Option<String> { if self.connect.remote.is_some() { self.connect.there(wall())?.track_id } else { self.line.state.current_id.clone() } }
+    pub fn position(&self) -> f64 { if self.connect.remote.is_some() { self.connect.there(wall()).map_or(0.0, |s| s.position) } else { self.player.heard().pos } }
+    /// How many songs are left of the list that plays.
+    pub fn rest(&self) -> usize { if self.connect.remote.is_some() { self.connect.there(wall()).map_or(0, |s| s.queue.active.len()) } else { self.line.state.active.len() } }
+    /// How loud it is where the sound is.
+    pub fn loudness(&self) -> f32 { if self.connect.remote.is_some() { self.connect.there(wall()).map_or(self.set.volume, |s| s.volume as f32) } else { self.set.volume } }
+
+    // ---- playing on another device (`connect.rs` in the client has the rules)
+    fn here(&self) -> Option<Snapshot> { self.line.state.current_id.as_ref()?; Some(Snapshot::of(&self.line, &self.lib, self.plays_here(), self.set.volume as f64, self.at, self.player.heard().length)) }
+    /// While another device is controlled, a change to the queue is made to what that one plays and handed back to it. `change` answers whether it plays
+    /// after it and from where, None when nothing changed. False: this is no remote.
+    fn over_there(&mut self, change: impl FnOnce(&mut Lineup, bool) -> Option<(bool, f64)>) -> bool {
+        if self.connect.remote.is_none() { return false; }
+        let now = wall();
+        let there = self.connect.there(now);
+        let (playing, volume) = there.as_ref().map_or((false, self.set.volume as f64), |s| (s.playing, s.volume));
+        let mut line = there.map_or_else(Lineup::default, |s| s.lineup());
+        if let Some((playing, at)) = change(&mut line, playing) {
+            let snapshot = Box::new(Snapshot::of(&line, &self.lib, playing, volume, at, 0.0));
+            self.connect.tell(Command::Transfer { snapshot }, now);
+            self.seen = None;
+        }
+        true
+    }
+    /// Goes on here with what another device had.
+    fn restore(&mut self, s: Snapshot) {
+        self.left(true);
+        self.line = s.lineup();
+        self.volume_here(s.volume as f32);
+        (self.seen, self.next) = (None, None);
+        let Some(id) = self.line.state.current_id.clone() else { self.player.stop(); (self.over, self.at) = (true, 0.0); return };
+        if !self.can_play(&id) { self.player.stop(); self.over = true; return self.say("There is no sound file for this"); }
+        self.begin_at(&id, s.position);
+        if !s.playing { self.player.pause(true); }
+    }
+    /// A line of the menu of devices.
+    pub fn on_device(&mut self, deed: Deed, id: &str) {
+        let here = self.here();
+        match self.connect.press(deed, id, here, wall()) {
+            Then::Pause => {
+                self.player.pause(true);
+                // a song that was handed over is counted where it goes on, not here as well
+                if deed == Deed::SendThere && self.play.take().is_some() && self.client.is_some() && self.unwritten.is_empty() { plays::forget(&self.file); }
+            }
+            Then::Restore(s) => self.restore(*s),
+            Then::Nothing => {}
+        }
+        self.seen = None;
+    }
+    /// Does what another device asks for, and tells the others what happens here.
+    fn devices(&mut self) {
+        let orders = self.connect.poll(wall());
+        if !orders.is_empty() {
+            // meant for this device, also while it controls another one
+            let remote = self.connect.remote.take();
+            for c in orders {
+                match c {
+                    Command::Play => if !self.plays_here() { self.toggle() },
+                    Command::Pause => if self.plays_here() { self.toggle() },
+                    Command::Toggle => self.toggle(),
+                    Command::Next => self.skip(),
+                    Command::Prev => self.back(),
+                    Command::Seek { time } => self.seek(time),
+                    Command::Volume { value } => self.volume(value.clamp(0.0, 1.0) as f32),
+                    Command::Enqueue { track, at, label } => self.enqueue(&[track], label.as_deref(), at == "next", false),
+                    Command::Transfer { snapshot } => self.restore(*snapshot),
+                    Command::Report => self.connect.again(),
+                }
+            }
+            self.connect.remote = remote;
+        }
+        if self.turned != self.connect.turn { (self.turned, self.seen) = (self.connect.turn, None); }
+        if self.connect.live { let here = self.here(); self.connect.report(wall(), here.as_ref()); }
+    }
 
     // ---- what the buttons do
     pub fn play_list(&mut self, list: &[String], at: Option<&str>, source: Source, shuffled: bool) {
         let (lib, rules) = (self.lib.clone(), self.rules.clone());
         let mut dice = self.dice;
         let mut chance = || roll(&mut dice);
+        if self.over_there(|line, _| line.play(&lib, &rules, list, at, source.clone(), false, if shuffled { Some(&mut chance) } else { None }).then_some((true, 0.0))) { self.dice = dice; return; }
         let ok = self.line.play(&lib, &rules, list, at, source, false, if shuffled { Some(&mut chance) } else { None });
         self.dice = dice;
         if !ok { return self.say("None of these songs has a sound file"); }
@@ -374,7 +460,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         self.hush();
         if again { return; }
         let Some(song) = self.song(id) else { return };
-        if self.playing() { self.player.pause(true); }
+        if self.plays_here() { self.player.pause(true); }
         let w = self.wake.clone();
         let player = Player::new(move || w());
         player.volume(loud(self.set.volume));
@@ -388,7 +474,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     pub fn trying(&self) -> Option<(&str, Option<f32>)> { self.taste.as_ref().map(|t| (t.id.as_str(), t.from.map(|f| (((t.to - f) / TASTE) as f32).clamp(0.0, 1.0)))) }
     fn tasted(&mut self) {
         // the music goes on: then this stops
-        if self.playing() { return self.hush(); }
+        if self.plays_here() { return self.hush(); }
         let Some(t) = &mut self.taste else { return };
         let (h, wrong) = (t.player.heard(), !t.player.failures().is_empty());
         if h.key == t.key { t.from.get_or_insert(h.pos); t.to = h.pos; }
@@ -402,7 +488,9 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         let Some(t) = lib.track(id) else { return };
         let (kind, of) = t.album_id.as_deref().map_or(("song", id), |a| ("album", a));
         let ids = lib.album(of).filter(|_| kind == "album").map_or_else(|| vec![id.to_owned()], |a| a.track_ids.clone());
-        if !self.line.play(&lib, &rules, &ids, Some(id), pages::source_of(&lib, kind, of, None), false, None) { return self.say("There is no sound file for this"); }
+        let source = pages::source_of(&lib, kind, of, None);
+        if self.over_there(|line, _| line.play(&lib, &rules, &ids, Some(id), source.clone(), false, None).then_some((true, at))) { return; }
+        if !self.line.play(&lib, &rules, &ids, Some(id), source, false, None) { return self.say("There is no sound file for this"); }
         self.left(true);
         self.begin_at(id, at);
     }
@@ -415,17 +503,29 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         self.dice = dice;
         let ids = other.as_deref().unwrap_or(ids);
         if !ids.iter().any(|i| self.can_play(i)) { return self.say("There is no sound file for this"); }
+        if self.connect.remote.is_some() {
+            let now = wall();
+            // each goes to the front of the queue there, so the last goes first
+            let mut order: Vec<&String> = ids.iter().filter(|i| self.can_play(i)).collect();
+            if first { order.reverse(); }
+            for id in order { self.connect.tell(Command::Enqueue { track: id.clone(), at: if first { "next" } else { "last" }.into(), label: from.map(str::to_owned) }, now); }
+            return self.say(format!("{} on {}", if first { "Plays next" } else { "Plays last" }, self.connect.there_name().unwrap_or("the other device")));
+        }
         let (lib, rules) = (self.lib.clone(), self.rules.clone());
         let woke = if first { self.line.next(&lib, &rules, ids, from) } else { self.line.last(&lib, &rules, ids, from) };
         if woke { if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } } else { self.say(if first { "Plays next" } else { "Plays last" }); self.prepare(); }
     }
     pub fn toggle(&mut self) {
+        if self.connect.tell(Command::Toggle, wall()) { return; }
+        // it was handed over and taken up again: a new play from here on
+        if !self.over && self.play.is_none() { self.play = self.line.state.current_id.as_deref().map(|id| Play::new(id, &self.line.source)); }
         if self.over { let at = std::mem::take(&mut self.at); if let Some(id) = self.line.state.current_id.clone() { self.begin_at(&id, at); } return; }
         let p = !self.player.paused();
         self.player.pause(p);
     }
     /// Next: at once, without the fade.
     pub fn skip(&mut self) {
+        if self.connect.tell(Command::Next, wall()) { return; }
         self.left(true);
         let Some(n) = self.next.take() else { self.player.stop(); (self.over, self.at) = (true, 0.0); return };
         let id = n.state.current_id.clone();
@@ -435,6 +535,7 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         if let Some(id) = id { self.begin(&id); }
     }
     pub fn back(&mut self) {
+        if self.connect.tell(Command::Prev, wall()) { return; }
         if !self.over && self.player.heard().pos > 3.0 { return self.player.seek(0.0); }
         let kind = self.line.source.kind.clone();
         match queue::back(&self.line.state, &self.line.history, &self.rules, Some(&kind)) { Some((s, h)) => { (self.line.state, self.line.history) = (s, h); if let Some(id) = self.line.state.current_id.clone() { self.begin(&id); } } None => if !self.over && self.player.heard().pos >= 1.0 { self.player.seek(0.0); } else { self.close_queue(); } }
@@ -445,19 +546,23 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
         if self.client.is_some() && self.unwritten.is_empty() { plays::forget(&self.file); }
         (self.play, self.line, self.seen, self.next, self.playing, self.over) = (None, Lineup::default(), None, None, 0, true);
     }
-    pub fn seek(&mut self, at: f64) { if !self.over { self.player.seek(at.max(0.0)); } }
-    pub fn volume(&mut self, v: f32) { self.set.volume = v; self.player.volume(loud(v)); if let Some(t) = &self.taste { t.player.volume(loud(v)); } }
+    pub fn seek(&mut self, at: f64) { if self.connect.tell(Command::Seek { time: at.max(0.0) }, wall()) { return; } if !self.over { self.player.seek(at.max(0.0)); } }
+    pub fn volume(&mut self, v: f32) { if !self.connect.tell(Command::Volume { value: v as f64 }, wall()) { self.volume_here(v); } }
+    fn volume_here(&mut self, v: f32) { self.set.volume = v; self.player.volume(loud(v)); if let Some(t) = &self.taste { t.player.volume(loud(v)); } }
     pub fn sound(&mut self, s: Sound) { self.set.sound = s; self.player.sound(s); }
     pub fn crossfade(&mut self, s: f64) { self.set.crossfade = s; self.prepare(); }
 
     // ---- the queue
     /// Every lineup, in the order they play.
-    pub fn lineups(&mut self) -> Arc<Vec<lineups::Lineup>> { let (line, lib) = (&self.line, &self.lib); self.seen.get_or_insert_with(|| Arc::new(line.lineups(lib))).clone() }
+    pub fn lineups(&mut self) -> Arc<Vec<lineups::Lineup>> {
+        let (line, lib, connect) = (&self.line, &self.lib, &self.connect);
+        self.seen.get_or_insert_with(|| Arc::new(match connect.remote { Some(_) => connect.there(wall()).map(|s| s.lineup().lineups(lib)).unwrap_or_default(), None => line.lineups(lib) })).clone()
+    }
     /// `to` counts without the song itself.
-    pub fn shift(&mut self, from: (Part, usize), to: (Part, usize)) { let lib = self.lib.clone(); self.line.shift(&lib, from, to); self.prepare(); }
-    pub fn clear(&mut self, p: Part, from: usize, count: usize) { self.line.clear(p, from, count); self.prepare(); }
-    pub fn jump(&mut self, p: Part, i: usize) { let rules = self.rules.clone(); if self.line.jump(&rules, p, i) && let Some(id) = self.line.state.current_id.clone() { self.left(true); self.begin(&id); } }
-    pub fn mix(&mut self, p: Part, from: usize, count: usize) { let (rules, mut dice) = (self.rules.clone(), self.dice); self.line.mix(&rules, p, from, count, &mut || roll(&mut dice)); self.dice = dice; self.prepare(); }
+    pub fn shift(&mut self, from: (Part, usize), to: (Part, usize)) { let lib = self.lib.clone(); if self.over_there(|l, on| { l.shift(&lib, from, to); Some((on, l.at)) }) { return; } self.line.shift(&lib, from, to); self.prepare(); }
+    pub fn clear(&mut self, p: Part, from: usize, count: usize) { if self.over_there(|l, on| { l.clear(p, from, count); Some((on, l.at)) }) { return; } self.line.clear(p, from, count); self.prepare(); }
+    pub fn jump(&mut self, p: Part, i: usize) { let rules = self.rules.clone(); if self.over_there(|l, _| l.jump(&rules, p, i).then_some((true, 0.0))) { return; } if self.line.jump(&rules, p, i) && let Some(id) = self.line.state.current_id.clone() { self.left(true); self.begin(&id); } }
+    pub fn mix(&mut self, p: Part, from: usize, count: usize) { let (rules, mut dice) = (self.rules.clone(), self.dice); if self.over_there(|l, on| { l.mix(&rules, p, from, count, &mut || roll(&mut dice)); Some((on, l.at)) }) { self.dice = dice; return; } self.line.mix(&rules, p, from, count, &mut || roll(&mut dice)); self.dice = dice; self.prepare(); }
 
     /// What the core says of the player of this song: its keys, their words and what they do.
     pub fn described(&self, id: &str) -> Option<described::Player> { Some(described::player(&self.lib, self.lib.track(id)?, &self.mark(id), &DESKTOP)) }
@@ -516,6 +621,9 @@ pub fn say(&mut self, s: impl Into<String>) { self.notice = Some((s.into(), -1.0
     }
 }
 impl Settings { fn read_defaults() -> Settings { Settings { feedback: false, feedback_repo: String::new(), feedback_token: String::new(), volume: 0.8, crossfade: 0.0, shuffle: false, sound: Default::default(), sort: "released".into(), down: true, song_sort: "rating".into(), song_down: true, motion: "desktop".into(), zoom: 1.0, palette: "purple".into(), dock: dock(), had: HAD, sub: "albums".into(), server: None } } }
+fn wall() -> f64 { marks::ms() as f64 / 1000.0 }
+/// What the other devices call this one.
+fn computer() -> String { std::fs::read_to_string("/proc/sys/kernel/hostname").ok().map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).unwrap_or_else(|| "Computer".into()) }
 /// What the client says starts in small letters; on the screen it is a sentence.
 fn upper(s: &str) -> String { let mut c = s.chars(); c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str()) }
 /// 1: Home is there

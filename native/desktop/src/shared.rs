@@ -52,13 +52,17 @@ pub fn icon(drawn: &str) -> Option<Icon> {
         M::House => Icon::House, M::Library => Icon::Library, M::Disc3 => Icon::Disc3, M::Disc => Icon::Disc, M::User => Icon::User, M::Music => Icon::Music, M::Clock => Icon::Clock, M::ListMusic => Icon::ListMusic, M::ListOrdered => Icon::ListOrdered, M::Settings => Icon::Settings,
         M::Play => Icon::Play, M::Shuffle => Icon::Shuffle, M::ListEnd => Icon::ListEnd, M::ListStart => Icon::ListStart, M::ArrowDownToLine => Icon::ArrowDownToLine, M::Trash2 => Icon::Trash2, M::ThumbsUp => Icon::ThumbsUp, M::ThumbsDown => Icon::ThumbsDown,
         M::Plus => Icon::Plus, M::Minus => Icon::Minus, M::Info => Icon::Info, M::ExternalLink => Icon::ExternalLink, M::X => Icon::X, M::Timer => Icon::Timer, M::Brain => Icon::Brain, M::RefreshCw => Icon::RefreshCw, M::Pause => Icon::Pause, M::SkipBack => Icon::SkipBack, M::SkipForward => Icon::SkipForward, M::MicVocal => Icon::MicVocal, M::Volume2 => Icon::Volume2, M::ChartColumn => Icon::ChartColumn,
+        // only the devices menu draws these, and the shared painter has no drawing of them
+        M::Cast | M::Copy | M::Smartphone => return None,
     })
 }
 
 #[cfg(test)]
 mod tests {
     #[test] fn every_drawing_has_a_name_both_ways() {
-        for i in turbomusic_client::menus::Icon::ALL {
+        use turbomusic_client::menus::Icon as M;
+        // no shared page shows these
+        for i in M::ALL.iter().filter(|i| !matches!(i, M::Cast | M::Copy | M::Smartphone)) {
             let name = serde_json::to_value(super::icon(crate::icons::of(*i)).expect("named")).unwrap();
             assert!(super::drawing(name.as_str().unwrap()).is_some(), "{name}");
         }

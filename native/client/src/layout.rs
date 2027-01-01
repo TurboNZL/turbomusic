@@ -27,9 +27,9 @@ pub const PHONE: Layout = Layout {
 pub const DESKTOP: Layout = Layout {
     // the question stands beside the card, and beside what was played lately while there is no card; left and right stand beside each other when the window is wide enough
     home: &[("top", &[HomeResume]), ("beside", &[HomeQuestion]), ("middle", &[HomeRecent]), ("left", &[HomeRediscover]), ("right", &[HomeSomethingNew, HomeOnThisDay, HomeNotes]), ("end", &[HomeAdded, HomeEmpty])],
-    player: &[("top", &[PlayerClose, PlayerVolume]), ("middle", &[PlayerCover]), ("name", &[PlayerName]), ("controls", &[PlayerSeek, PlayerShuffleRest, PlayerPrevious, PlayerPlay, PlayerNext, PlayerAlbum]), ("marks", &[PlayerThumbs, PlayerMemories]), ("foot", &[PlayerLyrics, PlayerQueue]), ("sound sheet of the player bar", &[PlayerCrossfade, PlayerEqualiser])],
+    player: &[("top", &[PlayerClose, PlayerVolume]), ("middle", &[PlayerCover]), ("name", &[PlayerName]), ("controls", &[PlayerSeek, PlayerShuffleRest, PlayerPrevious, PlayerPlay, PlayerNext, PlayerAlbum]), ("marks", &[PlayerThumbs, PlayerMemories]), ("foot", &[PlayerLyrics, PlayerQueue]), ("sound sheet of the player bar", &[PlayerDevice, PlayerCrossfade, PlayerEqualiser])],
     left: &[(HomeLastDays, None), (HomeRecap, None), (HomeDiscover, None),
-        (PlayerMenu, None), (PlayerArtist, None), (PlayerLyricsTiming, None), (PlayerDevice, None)],
+        (PlayerMenu, None), (PlayerArtist, None), (PlayerLyricsTiming, None)],
 };
 
 #[cfg(test)]
