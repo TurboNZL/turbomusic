@@ -37,8 +37,10 @@ struct Inside {
     dir: PathBuf, /** pictures: the system may clear this folder */ covers: PathBuf, version: String, device: String, say: Box<Say>,
     now: RwLock<Arc<Loaded>>, past: RwLock<History>, hide_vault: RwLock<bool>,
     lineup: Mutex<Lineup>, /** likes and memories given here that the library does not have yet */ marks: Mutex<Marks>, /** the two songs Home asks about */ question: Mutex<Question>, link: Mutex<Option<Link>>, status: Mutex<Status>,
-    offline: Offline, connect: Mutex<turbomusic_client::connect::Connect>, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>,
+    offline: Offline, connect: Mutex<turbomusic_client::connect::Connect>, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>, sound: Mutex<Sound>, /** the equaliser over what plays here */ shaper: Mutex<Option<(u32, Equaliser)>>,
 }
+use turbomusic_client::equaliser::Equaliser;
+use turbomusic_client::sound::{self, Sound};
 mod remote;
 
 #[derive(Clone)]
@@ -55,6 +57,16 @@ fn seconds(t: &turbomusic_core::library::Track) -> f64 { t.data.get("audioCheck"
 fn tab(t: &places::Tab) -> Value { json!({ "id": t.id, "label": t.label, "icon": t.icon, "list": t.list }) }
 
 impl Engine {
+    /// Called by the player for every piece of 16-bit sound before it is heard.
+    pub fn shape(&self, pcm: &mut [u8], channels: usize, rate: u32) {
+        let sound = *lock(&self.0.sound);
+        let mut held = lock(&self.0.shaper);
+        if held.as_ref().is_none_or(|h| h.0 != rate) { *held = Some((rate, Equaliser::new(rate as f32))); }
+        let Some((_, eq)) = held.as_mut() else { return };
+        eq.set(sound);
+        eq.run_pcm16(pcm, channels);
+    }
+
     /// `dir`: the app's own folder; `cache`: one the system may empty. `say`: news for the app, `{ "t": library | status | offline | lyrics | queue | marks | question }`; it can come from any thread.
     pub fn open(dir: &Path, cache: &Path, version: &str, say: impl Fn(Value) + Send + Sync + 'static) -> Engine {
         times::start();
@@ -68,7 +80,7 @@ impl Engine {
             Inside {
                 dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), past: RwLock::default(), hide_vault: RwLock::new(true),
                 lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), marks: Mutex::default(), question: Mutex::default(), link: Mutex::new(None), status: Mutex::default(),
-                offline, connect: Mutex::default(), kept: Box::new(move |h| shelf.has(h)),
+                offline, sound: Mutex::new(Sound::read(&read(&dir.join("equaliser.json")))), shaper: Mutex::default(), connect: Mutex::default(), kept: Box::new(move |h| shelf.has(h)),
                 book: Mutex::new(Book::new(Arc::new(move || if let Some(me) = b.upgrade() { (me.say)(json!({ "t": "lyrics" })) }))),
             }
         });
@@ -244,6 +256,27 @@ impl Engine {
                 let changed = { let mut h = self.0.hide_vault.write().unwrap_or_else(|e| e.into_inner()); std::mem::replace(&mut *h, hide) != hide };
                 if changed && l.here { let mut n = self.0.now.write().unwrap_or_else(|e| e.into_inner()); *n = Arc::new(Loaded { lib: l.lib.clone(), rules: l.rules.clone(), out: Out::of(&l.lib, hide), turn: n.turn + 1, here: true }); drop(n); (self.0.say)(json!({ "t": "library" })); }
                 json!({ "ok": true })
+            }
+
+            // ---- how it sounds on this phone. Every change answers with what the card shows
+            "equaliser" => {
+                let mut s = lock(&self.0.sound);
+                let v = q["value"].as_f64().unwrap_or(0.0) as f32;
+                match q["do"].as_str().unwrap_or("") {
+                    "on" => s.on = q["value"] == true,
+                    "preset" => s.take(id),
+                    "bass" => s.bass_to(v),
+                    "soft" => s.soft_to(v),
+                    "level" => s.level_to(v),
+                    "band" => s.band_to(q["band"].as_u64()? as usize, v),
+                    "flat" => s.reset(),
+                    _ => {}
+                }
+                if q["do"].is_string() { let mut v = json!({}); s.write(&mut v); write(&self.0.dir.join("equaliser.json"), &v); }
+                let named = |hz: f32| if hz >= 1000.0 { format!("{} kHz", hz / 1000.0) } else { format!("{hz} Hz") };
+                json!({ "on": s.on, "preset": s.preset().map(|p| p.id), "presets": sound::PRESETS.iter().map(|p| json!({ "id": p.id, "label": p.label })).collect::<Vec<_>>(),
+                    "bands": sound::FREQS.iter().zip(s.bands).map(|(hz, db)| json!({ "name": named(*hz), "db": db })).collect::<Vec<_>>(),
+                    "range": sound::RANGE, "bass": s.bass, "bassMost": sound::BASS_MOST, "soft": s.soft, "softMost": sound::SOFT_MOST, "level": s.preamp, "changed": s.changed() })
             }
 
             // ---- what is where, and what can be done with it. Quick, nothing is read from the disk: these may be asked while a picture is made
@@ -526,6 +559,21 @@ mod tests {
         assert_eq!((r["start"].as_bool(), r["window"]["from"].as_f64(), r["window"]["items"][r["window"]["at"].as_u64().unwrap() as usize]["title"].as_str()), (Some(true), Some(40.0), Some("Song 2")));
     }
     fn shelf(e: &Engine, id: &str) -> Value { e.ask("home", &Value::Null)["sections"].as_array().unwrap().iter().find(|s| s["id"] == id).cloned().unwrap_or_default() }
+    #[test] fn the_equaliser_is_kept_and_shapes_what_plays() {
+        let dir = folder();
+        let open = || Engine::open(&dir, &dir.join("cache"), "1", |_| {});
+        let e = open();
+        let card = e.ask("equaliser", &Value::Null);
+        assert_eq!((card["on"].as_bool(), card["preset"].as_str(), card["bands"].as_array().unwrap().len(), card["changed"].as_bool()), (Some(true), Some("flat"), 10, Some(false)));
+        let card = e.ask("equaliser", &json!({ "do": "level", "value": -6.4 }));
+        assert_eq!((card["level"].as_f64(), card["changed"].as_bool()), (Some(-6.0), Some(true)));
+        let mut pcm: Vec<u8> = (0..9600).flat_map(|_| 8000i16.to_ne_bytes()).collect();
+        open().shape(&mut pcm, 2, 48000);
+        let last = i16::from_ne_bytes([pcm[pcm.len() - 2], pcm[pcm.len() - 1]]);
+        assert!((3800..4200).contains(&last), "half as loud after a restart: {last}");
+        assert_eq!(e.ask("equaliser", &json!({ "do": "flat" }))["changed"], false);
+    }
+
     #[test] fn rank_asks_what_home_asks() {
         let (url, _) = home();
         let e = paired(&folder(), &url);

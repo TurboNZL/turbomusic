@@ -64,7 +64,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         // what was played lately stays for a while: playing it again, or jumping back in it, downloads nothing
         val kept = SimpleCache(File(cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024), StandaloneDatabaseProvider(this)).also { cache = it }
-        val player = ExoPlayer.Builder(this)
+        val player = ExoPlayer.Builder(this, ShapedRenderers(this))
             // Sound after 0.7 s of music instead of ExoPlayer's 2.5 s, which over a tunnel was the wait after a tap. The long buffers have the next song ready.
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 700, 2_000).setPrioritizeTimeOverSizeThresholds(true).build())
             .setMediaSourceFactory(DefaultMediaSourceFactory(SoundSource.Factory(this, kept)))

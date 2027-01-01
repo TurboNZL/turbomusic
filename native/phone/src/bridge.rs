@@ -2,8 +2,8 @@
 //! An error in here answers `{"error": …}`; it never takes the app down (the `phone` profile unwinds for that).
 
 use crate::engine::Engine;
-use jni::objects::{GlobalRef, JClass, JString, JValue};
-use jni::sys::{jboolean, jstring};
+use jni::objects::{GlobalRef, JByteBuffer, JClass, JString, JValue};
+use jni::sys::{jboolean, jint, jstring};
 use jni::{JNIEnv, JavaVM};
 use serde_json::{Value, json};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -40,4 +40,14 @@ pub extern "system" fn Java_app_turbomusic_core_Core_ask(mut env: JNIEnv, _: JCl
         None => json!({ "error": "not open" }),
     })).unwrap_or_else(|_| json!({ "error": format!("{op} broke off") }));
     env.new_string(answer.to_string()).map_or(std::ptr::null_mut(), |s| s.into_raw())
+}
+
+/// The first `len` bytes of a direct buffer, as 16-bit sound, changed in place. On the player's own thread.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_turbomusic_core_Core_shape(env: JNIEnv, _: JClass, buffer: JByteBuffer, len: jint, channels: jint, rate: jint) {
+    let (Some(e), Ok(at), Ok(room)) = (ENGINE.get(), env.get_direct_buffer_address(&buffer), env.get_direct_buffer_capacity(&buffer)) else { return };
+    let len = (len.max(0) as usize).min(room);
+    // the buffer is the player's and is not touched by it while this call runs
+    let pcm = unsafe { std::slice::from_raw_parts_mut(at, len) };
+    let _ = catch_unwind(AssertUnwindSafe(|| e.shape(pcm, channels.max(0) as usize, rate.max(1) as u32)));
 }

@@ -71,7 +71,7 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("Queue: play next, play last, reorder, set-aside lineups, mini queue", By::Partly, Built, Built),
     ("Playback rules, shuffle that keeps pairs together", By::Hand, Built, Built),
     ("Crossfade, with per-pair length, position and shape", By::Hand, Missing, Partly),
-    ("Ten-band equaliser and presets", By::Hand, Missing, Built),
+    ("Ten-band equaliser and presets", By::Hand, Built, Built),
     ("Now playing, synced lyrics", By::Hand, Built, Built),
     ("Media keys, lock screen, notification, Bluetooth", By::Hand, Built, Built),
     ("Pick up where you left off after a restart", By::Hand, Built, Built),

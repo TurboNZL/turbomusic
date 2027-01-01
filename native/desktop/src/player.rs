@@ -2,7 +2,7 @@
 //! It knows nothing of the library or the queue: it is given the song to play and the one after it.
 
 use crate::decode::{Decoder, Frame};
-use crate::eq::Equaliser;
+use turbomusic_client::equaliser::Equaliser;
 use turbomusic_client::sound::Sound;
 use crate::resample::Resampler;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};

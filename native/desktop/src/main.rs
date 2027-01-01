@@ -5,7 +5,6 @@ use turbo_egui::{calm, dock, glass, goo, gpu};
 mod covers;
 mod decode;
 mod demo;
-mod eq;
 mod feedback;
 mod icons;
 mod kit;

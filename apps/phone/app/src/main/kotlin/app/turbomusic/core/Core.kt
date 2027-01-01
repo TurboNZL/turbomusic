@@ -23,6 +23,8 @@ object Core {
 
     @JvmStatic private external fun open(dir: String, cache: String, version: String): Boolean
     @JvmStatic private external fun ask(op: String, q: String): String
+    /** the equaliser over a piece of 16-bit sound, in place: [len] bytes of a direct [buffer] */
+    @JvmStatic external fun shape(buffer: java.nio.ByteBuffer, len: Int, channels: Int, rate: Int)
     /** the core calls this, from any thread */
     @JvmStatic fun news(text: String) { news.tryEmit(JSONObject(text).optString("t")) }
 

@@ -1,8 +1,10 @@
-//! The ten-band equaliser and the bass boost, as the web app's (`apps/web/src/lib/eq.ts`): shelves at the two ends, peaks between them, a low shelf at
-//! 110 Hz, room made for the boosts, and a limiter. What they are set to is worked out in `turbomusic_client::sound`.
+//! The ten-band equaliser and the bass boost that the native apps run over their sound, as the web app's (`apps/web/src/lib/eq.ts`): shelves at the two ends, peaks between them, a low shelf at
+//! 110 Hz, room made for the boosts, and a limiter. What they are set to is worked out in `sound.rs`.
 
-use crate::decode::Frame;
-use turbomusic_client::sound::{FREQS, Sound};
+use crate::sound::{FREQS, Sound};
+
+/// one moment of stereo sound
+pub type Frame = [f32; 2];
 
 #[derive(Clone, Copy, Default)]
 struct Filter { b: [f32; 3], a: [f32; 2], z: [[f32; 2]; 2] }
@@ -56,6 +58,18 @@ impl Equaliser {
         self.want[..10].copy_from_slice(&sound.filters());
         self.want[10] = sound.shelf();
         self.level = sound.level();
+    }
+
+    /// 16-bit sound as Android hands it over: one or two channels, changed where it lies. Anything else stays as it is.
+    pub fn run_pcm16(&mut self, pcm: &mut [u8], channels: usize) {
+        if !(1..=2).contains(&channels) { return; }
+        let mut frames = [[0.0f32; 2]; 256];
+        for block in pcm.chunks_mut(frames.len() * channels * 2) {
+            let n = block.len() / (channels * 2);
+            for (f, b) in frames.iter_mut().zip(block.chunks_exact(channels * 2)) { for (c, x) in f.iter_mut().enumerate() { let at = if c < channels { c * 2 } else { 0 }; *x = i16::from_ne_bytes([b[at], b[at + 1]]) as f32 / 32768.0; } }
+            self.run(&mut frames[..n]);
+            for (f, b) in frames.iter().zip(block.chunks_exact_mut(channels * 2)) { for (c, x) in b.chunks_exact_mut(2).enumerate() { x.copy_from_slice(&((f[c] * 32768.0).round().clamp(-32768.0, 32767.0) as i16).to_ne_bytes()); } }
+        }
     }
 
     pub fn run(&mut self, frames: &mut [Frame]) {
@@ -113,6 +127,21 @@ mod test {
         let mut eq = Equaliser::new(48000.0);
         eq.set(Sound { preamp: -6.0, ..Sound::default() });
         assert!((gain(&mut eq, 1000.0) + 6.0).abs() < 0.2);
+    }
+    #[test]
+    fn android_sound_goes_through_the_same_filters() {
+        let tone: Vec<u8> = (0..48000).flat_map(|i| (((1000.0 * std::f32::consts::TAU * i as f32 / 48000.0).sin() * 8000.0).round() as i16).to_ne_bytes()).collect();
+        let loudest = |b: &[u8]| b[b.len() / 2..].chunks_exact(2).map(|x| i16::from_ne_bytes([x[0], x[1]]).unsigned_abs()).max().unwrap();
+        for channels in [1, 2] {
+            let mut same = tone.clone();
+            Equaliser::new(48000.0).run_pcm16(&mut same, channels);
+            assert_eq!(same, tone, "flat changes no sample");
+            let mut eq = Equaliser::new(48000.0);
+            eq.set(Sound { preamp: -6.0, ..Sound::default() });
+            let mut less = tone.clone();
+            eq.run_pcm16(&mut less, channels);
+            assert!((loudest(&less) as f32 / loudest(&tone) as f32 - 0.501).abs() < 0.02, "{}", loudest(&less));
+        }
     }
     #[test]
     fn it_never_clips() {

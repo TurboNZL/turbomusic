@@ -1,5 +1,5 @@
 //! How the music is shaped on this device: the ten-band equaliser, its presets, and what sits on top of it. The numbers are the web app's
-//! (`apps/web/src/lib/eqPresets.ts`); each platform's own sound code only applies what `bands`, `bass` and `level` say.
+//! (`apps/web/src/lib/eqPresets.ts`); the native apps run them through `equaliser.rs`.
 use serde_json::{Value, json};
 
 pub const FREQS: [f32; 10] = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
@@ -56,6 +56,11 @@ impl Sound {
         self.bands = p.bands;
         if let Some(a) = p.also { (self.bass, self.soft, self.preamp) = a; }
     }
+    /// A slider let go: the value goes into its range here, the same on every platform. Bass, softer highs and level go in whole dB, a band in halves.
+    pub fn bass_to(&mut self, db: f32) { self.bass = db.round().clamp(0.0, BASS_MOST); }
+    pub fn soft_to(&mut self, db: f32) { self.soft = db.round().clamp(0.0, SOFT_MOST); }
+    pub fn level_to(&mut self, db: f32) { self.preamp = db.round().clamp(-RANGE, RANGE); }
+    pub fn band_to(&mut self, i: usize, db: f32) { if let Some(b) = self.bands.get_mut(i) { *b = ((db * 2.0).round() / 2.0).clamp(-RANGE, RANGE); } }
     pub fn reset(&mut self) { *self = Sound { on: self.on, ..Sound::default() }; }
     pub fn changed(&self) -> bool { *self != Sound { on: self.on, ..Sound::default() } }
     /// What the ten filters are set to: the curve with the softer highs taken off the top; all flat while it is off.

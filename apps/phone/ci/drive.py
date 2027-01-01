@@ -276,6 +276,9 @@ hold(find("Home", last=True)); tap("Albums", wait=1); back(); shot("28-dock-back
 hold(find("Home", last=True)); tap("Queue", last=True, wait=1); back(); tap("Queue", last=True, wait=3); shot("28-dock-queue"); check("the queue is a page of its own", on_screen("LINEUP ·", exact=False))
 hold(find("Home", last=True)); tap("Queue", last=True, wait=1); back()
 tap("Settings", wait=2); shot("29-settings")
+# the equaliser, and that music goes on through it
+tap("Sound", wait=3); shot("29-equaliser"); check("the equaliser is in Settings", on_screen("Bass boost"))
+tap("All ten bands", wait=2); down_to("16 kHz", 1900); shot("29-equaliser-bands"); check("all ten bands can be reached", on_screen("16 kHz")); back()
 for g in ["Look", "Playing", "On this device", "Your music's home", "Library", "About"]:
     tap(g, wait=3, last=False) if g != "Library" else press(find("What lists show")) or time.sleep(3)
     shot("30-" + g.lower().replace(" ", "-").replace("'", "")); back()

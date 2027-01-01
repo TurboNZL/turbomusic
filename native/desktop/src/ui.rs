@@ -1604,10 +1604,10 @@ impl View {
                 Deed::Bands(open) => self.all_bands = open,
                 Deed::Equaliser(on) => app.sound(sound::Sound { on, ..app.set.sound }),
                 Deed::Preset(id) => { let mut s = app.set.sound; s.take(&id); app.sound(s); }
-                Deed::Bass(v) => app.sound(sound::Sound { bass: v.round().clamp(0.0, sound::BASS_MOST), ..app.set.sound }),
-                Deed::Soft(v) => app.sound(sound::Sound { soft: v.round().clamp(0.0, sound::SOFT_MOST), ..app.set.sound }),
-                Deed::Level(v) => app.sound(sound::Sound { preamp: v.round().clamp(-sound::RANGE, sound::RANGE), ..app.set.sound }),
-                Deed::Band(i, v) => { let mut s = app.set.sound; if let Some(b) = s.bands.get_mut(i) { *b = ((v * 2.0).round() / 2.0).clamp(-sound::RANGE, sound::RANGE); } app.sound(s); }
+                Deed::Bass(v) => { let mut s = app.set.sound; s.bass_to(v); app.sound(s); }
+                Deed::Soft(v) => { let mut s = app.set.sound; s.soft_to(v); app.sound(s); }
+                Deed::Level(v) => { let mut s = app.set.sound; s.level_to(v); app.sound(s); }
+                Deed::Band(i, v) => { let mut s = app.set.sound; s.band_to(i, v); app.sound(s); }
                 Deed::Flat => { let mut s = app.set.sound; s.reset(); app.sound(s); }
             }
         }

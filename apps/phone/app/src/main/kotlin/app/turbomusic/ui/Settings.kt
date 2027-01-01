@@ -36,6 +36,7 @@ private class Group(val id: String, val title: String, val icon: Int, val about:
 private val GROUPS = listOf(
     Group("look", "Look", R.drawable.ic_palette, "Style, colours, size"),
     Group("playing", "Playing", R.drawable.ic_play, "The queue, lyrics, the car"),
+    Group("sound", "Sound", R.drawable.ic_sliders_horizontal, "Equaliser, bass, level"),
     Group("device", "On this device", R.drawable.ic_smartphone, "Songs kept here, quality, storage"),
     Group("home", "Your music's home", R.drawable.ic_server, "Where your library comes from"),
     Group("library", "Library", R.drawable.ic_library, "What lists show"),
@@ -70,6 +71,41 @@ fun Settings(store: Store, e: Entry, palettes: List<Palette>, room: PaddingValue
     }
 }
 
+/** The card the computer app has: on or off, a preset, three sliders and, for who wants them, the ten bands. The core keeps and works out all of it. */
+@Composable
+private fun Equaliser(store: Store) {
+    var card by remember { mutableStateOf<JSONObject?>(null) }
+    var all by remember { mutableStateOf(false) }
+    fun ask(vararg q: Pair<String, Any?>) = store.tell("equaliser", json(*q)) { card = it }
+    LaunchedEffect(Unit) { ask() }
+    val c = card ?: return
+    Toggle("Shape the sound on this phone", c.optBoolean("on")) { ask("do" to "on", "value" to it) }
+    if (!c.optBoolean("on")) return
+    val presets = c.list("presets").each { it.optString("id") to it.optString("label") }
+    val now = c.text("preset")
+    Pick("Preset", presets, presets.firstOrNull { it.first == now } ?: ("" to "Your own"), { it.second }, { null }) { ask("do" to "preset", "id" to it.first) }
+    val range = c.optDouble("range").toFloat()
+    Slide("Bass boost", c.optDouble("bass").toFloat(), 0f, c.optDouble("bassMost").toFloat(), 1f) { ask("do" to "bass", "value" to it) }
+    Slide("Softer highs", c.optDouble("soft").toFloat(), 0f, c.optDouble("softMost").toFloat(), 1f) { ask("do" to "soft", "value" to it) }
+    Slide("Level", c.optDouble("level").toFloat(), -range, range, 1f) { ask("do" to "level", "value" to it) }
+    KButton(if (all) "Hide the ten bands" else "All ten bands", Modifier.fillMaxWidth()) { all = !all }
+    if (all) c.list("bands").each { it.optString("name") to it.optDouble("db").toFloat() }.forEachIndexed { i, b ->
+        Slide(b.first, b.second, -range, range, 0.5f) { ask("do" to "band", "band" to i, "value" to it) }
+    }
+    if (c.optBoolean("changed")) KButton("Set everything flat", Modifier.fillMaxWidth()) { ask("do" to "flat") }
+}
+
+/** A named slider in dB. It takes effect when the finger lets go. */
+@Composable
+private fun Slide(name: String, value: Float, from: Float, to: Float, step: Float, done: (Float) -> Unit) {
+    var v by remember(value) { mutableFloatStateOf((value - from) / (to - from)) }
+    fun db(at: Float) = ((from + at * (to - from)) / step).roundToInt() * step
+    Column {
+        Row { Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); Small(db(v).let { (if (it > 0 && from < 0) "+" else "") + (if (step < 1) "%.1f".format(it) else it.roundToInt().toString()) + " dB" }) }
+        Level(v, { v = it }, { v = it; if (db(it) != value) done(db(it)) }, Modifier.fillMaxWidth(), steps = ((to - from) / step).roundToInt())
+    }
+}
+
 private fun size(bytes: Double) = if (bytes >= 1e9) "%.1f GB".format(bytes / 1e9) else "${(bytes / 1e6).roundToInt()} MB"
 private val QUALITIES = listOf(0, 320, 256, 192, 128, 96, 64)
 private val LIMITS = listOf(512, 1024, 2048, 4096, 8192, 16384, 32768, 65536)
@@ -97,6 +133,8 @@ private fun topics(store: Store, palettes: List<Palette>, context: Context): Lis
         if (CarHide.available(context)) { Toggle("Leave the car's screen to TurboDroid Auto", Prefs.hideFromCar) { Prefs.hideFromCar = it }; Small("Android Auto then does not offer this player a second time. Your phone and Bluetooth are not touched by it.") }
         else Small("Your library shows up in Android Auto by itself. For apps from outside the Play Store, turn on Unknown sources in Android Auto's developer settings.")
     },
+
+    Topic("sound", "Equaliser", "sound bass treble highs level volume preset flat bands eq") { Equaliser(store) },
 
     Topic("device", "Songs on this phone", "offline keep download saved storage remove delete") {
         val o = answer("offline", JSONObject(), store.offlineTurn)?.it
