@@ -2,6 +2,9 @@ package app.turbomusic.play
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import android.os.SystemClock
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +33,9 @@ import org.json.JSONObject
 /** The song that is on, as the player bar and the notification show it. */
 data class Song(val id: String, val title: String, val artist: String, val album: String?, val cover: String?, val file: String)
 
+/** The device this one controls: what it plays, and where it was `at` a moment of this phone's clock. */
+private data class Remote(val line: String, val song: Song?, val playing: Boolean, val position: Long, val duration: Long, val volume: Float, val at: Long)
+
 /**
  * Where the queue (the core's) and the player (the service's) meet. The queue is changed in here one thing after another, and the player is stocked with what
  * comes next. The player moves on by itself, with the screen off and nobody looking, and only reports it. All of this is for the main thread.
@@ -40,10 +46,20 @@ object Deck {
     private lateinit var context: Context
     private var controller: ListenableFuture<MediaController>? = null
 
-    var now by mutableStateOf<Song?>(null); private set
-    var playing by mutableStateOf(false); private set
+    /** while another device is controlled, everything shown and pressed is about it */
+    private var there by mutableStateOf<Remote?>(null)
+    private var here by mutableStateOf<Song?>(null)
+    private var hereOn by mutableStateOf(false)
+    private var hereLoading by mutableStateOf(false)
+    val now: Song? get() = there.let { if (it != null) it.song else here }
+    val playing: Boolean get() = there?.playing ?: hereOn
     /** it should play, and no sound has come yet */
-    var loading by mutableStateOf(false); private set
+    val loading: Boolean get() = there == null && hereLoading
+    /** "Playing on X" */
+    val elsewhere: String? get() = there?.line
+    val thereVolume: Float? get() = there?.volume
+    /** "Play on a device", as the core has it */
+    var devices by mutableStateOf<JSONObject?>(null); private set
     /** why nothing plays, once giving up */
     var trouble by mutableStateOf<String?>(null)
     /** set by the service while it lives */
@@ -52,9 +68,13 @@ object Deck {
     private var counted: String? = null
     private var lastLength = 0L
 
-    val position: Long get() = player?.currentPosition ?: 0L
-    val length: Long get() = player?.duration?.takeIf { it != C.TIME_UNSET } ?: 0L
+    val position: Long get() = there?.let { if (it.playing) (it.position + SystemClock.elapsedRealtime() - it.at).coerceAtMost(it.duration) else it.position } ?: herePosition
+    val length: Long get() = there?.duration ?: hereLength
+    private val herePosition: Long get() = player?.currentPosition ?: 0L
+    private val hereLength: Long get() = player?.duration?.takeIf { it != C.TIME_UNSET } ?: 0L
 
+    /** The service starts without the app, for a car. */
+    fun hold(context: Context) { this.context = context.applicationContext }
     /** Connects to the service, which starts it, and shows the song that was on last. */
     fun open(context: Context) {
         this.context = context.applicationContext
@@ -62,8 +82,8 @@ object Deck {
         remember()
     }
     /** The song that was on last, in the player bar. Before the library is here the core knows no song, so it is asked again then. */
-    fun remember() { if (now == null) work.execute { val w = Core.get("window"); main.post { if (now == null) w?.let(::first) } } }
-    private fun first(w: JSONObject) { now = w.list("items").optJSONObject(w.optInt("at"))?.let(::song) }
+    fun remember() { if (here == null) work.execute { val w = Core.get("window"); main.post { if (here == null) w?.let(::first) } } }
+    private fun first(w: JSONObject) { here = w.list("items").optJSONObject(w.optInt("at"))?.let(::song) }
 
     private fun connect(then: () -> Unit) {
         if (player != null) { then(); return }
@@ -80,25 +100,97 @@ object Deck {
         work.execute { val a = Core.get(op, with); main.post { if (a != null) { take(a); then(a) } } }
     }
     fun play(q: JSONObject) = run("play", q.apply { if (Prefs.replaces) put("replace", true) })
-    fun toggle() { if (player?.playWhenReady == true && player?.playbackState != Player.STATE_ENDED) player?.pause() else resume() }
-    fun resume() = connect {
+    fun toggle() { if (there != null) tell("toggle") else toggleHere() }
+    private fun toggleHere() { if (player?.playWhenReady == true && player?.playbackState != Player.STATE_ENDED) player?.pause() else resumeHere() }
+    fun resume() { if (there == null) resumeHere() else if (there?.playing == false) tell("toggle") }
+    private fun resumeHere() = connect {
         val p = player ?: return@connect
         when {
             p.mediaItemCount == 0 -> work.execute { val w = Core.get("window"); main.post { if (w != null && p.mediaItemCount == 0) load(w) } }
             else -> { if (p.playbackState == Player.STATE_ENDED) p.seekTo(0) else if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play() }
         }
     }
-    fun next() = connect { if (player?.mediaItemCount == 0) stocked { it.seekToNext() } else player?.let { it.seekToNext(); it.play() } }
-    fun previous() = connect { if (player?.mediaItemCount == 0) stocked { it.seekToPrevious() } else player?.let { it.seekToPrevious(); it.play() } }
+    fun next() { if (there != null) tell("next") else nextHere() }
+    fun previous() { if (there != null) tell("prev") else previousHere() }
+    private fun nextHere() = connect { if (player?.mediaItemCount == 0) stocked { it.seekToNext() } else player?.let { it.seekToNext(); it.play() } }
+    private fun previousHere() = connect { if (player?.mediaItemCount == 0) stocked { it.seekToPrevious() } else player?.let { it.seekToPrevious(); it.play() } }
     private fun stocked(then: (Player) -> Unit) = work.execute { val w = Core.get("window"); main.post { if (w != null) { load(w); player?.let(then) } } }
-    fun seek(ms: Long) { player?.seekTo(ms) }
+    fun seek(ms: Long) { if (there != null) tell("seek", ms / 1000.0) else player?.seekTo(ms) }
+    fun volumeThere(v: Float) = tell("volume", v.toDouble())
+
+    // ---- play on a device
+
+    private var visible = false
+    private var lastPlayed = 0L
+    private var asking = false
+    /** The app is in sight or it is not. The other devices are listened to while it is, while something plays, and for ten minutes after. */
+    fun seen(on: Boolean) { visible = on; if (on) listen() }
+    private fun listen() { main.removeCallbacks(beat); main.post(beat) }
+    private val beat: Runnable = object : Runnable {
+        override fun run() {
+            if (player?.isPlaying == true) lastPlayed = SystemClock.elapsedRealtime()
+            if (!visible && SystemClock.elapsedRealtime() - lastPlayed > 600_000) { work.execute { Core.get("devices.off") }; there = null; devices = null; return }
+            hearOthers()
+            main.postDelayed(this, 1000)
+        }
+    }
+    /** What this device plays, as the others are told. */
+    private fun mine(q: JSONObject = JSONObject()): JSONObject {
+        val p = player
+        return q.put("name", Build.MODEL).put("playing", p != null && p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE)
+            .put("loaded", (p?.mediaItemCount ?: 0) > 0).put("at", herePosition / 1000.0).put("length", hereLength / 1000.0).put("volume", volume().toDouble())
+    }
+    fun hearOthers() {
+        if (asking) return
+        asking = true
+        val q = mine()
+        work.execute { val a = Core.get("devices", q); main.post { asking = false; if (a != null) heard(a) } }
+    }
+    private fun heard(a: JSONObject) {
+        val sheet = a.optJSONObject("sheet")
+        if (sheet?.toString() != devices?.toString()) devices = sheet
+        val r = a.optJSONObject("remote")
+        there = r?.let { Remote(it.optString("line"), it.optJSONObject("song")?.let(::song), it.optBoolean("playing"), (it.optDouble("position", 0.0) * 1000).toLong(), (it.optDouble("duration", 0.0) * 1000).toLong(), it.optDouble("volume", 1.0).toFloat(), SystemClock.elapsedRealtime()) }
+        obey(a)
+    }
+    private fun obey(a: JSONObject) {
+        a.list("do").each { it }.forEach { o ->
+            when (o.optString("do")) {
+                "play" -> resumeHere()
+                "pause" -> player?.pause()
+                "toggle" -> toggleHere()
+                "next" -> nextHere()
+                "prev" -> previousHere()
+                "seek" -> player?.seekTo((o.optDouble("value") * 1000).toLong())
+                "volume" -> setVolume(o.optDouble("value").toFloat())
+                "stock" -> o.optJSONObject("window")?.let(::stock)
+            }
+        }
+        a.optJSONObject("restore")?.let { r ->
+            there = null
+            val w = r.optJSONObject("window") ?: return@let
+            connect { load(w, r.optBoolean("playing")) }
+        }
+    }
+    /** A key of "Play on a device". */
+    fun press(deed: String, device: String) = connect {
+        val q = mine(json("deed" to deed, "device" to device))
+        work.execute { val a = Core.get("devices.press", q); main.post { if (a != null) { if (deed == "Disconnect") there = null; obey(a); hearOthers() } } }
+    }
+    private fun tell(what: String, value: Double = 0.0) {
+        val q = json("do" to what, "value" to value)
+        work.execute { Core.get("devices.tell", q); main.post { hearOthers() } }
+    }
+    private val audio get() = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private fun volume(): Float = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    private fun setVolume(v: Float) { runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0) } }
 
     // ---- between the two
 
     private fun leaving(q: JSONObject): JSONObject {
         val p = player ?: return q
         val id = p.currentMediaItem?.mediaId ?: return q
-        return if (id == counted) q else q.put("left", id).put("heard", p.currentPosition / 1000.0).put("length", length / 1000.0)
+        return if (id == counted) q else q.put("left", id).put("heard", p.currentPosition / 1000.0).put("length", hereLength / 1000.0)
     }
     /** For the car: what it asked for becomes the queue, and the songs to play come back. */
     fun ask(op: String, q: JSONObject): ListenableFuture<JSONObject> {
@@ -113,14 +205,14 @@ object Deck {
         val w = a.optJSONObject("window") ?: return
         if (a.optBoolean("start")) load(w) else stock(w)
     }
-    private fun load(w: JSONObject) {
+    private fun load(w: JSONObject, go: Boolean = true) {
         val p = player ?: return
         val items = items(w)
         if (items.isEmpty()) return
         trouble = null
         p.setMediaItems(items, w.optInt("at"), (w.optDouble("from", 0.0) * 1000).toLong())
         p.prepare()
-        p.play()
+        p.playWhenReady = go
     }
     /** Puts what comes next behind the song that is on. What is right already stays, for the player may have begun to load it. */
     private fun stock(w: JSONObject) {
@@ -159,11 +251,11 @@ object Deck {
                 leftId?.takeIf { it != id && it != counted }?.let { q.put("left", it).put("heard", leftMs / 1000.0).put("length", lastLength / 1000.0) }
                 work.execute { val a = Core.get("moved", q); main.post { a?.let(::take) } }
             }
-            leftId = null; counted = null; lastLength = length
+            leftId = null; counted = null; lastLength = hereLength
             look()
         }
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_READY) lastLength = length
+            if (state == Player.STATE_READY) lastLength = hereLength
             if (state == Player.STATE_ENDED) player?.currentMediaItem?.mediaId?.takeIf { it != counted }?.let {
                 val q = leaving(JSONObject()); counted = it
                 work.execute { Core.get("ended", q) }
@@ -171,21 +263,25 @@ object Deck {
             }
             look()
         }
-        override fun onIsPlayingChanged(on: Boolean) { if (on) { counted = null; trouble = null; main.removeCallbacks(tick); main.postDelayed(tick, 5000) } else keep(); look() }
-        override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) = look()
+        override fun onIsPlayingChanged(on: Boolean) { if (on) { counted = null; trouble = null; listen(); main.removeCallbacks(tick); main.postDelayed(tick, 5000) } else keep(); look() }
+        override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) {
+            // started from the notification or a headset while another device was controlled: this one it is
+            if (on && there != null) { there = null; press("Disconnect", "") }
+            look()
+        }
     }
     private val tick: Runnable = object : Runnable { override fun run() { if (player?.isPlaying == true) { keep(); main.postDelayed(this, 5000) } } }
     /** Writes down how far the song is, for the next start. */
     fun keep() {
         val p = player ?: return
-        val q = json("id" to (p.currentMediaItem?.mediaId ?: return), "at" to p.currentPosition / 1000.0, "length" to length / 1000.0)
+        val q = json("id" to (p.currentMediaItem?.mediaId ?: return), "at" to p.currentPosition / 1000.0, "length" to hereLength / 1000.0)
         work.execute { Core.get("at", q) }
     }
     private fun look() {
         val p = player
-        (p?.currentMediaItem?.localConfiguration?.tag as? Song)?.let { now = it }
-        playing = p != null && p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE
-        if (playing) Taste.stop()
-        loading = playing && p?.playbackState == Player.STATE_BUFFERING
+        (p?.currentMediaItem?.localConfiguration?.tag as? Song)?.let { here = it }
+        hereOn = p != null && p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE
+        if (hereOn) Taste.stop()
+        hereLoading = hereOn && p?.playbackState == Player.STATE_BUFFERING
     }
 }

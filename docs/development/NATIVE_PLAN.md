@@ -376,7 +376,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-77 features. Phone: 0 used, 31 built, 11 partly, 32 missing. Desktop: 5 used, 11 built, 17 partly, 41 missing. Described by the core: 6, partly: 4, drawn by hand in each app: 37.
+77 features. Phone: 0 used, 32 built, 11 partly, 31 missing. Desktop: 5 used, 11 built, 17 partly, 41 missing. Described by the core: 6, partly: 4, drawn by hand in each app: 37.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
@@ -420,12 +420,12 @@ From the pages, settings and server routes in the code. **The build writes the c
 | What can be done: Seek | yes | yes |
 | What can be done: Volume | missing | yes |
 | What can be done: Face | yes | yes |
-| What can be done: PlayHere | missing | yes |
-| What can be done: SendThere | missing | yes |
-| What can be done: PlayBoth | missing | yes |
-| What can be done: Control | missing | yes |
-| What can be done: Disconnect | missing | yes |
-| What can be done: PauseThere | missing | yes |
+| What can be done: PlayHere | yes | yes |
+| What can be done: SendThere | yes | yes |
+| What can be done: PlayBoth | yes | yes |
+| What can be done: Control | yes | yes |
+| What can be done: Disconnect | yes | yes |
+| What can be done: PauseThere | yes | yes |
 | In a menu: switch | missing | yes |
 | In a menu: counter | missing | yes |
 | In a menu: group | missing | yes |
@@ -468,7 +468,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Player: album | name | controls |
 | Player: artist | name | missing |
 | Player: lyrics timing | menu | missing |
-| Player: device | missing | sound sheet of the player bar |
+| Player: device | top | sound sheet of the player bar |
 | Player: crossfade | missing | sound sheet of the player bar |
 | Player: equaliser | missing | sound sheet of the player bar |
 
@@ -514,7 +514,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Playing from search: only that song, or all results | 3.1 | by hand | built | partly | ☐ |
 | A new list replaces the waiting one or sets it aside | 3.1 | by hand | built | partly | ☐ |
 | Offline copies and storage limit | 3.1 | by hand | built | missing | ☐ |
-| Play on a device: pull, push, both, remote control | 3.3 | by hand | missing | built | ☐ |
+| Play on a device: pull, push, both, remote control | 3.3 | by hand | built | built | ☐ |
 | Spotify devices and Soloist | plugin | — | missing | missing | ☐ |
 | **Home** | | | | | |
 | Plays go into the listening history, also after being offline or a crash | 3.1 | by hand | built | **used** | ☐ |

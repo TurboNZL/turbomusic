@@ -37,8 +37,10 @@ struct Inside {
     dir: PathBuf, /** pictures: the system may clear this folder */ covers: PathBuf, version: String, device: String, say: Box<Say>,
     now: RwLock<Arc<Loaded>>, past: RwLock<History>, hide_vault: RwLock<bool>,
     lineup: Mutex<Lineup>, /** likes and memories given here that the library does not have yet */ marks: Mutex<Marks>, /** the two songs Home asks about */ question: Mutex<Question>, link: Mutex<Option<Link>>, status: Mutex<Status>,
-    offline: Offline, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>,
+    offline: Offline, connect: Mutex<turbomusic_client::connect::Connect>, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>,
 }
+mod remote;
+
 #[derive(Clone)]
 pub struct Engine(Arc<Inside>);
 
@@ -66,7 +68,7 @@ impl Engine {
             Inside {
                 dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), past: RwLock::default(), hide_vault: RwLock::new(true),
                 lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), marks: Mutex::default(), question: Mutex::default(), link: Mutex::new(None), status: Mutex::default(),
-                offline, kept: Box::new(move |h| shelf.has(h)),
+                offline, connect: Mutex::default(), kept: Box::new(move |h| shelf.has(h)),
                 book: Mutex::new(Book::new(Arc::new(move || if let Some(me) = b.upgrade() { (me.say)(json!({ "t": "lyrics" })) }))),
             }
         });
@@ -93,6 +95,7 @@ impl Engine {
     fn leave(&self) {
         if let Some(l) = lock(&self.0.link).take() { l.reins.stop.store(true, Relaxed); }
         self.0.offline.client(None);
+        self.devices_off();
         lock(&self.0.book).clear();
         *lock(&self.0.marks) = Marks::default();
         *lock(&self.0.question) = Question::default();
@@ -121,6 +124,10 @@ impl Engine {
     /// Changes the queue. The answer says whether another song is on now, so that the player starts it.
     /// `left`, `heard` and `length` in the question: the song that was on, which counts as skipped when another one starts.
     fn queue(&self, l: &Loaded, q: &Value, f: impl FnOnce(&mut Lineup) -> bool) -> Value {
+        if self.remote() { self.queue_there(l, f) } else { self.queue_here(l, q, f) }
+    }
+    /// This device's own, also while it controls another.
+    fn queue_here(&self, l: &Loaded, q: &Value, f: impl FnOnce(&mut Lineup) -> bool) -> Value {
         let mut x = lock(&self.0.lineup);
         let source = x.source.clone();
         let start = f(&mut x);
@@ -309,8 +316,8 @@ impl Engine {
                 let ids = pages::songs_of(&s, kind, of, None);
                 self.queue(l, q, |x| { let ok = x.play(&l.lib, &l.rules, &ids, Some(id), pages::source_of(&l.lib, kind, of, None), false, None); if ok { x.at = q["at"].as_f64().unwrap_or(0.0); } ok })
             }
-            "next" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.next(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
-            "last" => { let ids = self.ids(l, q); self.queue(l, q, |x| x.last(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
+            "next" => { let ids = self.ids(l, q); if self.enqueue_there(&ids, true, Self::label(l, q)) { return Some(json!({ "start": false })); } self.queue(l, q, |x| x.next(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
+            "last" => { let ids = self.ids(l, q); if self.enqueue_there(&ids, false, Self::label(l, q)) { return Some(json!({ "start": false })); } self.queue(l, q, |x| x.last(&l.lib, &l.rules, &ids, Self::label(l, q).as_deref())) }
             // everything is said with the names of `queue`: what has gone meanwhile changes nothing
             "queue.move" => self.queue(l, q, |x| { x.put(&l.lib, q["line"].as_str().unwrap_or(""), q["to"].as_str().unwrap_or(""), q["before"].as_str()); false }),
             "queue.remove" => self.queue(l, q, |x| { if let Some((p, i)) = x.place(q["line"].as_str().unwrap_or("")) { x.remove(p, i); } false }),
@@ -324,7 +331,7 @@ impl Engine {
                 false
             }),
             "queue" => {
-                let x = lock(&self.0.lineup);
+                let x = self.shown_lineup();
                 let most = q["most"].as_u64().unwrap_or(200) as usize;
                 json!({ "now": x.current().and_then(|c| l.lib.track(c)).map(|t| s.song(t)), "source": { "kind": x.source.kind, "id": x.source.id },
                     // `more`: the first line that is not in it
@@ -336,7 +343,7 @@ impl Engine {
                 let by_itself = q["byItself"] == true;
                 let source = lock(&self.0.lineup).source.clone();
                 self.left(q, !by_itself, &source);
-                self.queue(l, q, |x| { x.moved(&l.rules, id, by_itself); false })
+                self.queue_here(l, q, |x| { x.moved(&l.rules, id, by_itself); false })
             }
             // the last song is over: it stays on, at its end
             "ended" => { let source = lock(&self.0.lineup).source.clone(); self.left(q, false, &source); json!({ "ok": true }) }
@@ -387,6 +394,8 @@ impl Engine {
             "car.children" => voice::children(&l.lib, id)?,
             // `t/<song>/<place>`: that song, and the rest of its place after it
             "car.play" => {
+                // what the car asks for plays in the car
+                if self.remote() { lock(&self.0.connect).disconnect(); }
                 let (song, place) = id.strip_prefix("t/").map_or((id, ""), |r| r.split_once('/').unwrap_or((r, "")));
                 let mut ids = voice::songs_of(&l.lib, place);
                 if !ids.iter().any(|i| i == song) { ids = vec![song.into()]; }
@@ -395,7 +404,7 @@ impl Engine {
             }
             "car.find" => { let h = voice::find(&l.lib, q["said"].as_str().unwrap_or(""))?; json!({ "id": format!("t/{}/{}", h.track, h.from), "say": h.say }) }
             "car.summary" => json!({ "text": voice::summary(&l.lib, q["limit"].as_u64().unwrap_or(20_000) as usize, chance) }),
-            _ => return None,
+            _ => return self.devices_ask(l, op, q),
         })
     }
 }
@@ -596,5 +605,11 @@ mod tests {
         let hit = e.ask("car.find", &json!({ "said": "song 2 by beyonce" }));
         assert_eq!((hit["id"].as_str(), hit["say"].as_str()), (Some("t/t2/album/x"), Some("Song 2 by Beyoncé")));
         assert!(e.ask("car.find", &json!({ "said": "nobody knows this" })).is_null() && e.ask("car.summary", &Value::Null)["text"].as_str().unwrap().contains("Gym"));
+        // "Play on a device" with no other one about: a sheet that says so, and the player keeps its own keys
+        let d = e.ask("devices", &json!({ "name": "Test phone", "playing": false }));
+        assert_eq!((d["sheet"]["title"].as_str(), d["sheet"]["rows"].as_array().map(Vec::len), d["remote"].is_null()), (Some("Play on a device"), Some(0), true));
+        assert_eq!(e.ask("devices.tell", &json!({ "do": "next" }))["ok"], false);
+        assert_eq!(e.ask("devices.press", &json!({ "deed": "Control", "device": "nobody" }))["do"][0]["do"], "pause");
+        assert!(e.ask("devices.off", &Value::Null)["ok"] == true);
     }
 }

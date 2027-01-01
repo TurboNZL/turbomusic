@@ -1234,3 +1234,8 @@ Owner: the kit's shader is OUR shader; refer to the kit, do not invent looks bes
 
 ## New icon (2026-12-31)
 The owner approved new icons for every app (a turbo housing, TurboMusic's note in purple `#9b51f5`, tile `#141518`). Sources: `branding/icon.svg` and `branding/mark.svg`; `scripts/brand-icons.mjs` writes every icon file from them (web, Electron, both Android apps, native desktop). It replaces `scripts/gen-icons.mjs` for this app (`branding/logo.json` now has `out: {}` so the engine's generator writes nothing). The LG style's own candy logo (`icon-lg.svg`) is a theme's look and was left.
+
+## Session: "Play on a device" on the native phone app (2027-01-01; Rust tested, the Kotlin only by CI)
+- What the other device is told and what is shown are the shared core's (`connect::devices`); the phone's part is `native/phone/src/engine/remote.rs` (Rust) and `ui/Devices.kt` + `play/Deck.kt` (draws and plays). While another device is controlled, the player bar shows its song and every control goes there.
+- The phone only hears others while the app is on screen or a song plays (10 minutes after that it disconnects). Starting playback in the background on another device's say-so is NOT tried on a real phone.
+- Try-out builds have their own launcher icon (`ic_launcher_tryout.xml`, a TEST band) so they never look like the real app.

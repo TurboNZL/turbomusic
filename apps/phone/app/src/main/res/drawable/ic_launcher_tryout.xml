@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="31.4" android:translateY="22" android:scaleX="0.48" android:scaleY="0.48">
+        <path android:fillColor="#9b51f5" android:fillType="evenOdd" android:pathData="M47,13H91V37H81.5C84.5,42 86,47 86,52A39,39 0 1 1 47,13ZM18,52a29,29 0 1,0 58,0a29,29 0 1,0 -58,0Z" />
+        <group android:translateX="30.0" android:translateY="35.0" android:scaleX="0.34" android:scaleY="0.34">
+            <path android:fillColor="#9b51f5" android:fillType="evenOdd" android:pathData="M12,75a15,15 0 1,0 30,0a15,15 0 1,0 -30,0ZM58,65a15,15 0 1,0 30,0a15,15 0 1,0 -30,0Z" />
+            <path android:fillColor="#9b51f5" android:fillType="evenOdd" android:pathData="M30,22L88,9V65H76V34L42,42V75H30Z" />
+        </group>
+    </group>
+    <!-- the try-out's band: it lives beside the real app and has to look unlike it -->
+    <path android:fillColor="#ffd43b" android:pathData="M0,66H108V82H0Z" />
+    <path android:strokeColor="#141518" android:strokeWidth="2.6" android:pathData="M39,70H45M42,70V78M53,70H47V78H53M47,74H52M61,70H55V74H61V78H55M63,70H69M66,70V78" />
+</vector>

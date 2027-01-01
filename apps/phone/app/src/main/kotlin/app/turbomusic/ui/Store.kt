@@ -108,6 +108,8 @@ class Store : ViewModel() {
     var full by mutableStateOf(false)
     var face by mutableStateOf("cover")
     var queue by mutableStateOf(false)
+    /** "Play on a device" */
+    var casting by mutableStateOf(false)
     /** how far the player is up: 0 the bar, 1 the whole screen. A finger on the bar pulls it. */
     val up = Animatable(0f)
     /** lineups of the queue that are folded away, by their name */
@@ -134,6 +136,7 @@ class Store : ViewModel() {
             "lyrics" -> lyricsTurn++
             "marks" -> markTurn++
             "question" -> askTurn++
+            "devices" -> Deck.hearOthers()
             else -> status = withContext(Dispatchers.IO) { read() }
         } } }
         viewModelScope.launch { status = withContext(Dispatchers.IO) { read() } }

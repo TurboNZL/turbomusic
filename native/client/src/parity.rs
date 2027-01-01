@@ -11,8 +11,8 @@ pub struct Painter { pub name: &'static str, pub places: &'static [&'static str]
 pub const PHONE: Painter = Painter {
     name: "Phone", places: &["home", "library", "albums", "artists", "songs", "singles", "eras", "playlists", "queue", "rank", "settings"], pages: &["album", "artist", "era", "playlist"], most: 5,
     does: |d| match d {
-        Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen | Deed::Previous | Deed::Toggle | Deed::Next | Deed::Seek | Deed::Face => true,
-        Deed::Web | Deed::Volume | Deed::PlayHere | Deed::SendThere | Deed::PlayBoth | Deed::Control | Deed::Disconnect | Deed::PauseThere => false,
+        Deed::PlayHere | Deed::SendThere | Deed::PlayBoth | Deed::Control | Deed::Disconnect | Deed::PauseThere | Deed::Play | Deed::Shuffle | Deed::PlayLast | Deed::PlayNext | Deed::Keep | Deed::Drop | Deed::ThumbUp | Deed::ThumbDown | Deed::Remember | Deed::Forget | Deed::Go | Deed::Info | Deed::Unqueue | Deed::Timing | Deed::Resume | Deed::Vote | Deed::Another | Deed::Listen | Deed::Previous | Deed::Toggle | Deed::Next | Deed::Seek | Deed::Face => true,
+        Deed::Web | Deed::Volume => false,
     },
     // the kit's menu has them as soon as the shared kit does
     shapes: |s| match s { Shape::Switch | Shape::Counter | Shape::Group => false },
@@ -80,7 +80,7 @@ pub const FEATURES: &[(&str, By, State, State)] = &[
     ("Playing from search: only that song, or all results", By::Hand, Built, Partly),
     ("A new list replaces the waiting one or sets it aside", By::Hand, Built, Partly),
     ("Offline copies and storage limit", By::Hand, Built, Missing),
-    ("Play on a device: pull, push, both, remote control", By::Hand, Missing, Built),
+    ("Play on a device: pull, push, both, remote control", By::Hand, Built, Built),
     ("Spotify devices and Soloist", By::Nobody, Missing, Missing),
     ("Plays go into the listening history, also after being offline or a crash", By::Hand, Built, Used),
     ("Pick up where you left off, recently played, latest additions", By::Core, Built, Built),

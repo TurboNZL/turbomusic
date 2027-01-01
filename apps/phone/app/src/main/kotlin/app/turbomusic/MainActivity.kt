@@ -29,6 +29,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); follow(intent) }
     private fun follow(intent: Intent) { if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { "CUR1-" in it }?.let { store.offered = it } }
 
-    override fun onStart() { super.onStart(); Deck.open(this); store.sync() }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) Taste.stop() }
+    override fun onStart() { super.onStart(); Deck.open(this); Deck.seen(true); store.sync() }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) { Taste.stop(); Deck.seen(false) } }
 }

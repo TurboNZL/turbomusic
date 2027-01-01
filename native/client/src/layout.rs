@@ -20,9 +20,9 @@ impl Layout {
 
 pub const PHONE: Layout = Layout {
     home: &[("page", &[HomeResume, HomeRecent, HomeQuestion, HomeSomethingNew, HomeRediscover, HomeOnThisDay, HomeAdded, HomeNotes, HomeEmpty])],
-    player: &[("top", &[PlayerClose, PlayerMenu]), ("middle", &[PlayerCover]), ("name", &[PlayerName, PlayerAlbum, PlayerArtist, PlayerThumbs, PlayerMemories]), ("controls", &[PlayerSeek, PlayerPrevious, PlayerPlay, PlayerNext]), ("foot", &[PlayerLyrics, PlayerQueue]), ("menu", &[PlayerLyricsTiming]), ("queue", &[PlayerShuffleRest])],
+    player: &[("top", &[PlayerClose, PlayerDevice, PlayerMenu]), ("middle", &[PlayerCover]), ("name", &[PlayerName, PlayerAlbum, PlayerArtist, PlayerThumbs, PlayerMemories]), ("controls", &[PlayerSeek, PlayerPrevious, PlayerPlay, PlayerNext]), ("foot", &[PlayerLyrics, PlayerQueue]), ("menu", &[PlayerLyricsTiming]), ("queue", &[PlayerShuffleRest])],
     left: &[(HomeLastDays, None), (HomeRecap, None), (HomeDiscover, None),
-        (PlayerVolume, Some("the phone has keys for it")), (PlayerDevice, None), (PlayerCrossfade, None), (PlayerEqualiser, None)],
+        (PlayerVolume, Some("the phone has keys for it")), (PlayerCrossfade, None), (PlayerEqualiser, None)],
 };
 pub const DESKTOP: Layout = Layout {
     // the question stands beside the card, and beside what was played lately while there is no card; left and right stand beside each other when the window is wide enough

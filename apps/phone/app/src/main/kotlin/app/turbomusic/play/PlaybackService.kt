@@ -92,6 +92,7 @@ class PlaybackService : MediaLibraryService() {
         // the car keeps the places of Previous and Next free instead of filling them with other buttons
         val reserved = Bundle().apply { putBoolean(MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_PREV, true); putBoolean(MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true) }
         session = MediaLibrarySession.Builder(this, Offered(player), Callback()).setSessionExtras(reserved).setSessionActivity(open).setBitmapLoader(Pictures(this)).build()
+        Deck.hold(this)
         Deck.player = player
         pairingWatch = Pairing.watch(this) { paired() }
         session?.setCustomLayout(Pairing.buttons(Pairing.mode(this)))

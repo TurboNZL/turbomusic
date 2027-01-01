@@ -136,7 +136,7 @@ fun PlayerBar(store: Store, s: Song, behind: LayerBackdrop) {
             Cover(i, 44.dp)
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.artist, style = MaterialTheme.typography.bodySmall, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Deck.elsewhere ?: s.artist, style = MaterialTheme.typography.bodySmall, color = if (Deck.elsewhere != null) p.accent else p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         val keys = described(store, s.id)?.optJSONObject("transport") ?: answer("transport", JSONObject(), Unit)?.it
@@ -200,7 +200,10 @@ private fun Player(store: Store, s: Song, up: () -> Float) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         WornKey(R.drawable.ic_chevron_down, "Close the player") { store.full = false }
-                        Dots("player", menu, s.title, size = 44.dp, bare = false)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WornKey(R.drawable.ic_cast, "Play on a device", strong = Deck.elsewhere != null) { store.casting = true }
+                            Dots("player", menu, s.title, size = 44.dp, bare = false)
+                        }
                     }
                     if (flat) Row(Modifier.weight(1f).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                         BigCover(store, i, Modifier.weight(0.8f).fillMaxHeight())

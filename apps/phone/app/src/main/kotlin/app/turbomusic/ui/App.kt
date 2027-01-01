@@ -53,6 +53,7 @@ import turbonzl.feedback.Feedback
 import turbonzl.feedback.FeedbackToolbar
 import turbonzl.kit.*
 import turbonzl.kit.paint.LocalKitchen
+import turbonzl.kit.paint.WornKey
 
 private object Still : HapticFeedback { override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {} }
 
@@ -157,6 +158,8 @@ private fun Shell(store: Store, palettes: List<Palette>) {
             // with the keyboard up, what you are looking for gets the room
             if (!typing) {
                 Deck.now?.let { PlayerBar(store, it, behind) }
+                // with no song there is no bar to hold the way in, and another device may have something to take over
+                if (Deck.now == null && (Deck.devices?.optJSONArray("rows")?.length() ?: 0) > 0) WornKey(R.drawable.ic_cast, "Play on a device", Modifier.align(Alignment.End)) { store.casting = true }
                 val places = dock()
                 val feel = LocalHapticFeedback.current
                 // a finger that rests on the dock chooses its pages. The glass had begun to follow it: the bar starts afresh, on the page that is open.
@@ -170,6 +173,7 @@ private fun Shell(store: Store, palettes: List<Palette>) {
         store.info?.let { InfoSheet(store, it) }
         if (store.queue && !store.full) QueueSheet(store)
         if (store.timing) TimingSheet(store)
+        if (store.casting) DevicesSheet(store)
         if (store.docking) DockSheet(store)
         LayerHost(layers, behind)
         MenuHost(menus, behind)
