@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +23,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -38,7 +50,7 @@ import turbonzl.kit.*
 /** Where a thing stands: its left edge, how far its lower edge is above the bottom of the page, its width, and how far it leans. */
 private class At(val x: Float, val up: Float, val wide: Float, val turn: Float)
 
-/** Two songs, one press for the better one. What is asked is the core's; this lays it on the sweep of a thumb. */
+/** Two songs, one swipe for the better one. What is asked is the core's; this lays it on the sweep of a thumb. */
 @Composable
 fun Rank(store: Store, room: PaddingValues) {
     val a = answer("rank", JSONObject(), Triple(store.turn, Deck.now?.id, store.askTurn))?.it
@@ -57,6 +69,7 @@ fun Rank(store: Store, room: PaddingValues) {
     val thumb = Prefs.thumb
     Column(Modifier.fillMaxSize().padding(room)) {
         Title(s.title, Modifier.fillMaxWidth())
+        Text("Swipe the better one away. A press plays it.", Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val w = maxWidth
             // drawn for 340 by 430; larger or smaller as the page has room for
@@ -91,21 +104,39 @@ fun Rank(store: Store, room: PaddingValues) {
     }
 }
 
-/** A cover to press to hear it, as on Home, and under its name the answer "This one". */
+/** A cover to press to hear it, as on Home. Dragged far enough, whichever way, it is the answer; let go sooner and it comes back. */
 @Composable
 private fun Card(store: Store, i: Item, listen: String, pick: Pressed, wide: Dp, modifier: Modifier, choose: () -> Unit) {
     val context = LocalContext.current
     val source = remember { MutableInteractionSource() }
     val round = RoundedCornerShape(minOf(LocalLook.current.card, 26.dp))
     val on = Taste.on == i.id
-    Box(modifier.squeeze(source).clip(round).semantics { contentDescription = listen; selected = on }.handy({ menuOf(store, i) }, i.title, source) { Taste.press(context, i.id) }) {
+    val scope = rememberCoroutineScope()
+    val moved = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var held by remember { mutableStateOf(false) }
+    val far = with(LocalDensity.current) { (wide * 0.4f).toPx() }
+    val enough by rememberUpdatedState(choose)
+    fun share() = (moved.value.getDistance() / far).coerceIn(0f, 1f)
+    val drag = Modifier.pointerInput(i.id, far) {
+        var to = Offset.Zero
+        fun home() { held = false; scope.launch { moved.animateTo(Offset.Zero, spring(dampingRatio = 0.7f, stiffness = 500f)) } }
+        detectDragGestures(onDragStart = { held = true; to = moved.value }, onDragCancel = { home() }, onDragEnd = {
+            if (to.getDistance() < far) home() else scope.launch {
+                moved.animateTo(to * 2.5f, tween(160)); enough()
+                // still here: the answer did not change the question
+                delay(700); home()
+            }
+        }) { change, by -> change.consume(); to += by; val now = to; scope.launch { moved.snapTo(now) } }
+    }
+    Box(modifier.zIndex(if (held) 1f else 0f).then(drag).graphicsLayer { translationX = moved.value.x; translationY = moved.value.y }.semantics { customActions = listOf(CustomAccessibilityAction(pick.said) { choose(); true }) }.squeeze(source).clip(round).semantics { contentDescription = listen; selected = on }.handy({ menuOf(store, i) }, i.title, source) { Taste.press(context, i.id) }) {
         Cover(i, wide, round = 0.dp)
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent))).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 26.dp)) {
             Text(i.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(i.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.align(Alignment.Center)) { Heard(on) }
-        KButton(pick.label, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp).semantics { contentDescription = pick.said }) { choose() }
+        // what letting go now would say
+        Text(pick.label, Modifier.align(Alignment.BottomCenter).padding(12.dp).graphicsLayer { alpha = share() }.clip(CircleShape).background(LocalPalette.current.accent).padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = LocalPalette.current.accentInk)
     }
 }
 
