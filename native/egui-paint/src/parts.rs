@@ -462,7 +462,10 @@ impl Painter {
         let mut own = ui.new_child(UiBuilder::new().id_salt(id).max_rect(r));
         if !key.enabled { own.disable(); own.multiply_opacity(0.45); }
         let ui = &mut own;
-        let q = if !key.word.is_empty() {
+        let q = if self.became_menu(id) {
+            // heard still, and not painted: it would show through the menu's corner
+            kit::press(ui, r, if key.word.is_empty() { ui.scope_id().with(("key", key.label.as_str())) } else { id }, &key.label)
+        } else if !key.word.is_empty() {
             kit::chip(ui, &k, r, id, &key.word, Some(icon), key.on)
         } else if key.bad && !key.on {
             let q = kit::press(ui, r, id, &key.label);
@@ -551,12 +554,14 @@ impl Painter {
         let holds = !l.menu.is_empty() || l.menu_act.is_some();
         let pressable = l.act.is_some() || holds;
         let q = pressable.then(|| kit::named(ui, row, id.with("row"), &l.title, l.ticked, Sense::click()));
-        if let Some((first, last)) = edge {
-            let (a, b) = (if first { k.l.card } else { 5.0 }, if last { k.l.card } else { 5.0 });
+        // the light and the focus ring have the row's own corners
+        let ends = edge.map_or((12.0, 12.0), |(first, last)| (if first { k.l.card } else { 5.0 }, if last { k.l.card } else { 5.0 }));
+        if edge.is_some() {
+            let (a, b) = ends;
             let round = CornerRadius { nw: a as u8, ne: a as u8, sw: b as u8, se: b as u8 };
             ui.painter().rect(row, round, k.l.card_fill, if k.l.glass { Stroke::new(1.0, k.edge(0.09)) } else { k.l.card_line.map_or(Stroke::NONE, |c| Stroke::new(1.0, c)) }, StrokeKind::Inside);
         }
-        if let Some(q) = &q { kit::glow(ui, &k, q, row, if edge.is_some() { k.l.card.min(12.0) } else { 12.0 }); kit::ring(ui, &k, q, row, 12.0); }
+        if let Some(q) = &q { kit::glow_ends(ui, &k, q, row, ends); kit::ring_ends(ui, &k, q, row, ends); }
 
         let mid = r.top() + top_row / 2.0;
         if let Some((at, on)) = tick {
