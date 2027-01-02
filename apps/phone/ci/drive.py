@@ -287,20 +287,24 @@ def sounding():
     return sum(f"/{pid} " in l and "state:started" in l for l in adb("shell", "dumpsys", "audio").decode(errors="replace").splitlines())
 def blend(to):
     tap("Sound", wait=3)
-    at = find("Blend the songs"); swipe((270, at[1] + 45), (535 if to else 5 + 40, at[1] + 45), 600)
+    # (the glass slider is dragged by its thumb)
+    y = find("Blend the songs")[1] + 61; swipe((60 if to else 470, y), (535 if to else 45, y), 900)
 blend(12); shot("32-crossfade"); check("the crossfade can be set to 12 s", on_screen("12 s")); back()
 bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3)
 seek = next(n for n in nodes() if "Place in the song" in says(n))
 x1, y1, x2, y2 = map(int, re.findall(r"\d+", seek.get("bounds")))
 # (no looking at the screen from here: that pauses the music, and a pause ends a fade)
-media("play"); time.sleep(1); press((x1 + (x2 - x1) * 85 // 100, (y1 + y2) // 2))
-most = 0; both = 0
+def song():
+    told = session(); return next(iter(re.findall(r"description=([^\n]+)", told[told.find(APP):])), "")
+media("play"); time.sleep(1); press((x1 + (x2 - x1) * 85 // 100, (y1 + y2) // 2)); time.sleep(3)
+first = song(); both = 0
 for _ in range(90):
-    n = sounding(); most = max(most, n); both += n >= 2
-    if both and n < 2: break
+    n = sounding(); both += n >= 2
+    if song() != first and n < 2: break
     time.sleep(1)
-print(f"note players going at once: {most}, seen {both} times", flush=True)
-check("one song fades into the next", most >= 2)
+print(f"note from {first!r} to {song()!r}, two players heard {both} times", flush=True)
+# (a seek alone can show two for a moment: a fade of twelve seconds is seen again and again)
+check("one song fades into the next", song() != first and both >= 3)
 time.sleep(2); check("and only the next one goes on", sounding() == 1 and playing())
 shot("32-crossfaded"); back()
 blend(0); check("and turned off again", on_screen("Off")); back()
