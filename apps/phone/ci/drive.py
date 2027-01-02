@@ -196,7 +196,7 @@ hold(find("Quiet Summers")); tap("Play next")
 hold(find("Signal Rooms")); tap("Play last")
 tap("Queue", wait=3)
 # (the queue can still be on its way up)
-for _ in range(3):
+for _ in range(8):
     if on_screen("LINEUP · FROM ARTIST:", exact=False): break
     time.sleep(2)
 shot("17-queue-lineups")
@@ -287,8 +287,8 @@ def sounding():
     return sum(f"/{pid} " in l and "state:started" in l for l in adb("shell", "dumpsys", "audio").decode(errors="replace").splitlines())
 def blend(to):
     tap("Sound", wait=3)
-    # (the glass slider is dragged by its thumb)
-    y = find("Blend the songs")[1] + 61; swipe((60 if to else 470, y), (535 if to else 45, y), 900)
+    # (a press on the far end of the line: a drag loses steps on a slow emulator)
+    press((490 if to else 49, find("Blend the songs")[1] + 61)); time.sleep(3)
 blend(12); shot("32-crossfade"); check("the crossfade can be set to 12 s", on_screen("12 s")); back()
 bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3)
 seek = next(n for n in nodes() if "Place in the song" in says(n))
