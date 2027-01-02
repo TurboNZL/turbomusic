@@ -37,7 +37,7 @@ struct Inside {
     dir: PathBuf, /** pictures: the system may clear this folder */ covers: PathBuf, version: String, device: String, say: Box<Say>,
     now: RwLock<Arc<Loaded>>, past: RwLock<History>, hide_vault: RwLock<bool>,
     lineup: Mutex<Lineup>, /** likes and memories given here that the library does not have yet */ marks: Mutex<Marks>, /** the two songs Home asks about */ question: Mutex<Question>, link: Mutex<Option<Link>>, status: Mutex<Status>,
-    offline: Offline, connect: Mutex<turbomusic_client::connect::Connect>, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>, sound: Mutex<Sound>, /** the equaliser over what plays here */ shaper: Mutex<Option<(u32, Equaliser)>>,
+    offline: Offline, connect: Mutex<turbomusic_client::connect::Connect>, /** whether a sound file is on this device */ kept: Box<dyn Fn(&str) -> bool + Send + Sync>, book: Mutex<Book>, sound: Mutex<Sound>, /** the equaliser over what plays here, one for each of the two players */ shaper: Mutex<[Option<(u32, Equaliser)>; 2]>, /** how long one song blends into the next on this phone, in seconds */ crossfade: Mutex<f64>,
 }
 use turbomusic_client::equaliser::Equaliser;
 use turbomusic_client::sound::{self, Sound};
@@ -58,9 +58,10 @@ fn tab(t: &places::Tab) -> Value { json!({ "id": t.id, "label": t.label, "icon":
 
 impl Engine {
     /// Called by the player for every piece of 16-bit sound before it is heard.
-    pub fn shape(&self, pcm: &mut [u8], channels: usize, rate: u32) {
+    pub fn shape(&self, pcm: &mut [u8], channels: usize, rate: u32, stream: usize) {
         let sound = *lock(&self.0.sound);
         let mut held = lock(&self.0.shaper);
+        let held = &mut held[stream % 2];
         if held.as_ref().is_none_or(|h| h.0 != rate) { *held = Some((rate, Equaliser::new(rate as f32))); }
         let Some((_, eq)) = held.as_mut() else { return };
         eq.set(sound);
@@ -80,7 +81,7 @@ impl Engine {
             Inside {
                 dir: dir.into(), covers: cache.join("covers"), version: version.into(), device, say: Box::new(say), now: RwLock::new(Arc::new(nothing)), past: RwLock::default(), hide_vault: RwLock::new(true),
                 lineup: Mutex::new(Lineup::read(&read(&dir.join("queue.json"))).unwrap_or_default()), marks: Mutex::default(), question: Mutex::default(), link: Mutex::new(None), status: Mutex::default(),
-                offline, sound: Mutex::new(Sound::read(&read(&dir.join("equaliser.json")))), shaper: Mutex::default(), connect: Mutex::default(), kept: Box::new(move |h| shelf.has(h)),
+                offline, sound: Mutex::new(Sound::read(&read(&dir.join("equaliser.json")))), shaper: Mutex::default(), crossfade: Mutex::new(sound::fade_length(read(&dir.join("crossfade.json"))["seconds"].as_f64().unwrap_or(0.0))), connect: Mutex::default(), kept: Box::new(move |h| shelf.has(h)),
                 book: Mutex::new(Book::new(Arc::new(move || if let Some(me) = b.upgrade() { (me.say)(json!({ "t": "lyrics" })) }))),
             }
         });
@@ -277,6 +278,18 @@ impl Engine {
                 json!({ "on": s.on, "preset": s.preset().map(|p| p.id), "presets": sound::PRESETS.iter().map(|p| json!({ "id": p.id, "label": p.label })).collect::<Vec<_>>(),
                     "bands": sound::FREQS.iter().zip(s.bands).map(|(hz, db)| json!({ "name": named(*hz), "db": db })).collect::<Vec<_>>(),
                     "range": sound::RANGE, "bass": s.bass, "bassMost": sound::BASS_MOST, "soft": s.soft, "softMost": sound::SOFT_MOST, "level": s.preamp, "changed": s.changed() })
+            }
+
+            // how long one song blends into the next
+            "crossfade" => {
+                let mut c = lock(&self.0.crossfade);
+                if let Some(v) = q["value"].as_f64() { *c = sound::fade_length(v); write(&self.0.dir.join("crossfade.json"), &json!({ "seconds": *c })); }
+                json!({ "seconds": *c, "most": sound::FADE_MOST })
+            }
+            // how this change of songs sounds: what the pair's own rule says, else the phone's setting
+            "fade" => {
+                let source = lock(&self.0.lineup).source.kind.clone();
+                json!(turbomusic_core::queue::crossfade(&l.rules, q["from"].as_str()?, q["to"].as_str()?, *lock(&self.0.crossfade), Some(&source)))
             }
 
             // ---- what is where, and what can be done with it. Quick, nothing is read from the disk: these may be asked while a picture is made
@@ -568,10 +581,21 @@ mod tests {
         let card = e.ask("equaliser", &json!({ "do": "level", "value": -6.4 }));
         assert_eq!((card["level"].as_f64(), card["changed"].as_bool()), (Some(-6.0), Some(true)));
         let mut pcm: Vec<u8> = (0..9600).flat_map(|_| 8000i16.to_ne_bytes()).collect();
-        open().shape(&mut pcm, 2, 48000);
+        open().shape(&mut pcm, 2, 48000, 1);
         let last = i16::from_ne_bytes([pcm[pcm.len() - 2], pcm[pcm.len() - 1]]);
         assert!((3800..4200).contains(&last), "half as loud after a restart: {last}");
         assert_eq!(e.ask("equaliser", &json!({ "do": "flat" }))["changed"], false);
+    }
+
+    #[test] fn crossfade_is_kept_and_answers_for_a_change_of_songs() {
+        let dir = folder();
+        let e = Engine::open(&dir, &dir.join("cache"), "1.0", |_| {});
+        assert_eq!(e.ask("crossfade", &Value::Null)["seconds"], 0.0);
+        assert_eq!(e.ask("crossfade", &json!({ "value": 4.3 }))["seconds"], 4.5);
+        assert_eq!(e.ask("crossfade", &json!({ "value": 99.0 }))["seconds"], 12.0);
+        let again = Engine::open(&dir, &dir.join("cache"), "1.0", |_| {});
+        let fade = again.ask("fade", &json!({ "from": "a", "to": "b" }));
+        assert_eq!((fade["seconds"].as_f64(), fade["fadeIn"].as_bool(), fade["fadeOut"].as_bool()), (Some(12.0), Some(true), Some(true)), "{fade}");
     }
 
     #[test] fn rank_asks_what_home_asks() {

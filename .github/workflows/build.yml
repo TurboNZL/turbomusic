@@ -349,4 +349,6 @@ jobs:
           **turbomusic-native**: the new app for Linux (.deb), for use with a server. .deb installs that are connected to a server, have sent everything and run no server themselves are offered it as their update; server, look, volume and equaliser come along, songs kept offline do not. Not in it yet: ranking, stats, playlists, notes, editing, imports, offline songs, Discord. The browser version has them all, and installing turbomusic-$VERSION.deb brings the old app back as it was.
           **turbomusic-server**: just the server (.deb or .AppImage Linux, .exe Windows installer, .tar.gz for any machine with Node, .apk Android)."
           gh release view updates --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create updates --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Update feeds" --notes "Files the installed apps read to find updates. Not downloads: the apps are on the numbered releases." --target "$GITHUB_SHA"
-          gh release upload updates feeds/* --repo "$GITHUB_REPOSITORY" --clobber
+          # --clobber removes the old feed before it sends the new one: a single failed send would leave the installed apps without a feed
+          for i in 1 2 3 4 5; do gh release upload updates feeds/* --repo "$GITHUB_REPOSITORY" --clobber && exit 0; sleep 30; done
+          exit 1

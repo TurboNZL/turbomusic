@@ -201,7 +201,7 @@ for _ in range(3):
     time.sleep(2)
 shot("17-queue-lineups")
 check("songs put at the front of the queue are one lineup from the artist", on_screen("LINEUP · FROM ARTIST:", exact=False))
-first = rows()[0]; check(f"and stand at its top, in sight: {first}", "Neon Season" in first or "Quiet Summers" in first)
+first = (rows() or [time.sleep(3)] and rows() or [""])[0]; check(f"and stand at its top, in sight: {first}", "Neon Season" in first or "Quiet Summers" in first)
 tap("LINEUP · FROM ALBUM:", exact=False); shot("17-queue-folded"); tap("LINEUP · FROM ALBUM:", exact=False); back()
 adb("shell", "cmd", "media_session", "dispatch", "play"); time.sleep(2)
 tap("Home", wait=2); shot("18-home-playing")
@@ -277,8 +277,31 @@ hold(find("Home", last=True)); tap("Queue", last=True, wait=1); back(); tap("Que
 hold(find("Home", last=True)); tap("Queue", last=True, wait=1); back()
 tap("Settings", wait=2); shot("29-settings")
 # the equaliser, and that music goes on through it
-tap("Sound", wait=3); shot("29-equaliser"); check("the equaliser is in Settings", on_screen("Bass boost"))
-tap("All ten bands", wait=2); down_to("16 kHz", 1900); shot("29-equaliser-bands"); check("all ten bands can be reached", on_screen("16 kHz")); back()
+tap("Sound", wait=3); down_to("Bass boost", 950); shot("29-equaliser"); check("the equaliser is in Settings", on_screen("Bass boost"))
+down_to("All ten bands", 950); tap("All ten bands", wait=2); down_to("16 kHz", 1900); shot("29-equaliser-bands"); check("all ten bands can be reached", on_screen("16 kHz")); back()
+# the crossfade: set all the way up, then a song is followed into the next one. While one fades into the other, the phone has two of the app's players going
+def sounding():
+    pid = adb("shell", "pidof", APP).decode().split()[0]
+    return sum(f"/{pid} " in l and "state:started" in l for l in adb("shell", "dumpsys", "audio").decode(errors="replace").splitlines())
+def blend(to):
+    tap("Sound", wait=3)
+    at = find("Blend the songs"); swipe((270, at[1] + 45), (535 if to else 5 + 40, at[1] + 45), 600)
+blend(12); shot("32-crossfade"); check("the crossfade can be set to 12 s", on_screen("12 s")); back()
+bar = find("Queue"); press((bar[0] - 300, bar[1])); time.sleep(3)
+seek = next(n for n in nodes() if "Place in the song" in says(n))
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", seek.get("bounds")))
+# (no looking at the screen from here: that pauses the music, and a pause ends a fade)
+media("play"); time.sleep(1); press((x1 + (x2 - x1) * 85 // 100, (y1 + y2) // 2))
+most = 0; both = 0
+for _ in range(90):
+    n = sounding(); most = max(most, n); both += n >= 2
+    if both and n < 2: break
+    time.sleep(1)
+print(f"note players going at once: {most}, seen {both} times", flush=True)
+check("one song fades into the next", most >= 2)
+time.sleep(2); check("and only the next one goes on", sounding() == 1 and playing())
+shot("32-crossfaded"); back()
+blend(0); check("and turned off again", on_screen("Off")); back()
 for g in ["Look", "Playing", "On this device", "Your music's home", "Library", "About"]:
     tap(g, wait=3, last=False) if g != "Library" else press(find("What lists show")) or time.sleep(3)
     shot("30-" + g.lower().replace(" ", "-").replace("'", "")); back()

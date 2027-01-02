@@ -11,7 +11,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import app.turbomusic.core.Core
 import java.nio.ByteBuffer
 
-private class Shaper : BaseAudioProcessor() {
+/** `stream`: which player this is; the filters remember what went through them, so each has its own. */
+private class Shaper(private val stream: Int) : BaseAudioProcessor() {
     // always in the chain, flat or not, so that switching it on needs no new player
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
         if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT && inputAudioFormat.channelCount <= 2) inputAudioFormat else AudioProcessor.AudioFormat.NOT_SET
@@ -22,11 +23,11 @@ private class Shaper : BaseAudioProcessor() {
         val out = replaceOutputBuffer(size)
         out.put(inputBuffer)
         out.flip()
-        Core.shape(out, size, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
+        Core.shape(out, size, inputAudioFormat.channelCount, inputAudioFormat.sampleRate, stream)
     }
 }
 
-class ShapedRenderers(context: Context) : DefaultRenderersFactory(context) {
+class ShapedRenderers(context: Context, private val stream: Int) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
-        DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf<AudioProcessor>(Shaper())).build()
+        DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf<AudioProcessor>(Shaper(stream))).build()
 }

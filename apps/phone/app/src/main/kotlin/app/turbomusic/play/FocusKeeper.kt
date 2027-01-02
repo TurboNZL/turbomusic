@@ -16,7 +16,9 @@ import androidx.media3.common.Player
  *  - pressing Play always plays, even in the middle of a call; focus is requested, but the answer does not matter.
  * Must be created and used on the main thread.
  */
-class FocusKeeper(context: Context, private val player: Player) {
+class FocusKeeper(context: Context) {
+    /** the player that is heard; the crossfade has two and swaps them */
+    private var player: Player? = null
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val main = Handler(Looper.getMainLooper())
     private var request: AudioFocusRequest? = null
@@ -24,25 +26,26 @@ class FocusKeeper(context: Context, private val player: Player) {
     private var resumeOnGain = false
     private var pausedByFocus = false
     private var ducked = false
-    private var volumeBeforeDuck = 1f
+    /** how loud a player should be: lower while a navigation prompt speaks */
+    val level: Float get() = if (ducked) 0.25f else 1f
 
     private val onFocus = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                if (!ducked) { ducked = true; volumeBeforeDuck = player.volume; player.volume = volumeBeforeDuck * 0.25f }
+                ducked = true; player?.volume = level
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                if (player.playWhenReady) { resumeOnGain = true; pausedByFocus = true; player.pause() }
+                if (player?.playWhenReady == true) { resumeOnGain = true; pausedByFocus = true; player?.pause() }
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 // permanent (another music app took over): pause, and do not come back by itself
                 resumeOnGain = false
-                if (player.playWhenReady) { pausedByFocus = true; player.pause() }
+                if (player?.playWhenReady == true) { pausedByFocus = true; player?.pause() }
                 abandon()
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                if (ducked) { ducked = false; player.volume = volumeBeforeDuck }
-                if (resumeOnGain) { resumeOnGain = false; player.play() }
+                if (ducked) { ducked = false; player?.volume = level }
+                if (resumeOnGain) { resumeOnGain = false; player?.play() }
             }
         }
     }
@@ -62,7 +65,11 @@ class FocusKeeper(context: Context, private val player: Player) {
         }
     }
 
-    init { player.addListener(listener) }
+    fun watch(next: Player) {
+        player?.removeListener(listener)
+        player = next
+        next.addListener(listener)
+    }
 
     private fun request() {
         if (request != null) return
@@ -76,12 +83,12 @@ class FocusKeeper(context: Context, private val player: Player) {
     private fun abandon() {
         val r = request ?: return
         request = null
-        if (ducked) { ducked = false; player.volume = volumeBeforeDuck }
+        if (ducked) { ducked = false; player?.volume = level }
         try { audio.abandonAudioFocusRequest(r) } catch (_: Exception) { /* ignore */ }
     }
 
     fun release() {
-        player.removeListener(listener)
+        player?.removeListener(listener)
         abandon()
     }
 }

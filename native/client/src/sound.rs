@@ -35,6 +35,11 @@ pub const PRESETS: [Preset; 18] = [
     p("speech", "Podcast / speech", [-4.0, -3.0, -1.0, 0.0, 2.0, 3.0, 3.0, 2.0, 0.0, -2.0], None),
 ];
 
+/// the longest crossfade, in seconds
+pub const FADE_MOST: f64 = 12.0;
+/// A crossfade length as it is kept: in half seconds.
+pub fn fade_length(seconds: f64) -> f64 { if seconds.is_finite() { ((seconds * 2.0).round() / 2.0).clamp(0.0, FADE_MOST) } else { 0.0 } }
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sound { pub on: bool, pub bands: Bands, pub bass: f32, pub soft: f32, pub preamp: f32 }
 impl Default for Sound { fn default() -> Sound { Sound { on: true, bands: [0.0; 10], bass: 0.0, soft: 0.0, preamp: 0.0 } } }

@@ -58,35 +58,41 @@ class PlaybackService : MediaLibraryService() {
     private var pairingWatch: android.content.BroadcastReceiver? = null
     private var cache: SimpleCache? = null
     private var focus: FocusKeeper? = null
+    private var blend: Blend? = null
     private val io = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
         // what was played lately stays for a while: playing it again, or jumping back in it, downloads nothing
         val kept = SimpleCache(File(cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024), StandaloneDatabaseProvider(this)).also { cache = it }
-        val player = ExoPlayer.Builder(this, ShapedRenderers(this))
-            // Sound after 0.7 s of music instead of ExoPlayer's 2.5 s, which over a tunnel was the wait after a tap. The long buffers have the next song ready.
-            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 700, 2_000).setPrioritizeTimeOverSizeThresholds(true).build())
-            .setMediaSourceFactory(DefaultMediaSourceFactory(SoundSource.Factory(this, kept)))
-            // the audio focus is FocusKeeper's: Play has to work during a call too
-            .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(), false)
-            .setHandleAudioBecomingNoisy(true)
-            // without this the music stopped now and then in a pocket or in the car
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
-        focus = FocusKeeper(this, player)
-        player.addListener(Deck.listener)
-        player.addListener(object : Player.Listener {
+        val keeper = FocusKeeper(this).also { focus = it }
+        val made = { n: Int -> build(kept, n) }
+        val player = made(0)
+        var others = 0
+        val errors = object : Player.Listener {
             private var failures = 0
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) failures = 0 }
             // A song that cannot be loaded must not end the music: once more, then on to the next one, and only after three it says so.
             override fun onPlayerError(error: PlaybackException) {
+                val p = blend?.front ?: return
                 failures++
                 if (failures > 3) { Deck.trouble = "This song cannot be played: ${error.cause?.message ?: error.errorCodeName}"; return }
-                if (failures > 1 && player.hasNextMediaItem()) player.seekToNextMediaItem()
-                player.prepare(); player.play()
+                if (failures > 1 && p.hasNextMediaItem()) p.seekToNextMediaItem()
+                p.prepare(); p.play()
             }
-        })
+        }
+        keeper.watch(player)
+        player.addListener(Deck.listener)
+        player.addListener(errors)
+        // the other player takes over: everything that listened to the first one now listens to it
+        blend = Blend(player, { made(++others) }, { keeper.level }) { old, front, heard ->
+            old.removeListener(Deck.listener); old.removeListener(errors)
+            keeper.watch(front)
+            front.addListener(errors)
+            session?.player = Offered(front)
+            Deck.blended(old, front, heard)
+            front.addListener(Deck.listener)
+        }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().also { it.setSmallIcon(R.drawable.ic_stat_turbomusic) })
         // the car keeps the places of Previous and Next free instead of filling them with other buttons
@@ -97,6 +103,17 @@ class PlaybackService : MediaLibraryService() {
         pairingWatch = Pairing.watch(this) { paired() }
         session?.setCustomLayout(Pairing.buttons(Pairing.mode(this)))
     }
+
+    private fun build(kept: SimpleCache, stream: Int): ExoPlayer = ExoPlayer.Builder(this, ShapedRenderers(this, stream))
+        // Sound after 0.7 s of music instead of ExoPlayer's 2.5 s, which over a tunnel was the wait after a tap. The long buffers have the next song ready.
+        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 700, 2_000).setPrioritizeTimeOverSizeThresholds(true).build())
+        .setMediaSourceFactory(DefaultMediaSourceFactory(SoundSource.Factory(this, kept)))
+        // the audio focus is FocusKeeper's: Play has to work during a call too
+        .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(), false)
+        .setHandleAudioBecomingNoisy(true)
+        // without this the music stopped now and then in a pocket or in the car
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .build()
 
     /** Next and Previous are always offered, and steps of ten seconds never: the car would draw those instead. Play works with nothing loaded yet. */
     private class Offered(player: Player) : ForwardingPlayer(player) {
@@ -120,8 +137,10 @@ class PlaybackService : MediaLibraryService() {
         Deck.keep()
         Deck.player = null
         pairingWatch?.let { unregisterReceiver(it) }
-        session?.run { player.release(); release() }
+        session?.release()
         session = null
+        blend?.release()
+        blend = null
         focus?.release()
         cache?.release()
         io.shutdown()

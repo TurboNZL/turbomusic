@@ -36,7 +36,7 @@ private class Group(val id: String, val title: String, val icon: Int, val about:
 private val GROUPS = listOf(
     Group("look", "Look", R.drawable.ic_palette, "Style, colours, size"),
     Group("playing", "Playing", R.drawable.ic_play, "The queue, lyrics, the car"),
-    Group("sound", "Sound", R.drawable.ic_sliders_horizontal, "Equaliser, bass, level"),
+    Group("sound", "Sound", R.drawable.ic_sliders_horizontal, "Crossfade, equaliser, bass"),
     Group("device", "On this device", R.drawable.ic_smartphone, "Songs kept here, quality, storage"),
     Group("home", "Your music's home", R.drawable.ic_server, "Where your library comes from"),
     Group("library", "Library", R.drawable.ic_library, "What lists show"),
@@ -69,6 +69,22 @@ fun Settings(store: Store, e: Entry, palettes: List<Palette>, room: PaddingValue
             }
         }
     }
+}
+
+/** How long one song blends into the next. A pair of songs with its own setting keeps that. */
+@Composable
+private fun Crossfade(store: Store) {
+    var card by remember { mutableStateOf<JSONObject?>(null) }
+    LaunchedEffect(Unit) { store.tell("crossfade", JSONObject()) { card = it } }
+    val c = card ?: return
+    var at by remember(c) { mutableStateOf(c.optDouble("seconds").toFloat()) }
+    val most = c.optDouble("most").toFloat()
+    Row {
+        Text("Blend the songs", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Small(if (at == 0f) "Off" else if (at % 1f == 0f) "${at.toInt()} s" else "%.1f s".format(at))
+    }
+    fun seconds(v: Float) = (v * most * 2).roundToInt() / 2f
+    Level(at / most, { at = seconds(it) }, { at = seconds(it); store.tell("crossfade", json("value" to at.toDouble())) { a -> card = a } }, Modifier.fillMaxWidth(), steps = (most * 2).toInt())
 }
 
 /** The card the computer app has: on or off, a preset, three sliders and, for who wants them, the ten bands. The core keeps and works out all of it. */
@@ -134,6 +150,7 @@ private fun topics(store: Store, palettes: List<Palette>, context: Context): Lis
         else Small("Your library shows up in Android Auto by itself. For apps from outside the Play Store, turn on Unknown sources in Android Auto's developer settings.")
     },
 
+    Topic("sound", "Crossfade", "fade blend between songs gapless seconds") { Crossfade(store) },
     Topic("sound", "Equaliser", "sound bass treble highs level volume preset flat bands eq") { Equaliser(store) },
 
     Topic("device", "Songs on this phone", "offline keep download saved storage remove delete") {

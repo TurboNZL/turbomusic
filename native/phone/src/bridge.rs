@@ -44,10 +44,10 @@ pub extern "system" fn Java_app_turbomusic_core_Core_ask(mut env: JNIEnv, _: JCl
 
 /// The first `len` bytes of a direct buffer, as 16-bit sound, changed in place. On the player's own thread.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_turbomusic_core_Core_shape(env: JNIEnv, _: JClass, buffer: JByteBuffer, len: jint, channels: jint, rate: jint) {
+pub extern "system" fn Java_app_turbomusic_core_Core_shape(env: JNIEnv, _: JClass, buffer: JByteBuffer, len: jint, channels: jint, rate: jint, stream: jint) {
     let (Some(e), Ok(at), Ok(room)) = (ENGINE.get(), env.get_direct_buffer_address(&buffer), env.get_direct_buffer_capacity(&buffer)) else { return };
     let len = (len.max(0) as usize).min(room);
     // the buffer is the player's and is not touched by it while this call runs
     let pcm = unsafe { std::slice::from_raw_parts_mut(at, len) };
-    let _ = catch_unwind(AssertUnwindSafe(|| e.shape(pcm, channels.max(0) as usize, rate.max(1) as u32)));
+    let _ = catch_unwind(AssertUnwindSafe(|| e.shape(pcm, channels.max(0) as usize, rate.max(1) as u32, stream.max(0) as usize)));
 }

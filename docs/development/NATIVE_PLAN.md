@@ -376,7 +376,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 
 <!-- parity: written by a test, from here -->
 
-77 features. Phone: 0 used, 33 built, 11 partly, 30 missing. Desktop: 5 used, 11 built, 17 partly, 41 missing. Described by the core: 6, partly: 4, drawn by hand in each app: 37.
+77 features. Phone: 0 used, 33 built, 12 partly, 29 missing. Desktop: 5 used, 11 built, 17 partly, 41 missing. Described by the core: 6, partly: 4, drawn by hand in each app: 37.
 
 | What the core describes | Phone | Desktop |
 |---|---|---|
@@ -469,7 +469,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Player: artist | name | missing |
 | Player: lyrics timing | menu | missing |
 | Player: device | top | sound sheet of the player bar |
-| Player: crossfade | missing | sound sheet of the player bar |
+| Player: crossfade | in Settings, Sound | sound sheet of the player bar |
 | Player: equaliser | in Settings, Sound | sound sheet of the player bar |
 
 <!-- parity: to here -->
@@ -504,7 +504,7 @@ From the pages, settings and server routes in the code. **The build writes the c
 | Play, pause, seek, volume, spinner while loading, next song fetched early | 3.1 | by hand | built | built | ☐ |
 | Queue: play next, play last, reorder, set-aside lineups, mini queue | 3.1 | partly | built | built | ☐ |
 | Playback rules, shuffle that keeps pairs together | 3.1 | by hand | built | built | ☐ |
-| Crossfade, with per-pair length, position and shape | 3.3 | by hand | missing | partly | ☐ |
+| Crossfade, with per-pair length, position and shape | 3.3 | by hand | partly | partly | ☐ |
 | Ten-band equaliser and presets | 3.3 | by hand | built | built | ☐ |
 | Now playing, synced lyrics | 3.1 | by hand | built | built | ☐ |
 | Media keys, lock screen, notification, Bluetooth | 3.1 | by hand | built | built | ☐ |

@@ -238,6 +238,24 @@ object Deck {
     private fun item(s: Song): MediaItem = MediaItem.Builder().setMediaId(s.id).setUri(SoundSource.uri(s.file)).setCustomCacheKey(s.file).setTag(s)
         .setMediaMetadata(MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album).setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).setArtworkUri(ArtProvider.uri(s.cover)).build()).build()
 
+    /** The crossfade has started the next song on another player. It moved on by itself, as at the end of a song. */
+    fun blended(old: Player, front: Player, heard: Long) {
+        val left = old.currentMediaItem?.mediaId
+        val length = old.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        player = front
+        counted = null
+        lastLength = hereLength
+        // it started before anything listened to it
+        listen()
+        main.removeCallbacks(tick)
+        main.postDelayed(tick, 5000)
+        look()
+        val id = front.currentMediaItem?.mediaId ?: return
+        val q = json("id" to id, "byItself" to true)
+        left?.takeIf { it != id }?.let { q.put("left", it).put("heard", heard / 1000.0).put("length", length / 1000.0) }
+        work.execute { val a = Core.get("moved", q); main.post { a?.let(::take) } }
+    }
+
     // ---- what the player reports
 
     val listener = object : Player.Listener {
